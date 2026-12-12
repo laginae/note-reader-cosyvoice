@@ -15,7 +15,9 @@ function applyAppearance(plugin) {
   const docs = new Set();
   if (typeof document !== 'undefined') docs.add(document);
   plugin.app?.workspace?.iterateAllLeaves?.(leaf => { if (leaf.view?.containerEl?.ownerDocument) docs.add(leaf.view.containerEl.ownerDocument); });
+  for (const doc of plugin.highlightDocuments) if (!docs.has(doc) || doc.defaultView?.closed) releaseAppearance(plugin, doc);
   for (const doc of docs) {
+    if (!doc.documentElement || doc.defaultView?.closed) continue;
     plugin.highlightDocuments.add(doc);
     doc.documentElement.style.setProperty('--note-reader-highlight-color', plugin.settings.highlightColor);
     doc.documentElement.style.setProperty('--note-reader-highlight-strength', `${plugin.settings.highlightStrength}%`);
@@ -24,13 +26,14 @@ function applyAppearance(plugin) {
       ? 'inset 2px 0 var(--note-reader-highlight-color)' : 'none');
   }
 }
-function clearAppearance(plugin) {
-  for (const doc of plugin.highlightDocuments || []) {
-    doc.documentElement.style.removeProperty('--note-reader-highlight-color');
-    doc.documentElement.style.removeProperty('--note-reader-highlight-strength');
-    doc.documentElement.style.removeProperty('--note-reader-note-highlight-strength');
-    doc.documentElement.style.removeProperty('--note-reader-note-border');
+function releaseAppearance(plugin, doc) {
+  plugin.highlightDocuments?.delete(doc);
+  const style = doc.documentElement?.style;
+  for (const prop of ['highlight-color', 'highlight-strength', 'note-highlight-strength', 'note-border']) {
+    style?.removeProperty('--note-reader-' + prop);
   }
-  plugin.highlightDocuments?.clear();
 }
-module.exports = { APPEARANCE_DEFAULTS, normalizeAppearance, applyAppearance, clearAppearance };
+function clearAppearance(plugin) {
+  for (const doc of plugin.highlightDocuments || []) releaseAppearance(plugin, doc);
+}
+module.exports = { APPEARANCE_DEFAULTS, normalizeAppearance, applyAppearance, clearAppearance, releaseAppearance };

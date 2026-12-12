@@ -91,7 +91,7 @@ function desktopMiniAdapter(plugin) {
     async returnReading(view) {
       const session = plugin.activeSession;
       await workspace.revealLeaf?.(view.leaf);
-      if (plugin.activeSession === session && view.file?.path === session?.filePath) await plugin.locateCurrentReading();
+      if (plugin.activeSession === session && view.file?.path === session?.filePath) await plugin.locateCurrentReading(view);
     },
     async locate(view, data, index) {
       if (!valid(view, data)) throw Error('Changed');

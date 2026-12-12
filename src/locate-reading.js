@@ -7,8 +7,9 @@ const { getWebPageUrl, updateWebHighlight } = require('./web-page');
 const { academicOptions } = require('./academic-speech');
 const { htmlReadingTarget } = require('./html-highlights');
 const { pdfReadingPage } = require('./pdf-highlights');
+const { readingLeaf } = require('./reading-pane');
 
-async function locateReading(plugin) {
+async function locateReading(plugin, initiator) {
   const session = plugin.activeSession;
   if (!session || session.kind === 'audio-export') return 'unavailable';
   const index = session.currentChunkIndex;
@@ -39,7 +40,7 @@ async function locateReading(plugin) {
   if (!file || (session.sourceKind !== 'markdown' && session.fileMtime && file.stat?.mtime !== session.fileMtime)) return 'changed';
   const type = { markdown: 'markdown', pdf: 'pdf', html: 'html-view' }[session.sourceKind];
   if (!type) return 'unavailable';
-  let leaf = workspace.getLeavesOfType(type).find(leaf => leaf.view.file?.path === session.filePath);
+  let leaf = readingLeaf(workspace, type, session.filePath, initiator);
   if (!leaf) {
     leaf = workspace.getLeaf('tab');
     await leaf.openFile(file);

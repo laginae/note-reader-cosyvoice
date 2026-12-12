@@ -74,7 +74,7 @@ class NativeReaderToolbar {
       const option = node(this.speed, 'option'); option.value = String(value); option.textContent = `${value}x`;
     }
     this.speed.addEventListener('change', () => this.action(() => plugin.setPlaybackSpeed(Number(this.speed.value))));
-    this.locate = this.button(controls, 'locate-fixed', ['Locate current reading', '定位正在朗读的位置'], () => plugin.locateCurrentReading());
+    this.locate = this.button(controls, 'locate-fixed', ['Locate current reading', '定位正在朗读的位置'], () => plugin.locateCurrentReading(view));
     this.follow = this.button(controls, 'move-vertical', ['Auto-follow', '自动跟随'], () => toggleFollowing(plugin, kindFor(plugin, view)));
     this.outlineButton = this.button(controls, 'list-tree', ['Outline', '大纲'], () => {
       if (plugin.miniOutline && !this.isWeb) return plugin.miniOutline.toggle(view);

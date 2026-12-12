@@ -55,3 +55,12 @@ test('scrollbar drag and middle-button scrolling pause, ordinary clicks do not',
   assert.equal(manualScrollIntent({ type: 'pointerdown', target, button: 0, clientX: 195 }), true);
   assert.equal(manualScrollIntent({ type: 'pointerdown', target, button: 1 }), true);
 });
+
+test('switching tabs and zoom gestures are not intentional reading scrolls', () => {
+  const { manualScrollIntent } = require('./follow-input');
+  for (const event of [
+    { type:'keydown', key:'PageUp', ctrlKey:true }, { type:'keydown', key:'Home', metaKey:true },
+    { type:'wheel', ctrlKey:true }, { type:'touchmove', touches:[{},{}] }, { type:'keydown', key:'PageDown', defaultPrevented:true },
+  ]) assert.equal(manualScrollIntent(event, true), false);
+  assert.equal(manualScrollIntent({ type:'keydown', key:'ArrowUp' }, true), true);
+});

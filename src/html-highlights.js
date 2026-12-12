@@ -5,6 +5,7 @@ const { highlightDocument, clearDocumentHighlight, isDocumentHighlightCurrent } 
 const { updateWebHighlight, getWebPageUrl } = require('./web-page');
 const { getSpeechParts } = require('./speech-parts');
 const { following, watchFollowing, pauseFollowing } = require('./reading-follow');
+const { readingLeaf } = require('./reading-pane');
 function htmlReadingTarget(session, highlight, settings) {
   const chunk = session.chunks[highlight.index];
   const sentence = settings.readingHighlight === 'sentence' && highlight.sentence;
@@ -23,8 +24,9 @@ class HtmlReadingHighlights {
     for (const { observer, unwatch } of this.htmlObservers.values()) { observer.disconnect(); unwatch?.(); }
     this.htmlObservers.clear();
     if(this.web){const view=this.web;this.chain=this.chain.catch(()=>{}).then(()=>updateWebHighlight(view,{})).catch(()=>{});}
-    this.web=null;this.key='';
+    this.web=null;this.key='';this.followDocument=null;
   }
+  resetFollowing() { this.key = ''; }
   update() {
     const p=this.plugin,s=p.activeSession,h=p.getCurrentReadingHighlight();
     if(p.systemSpeechUnloaded||!s||!h||p.settings.webReadingHighlight===false||p.settings.readingHighlight==='off'||!['html','web'].includes(s.sourceKind)){this.clear();return;}
@@ -40,14 +42,17 @@ class HtmlReadingHighlights {
     const followRevision = `${s.id}:${p.followRevision || 0}`;
     const key=[followRevision,h.index,target.key,p.settings.readingHighlight,p.settings.highlightColor,p.settings.highlightStrength,p.settings.webReadingFollow].join(':');
     const readerRoot = s.sourceKind === 'web' && s.webContext.webView.mode === 'reader' ? s.webContext.webView.readerView : null;
-    const htmlDocuments = s.sourceKind === 'html' ? [...new Set(p.getHtmlReaderLeaves()
-      .filter(({view}) => view.file?.path === s.filePath && view.file?.stat?.mtime === s.fileMtime)
-      .map(({view}) => getHtmlReaderDocument(view)).filter(Boolean))] : readerRoot?.ownerDocument ? [readerRoot.ownerDocument] : [];
+    const leaves = s.sourceKind === 'html' ? p.getHtmlReaderLeaves()
+      .filter(({view}) => view.file?.path === s.filePath && view.file?.stat?.mtime === s.fileMtime) : [];
+    const htmlDocuments = s.sourceKind === 'html' ? [...new Set(leaves.map(({view}) => getHtmlReaderDocument(view)).filter(Boolean))]
+      : readerRoot?.ownerDocument ? [readerRoot.ownerDocument] : [];
+    const chosen = readingLeaf(p.app?.workspace || {}, 'html-view', s.filePath, null, leaves);
+    const followDocument = chosen ? getHtmlReaderDocument(chosen.view) : readerRoot?.ownerDocument;
     const local = s.sourceKind === 'html' || s.webContext?.webView.mode === 'reader';
-    if(key===this.key && (!local || (htmlDocuments.length === this.documents.size
+    if(key===this.key && (!local || (this.followDocument === followDocument && htmlDocuments.length === this.documents.size
       && htmlDocuments.every(doc => this.documents.has(doc) && this.htmlObservers.get(doc)?.root === (readerRoot || doc.body)
         && (!this.markedDocuments.has(doc) || isDocumentHighlightCurrent(doc))))))return;
-    this.clear();this.key=key;
+    this.clear();this.key=key;this.followDocument=followDocument;
     const speechSettings = s.synthesisSettings || p.settings;
     const options={text:target.text,color:p.settings.highlightColor,strength:p.settings.highlightStrength,follow:following(p, s.sourceKind),restoreOnChange:true,academic:academicOptions(speechSettings)};
     options.followRevision = followRevision;
@@ -59,10 +64,11 @@ class HtmlReadingHighlights {
     if(local) {
       for (const doc of htmlDocuments) {
         const root = readerRoot || doc.body;
+        const localOptions = doc === followDocument ? options : { ...options, follow: false };
         this.documents.add(doc);
         try {
-          const matched = highlightDocument(doc, options, root)
-            || (target.text !== s.chunks[h.index] && highlightDocument(doc, { ...options, text: s.chunks[h.index] }, root));
+          const matched = highlightDocument(doc, localOptions, root)
+            || (target.text !== s.chunks[h.index] && highlightDocument(doc, { ...localOptions, text: s.chunks[h.index] }, root));
           if (matched) this.markedDocuments.add(doc);
         } catch (_) { clearDocumentHighlight(doc); }
         if (root && doc.defaultView?.MutationObserver) {
@@ -71,7 +77,7 @@ class HtmlReadingHighlights {
           });
           observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true,
             attributeFilter: ['hidden','aria-hidden','class','style'] });
-          this.htmlObservers.set(doc, { observer, root, unwatch: watchFollowing(p, root, s.sourceKind) });
+          this.htmlObservers.set(doc, { observer, root, unwatch: doc === followDocument ? watchFollowing(p, root, s.sourceKind) : null });
         }
       }
     } else {

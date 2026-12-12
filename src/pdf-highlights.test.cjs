@@ -137,6 +137,70 @@ test('PDF follow reveals the last highlighted line using the inner scrolling con
   f.highlighter.destroy(); f.dom.window.close();
 });
 
+test('a paused PDF restores marks after late page and text-layer mounts without a playback tick', async t => {
+  const f = playbackFixture([['Public line.',40,100]], 'Public line.');
+  t.after(() => { f.highlighter.destroy(); f.dom.window.close(); });
+  f.plugin.pauseRequested = true;
+  const layer = f.page.querySelector('.textLayer');
+  layer.remove(); f.page.remove(); f.highlighter.update();
+  f.doc.body.append(f.page);
+  const settle = () => new Promise(resolve => setTimeout(resolve, 140));
+  await settle(); f.page.append(layer); await settle();
+  assert.equal(f.doc.querySelectorAll('.note-reader-pdf-rectangle').length, 1);
+  const original = layer.querySelector('span'), replacement = original.cloneNode(true);
+  replacement.className = ''; replacement.getBoundingClientRect = original.getBoundingClientRect;
+  original.replaceWith(replacement); await settle();
+  assert.ok(replacement.classList.contains('note-reader-pdf-current'));
+  const overlay = f.doc.querySelector('.note-reader-pdf-overlay');
+  overlay.remove(); await settle();
+  assert.equal(f.doc.querySelectorAll('.note-reader-pdf-rectangle').length, 1);
+  f.highlighter.destroy(); await settle();
+  assert.equal(f.doc.querySelectorAll('.note-reader-pdf-rectangle').length, 0);
+});
+
+test('late PDF rendering never revives a stopped session or moves a manually paused view', async t => {
+  const f = followFixture([['Last.',40,640]], 'Last.');
+  t.after(() => { f.highlighter.destroy(); f.dom.window.close(); });
+  const layer = f.page.querySelector('.textLayer');
+  layer.remove(); f.session.followPaused = true; f.highlighter.update(); f.page.append(layer);
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.deepEqual(f.marked(), ['Last.']); assert.equal(f.scroller.scrollTop, 0);
+  layer.remove(); f.highlighter.update(); f.page.append(layer);
+  f.plugin.activeSession = null;
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.deepEqual(f.marked(), []); assert.equal(f.scroller.scrollTop, 0);
+});
+
+test('two PDF windows highlight together but only the chosen one scrolls or pauses following', t => {
+  const a = followFixture([['Last.',40,640]], 'Last.'), b = followFixture([['Last.',40,640]], 'Last.');
+  t.after(() => { a.highlighter.destroy(); a.dom.window.close(); b.dom.window.close(); });
+  const ws = a.plugin.app.workspace, leaves = [{view:a.view}, {view:b.view}];
+  ws.getLeavesOfType = () => leaves; ws.activeLeaf = leaves[1];
+  a.highlighter.update();
+  assert.deepEqual(a.marked(), ['Last.']); assert.deepEqual(b.marked(), ['Last.']);
+  assert.equal(a.scroller.scrollTop, 0); assert.ok(b.scroller.scrollTop > 0);
+  a.scroller.dispatchEvent(new a.dom.window.Event('wheel', { bubbles:true }));
+  assert.equal(a.session.followPaused, undefined);
+  ws.activeLeaf = leaves[0]; a.highlighter.update();
+  assert.ok(a.scroller.scrollTop > 0);
+  a.scroller.dispatchEvent(new a.dom.window.Event('wheel', { bubbles:true }));
+  assert.equal(a.session.followPaused, true);
+});
+
+test('a second PDF session can request a redraw while an old text-layer refresh is pending', async t => {
+  const f = playbackFixture([['Public line.',40,100]], 'Public line.');
+  t.after(() => { f.highlighter.destroy(); f.dom.window.close(); });
+  const layer = f.page.querySelector('.textLayer');
+  layer.remove(); f.highlighter.update(); f.highlighter.schedule(f.session);
+  f.plugin.activeSession = { ...f.session, id: 2 };
+  f.highlighter.update(); f.page.append(layer);
+  await new Promise(resolve => setTimeout(resolve, 160));
+  assert.deepEqual(f.marked(), ['Public line.']);
+  f.plugin.activeSession.stopped = true; f.highlighter.update();
+  assert.equal(f.highlighter.followViews.size, 0); assert.equal(f.highlighter.cached.size, 0);
+  assert.deepEqual(f.marked(), []);
+});
+
 test('PDF follow reserves the overlapping status bar and rechecks a resized viewport', () => {
   const f = followFixture([['First.',40,420], ['Last.',40,470]], 'First. Last.');
   const status = f.doc.createElement('div'); status.className = 'status-bar'; f.doc.body.appendChild(status);

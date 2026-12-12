@@ -48,6 +48,7 @@ const { COPILOT_DEFAULTS, normalizeCopilotSettings } = require('./copilot-chat')
 const { CopilotChatModal, addCopilotChatSettings, readLatestCopilotReply } = require('./copilot-chat-ui');
 const { createPdfSpeechChunker, splitPdfSpeechChunks } = require('./pdf-chunker');
 const { APPEARANCE_DEFAULTS, normalizeAppearance, applyAppearance, clearAppearance } = require('./reader-appearance');
+const { installReadingRefresh } = require('./reading-refresh');
 const { SidebarOutline } = require('./sidebar-outline');
 const { MINI_DEFAULTS, normalizeMiniSettings, addMiniOutlineSettings } = require('./mini-outline');
 const { installMiniOutline } = require('./mini-outline-adapter');
@@ -2523,6 +2524,7 @@ class CosyVoiceReaderPlugin extends Plugin {
       this.noteHighlights = installNoteHighlights(this);
       this.register(() => this.noteHighlights?.dispose());
     }
+    installReadingRefresh(this);
     this.lastMarkdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
     const initiallyActiveFile = typeof this.app.workspace.getActiveFile === 'function'
       ? this.app.workspace.getActiveFile()
@@ -7210,12 +7212,12 @@ class CosyVoiceReaderPlugin extends Plugin {
     return this.seekCurrentSegmentToTime(seekTime);
   }
 
-  async locateCurrentReading() {
+  async locateCurrentReading(initiator) {
     if (this.locatingReading) return;
     this.locatingReading = true;
     const session = this.activeSession;
     try {
-      const result = await locateReading(this);
+      const result = await locateReading(this, initiator);
       if ((result === 'located' || result === 'segment') && this.activeSession === session
         && followState(this, session?.sourceKind).paused) {
         resetFollowPause(this, session.sourceKind);
@@ -7727,7 +7729,7 @@ class CosyVoiceReaderView extends ItemView {
     r.follow = this.createIconButton(followActions, 'move-vertical', 'Auto-follow',
       () => toggleFollowing(this.plugin, kindFor(this.plugin)), false, { triggerOnPointerDown: true });
     r.locate = this.createIconButton(followActions, 'locate-fixed', this.plugin.settings.settingsLanguage === 'chinese'
-      ? '定位正在朗读的位置' : 'Locate current reading', () => this.plugin.locateCurrentReading(),
+      ? '定位正在朗读的位置' : 'Locate current reading', () => this.plugin.locateCurrentReading(this),
       !this.plugin.activeSession || this.plugin.activeSession.kind === 'audio-export', { triggerOnPointerDown: true });
     const progressControls = progressWrap.createDiv({ cls: 'note-reader-cosyvoice-progress-controls' });
     r.previous = this.createIconButton(progressControls, 'skip-back', 'Previous chunk', () => {

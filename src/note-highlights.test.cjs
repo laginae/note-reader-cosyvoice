@@ -198,3 +198,91 @@ test('editor follows the end as well as the start, and aligns overlong ranges at
   f.controller.update(); assert.equal(f.scrolls[2], 18);
   f.controller.dispose(); f.dom.window.close();
 });
+
+test('a hidden tab can follow an unrendered editor position once it is visible', t => {
+  const f = fixture(); t.after(() => { f.controller.dispose(); f.dom.window.close(); });
+  f.plugin.settings.readingFollow = true;
+  let height = 0;
+  f.editorView.scrollDOM = { getBoundingClientRect: () => ({ top: 0, bottom: height }) };
+  f.editorView.coordsAtPos = () => null;
+  f.controller.update();
+  assert.deepEqual(f.scrolls, []);
+  height = 480;
+  f.controller.update(); f.controller.update();
+  assert.deepEqual(f.scrolls, [18]);
+  assert.equal(f.editorView.state.selection, f.selection);
+  f.plugin.activeSession.followPaused = true;
+  f.controller.resetFollowing(); f.controller.update();
+  assert.deepEqual(f.scrolls, [18]);
+});
+
+test('recycling an editor before its file metadata arrives does not leave the old range cached', t => {
+  const f = fixture(); t.after(() => { f.controller.dispose(); f.dom.window.close(); });
+  f.controller.update();
+  let path = 'other.md';
+  f.editorView.state.field = () => ({ file: { path } });
+  for (const text of ['Other text.', f.source.text]) {
+    f.editorView.state.doc = documentText(text);
+    f.editor.update({ docChanged: true, transactions: [] });
+  }
+  assert.equal(f.editor.decorations.length, 0);
+  path = 'public.md';
+  f.controller.update();
+  assert.equal(f.editor.decorations[0]?.from, 18);
+});
+
+test('an unmounted reading-mode section is loaded by source line without looping or scrolling changed notes', t => {
+  const f = fixture(); t.after(() => { f.controller.dispose(); f.dom.window.close(); });
+  f.plugin.settings.readingFollow = true;
+  const calls = [], root = f.element.parentElement;
+  root.getBoundingClientRect = () => ({ top: 0, bottom: 300, width: 600, height: 300 });
+  let text = f.source.text;
+  const leaf = { view: { file: { path: 'public.md' }, getMode: () => 'preview', contentEl: root.parentNode,
+    editor: { getValue: () => text, offsetToPos: from => ({ line: text.slice(0, from).split('\n').length - 1 }) },
+    previewMode: { applyScroll: line => calls.push(line) } } };
+  f.plugin.app.workspace = { activeLeaf: leaf, getLeavesOfType: () => [leaf] };
+  f.child.onunload(); f.element.remove();
+  f.controller.update(); f.controller.update();
+  assert.deepEqual(calls, [2]);
+  f.plugin.activeSession.followPaused = true;
+  f.controller.resetFollowing(); f.controller.update();
+  text = 'Changed'; f.plugin.activeSession.followPaused = false;
+  f.controller.update(); assert.deepEqual(calls, [2]);
+});
+
+test('a split not selected for following is still marked, without scrolling or pausing the other pane', t => {
+  const f = fixture(); t.after(() => { f.controller.dispose(); f.dom.window.close(); });
+  f.plugin.settings.readingFollow = true;
+  const workspace = f.plugin.app.workspace, doc = f.dom.window.document;
+  const makeLeaf = () => ({ view: { file: { path: 'public.md' }, contentEl: doc.createElement('main') } });
+  const a = makeLeaf(), b = makeLeaf();
+  workspace.getLeavesOfType = () => [a,b]; workspace.activeLeaf = a;
+  f.editorView.scrollDOM = b.view.contentEl.appendChild(doc.createElement('div'));
+  f.editorView.scrollDOM.getBoundingClientRect = () => ({ top: 0, bottom: 100 });
+  f.editorView.coordsAtPos = () => ({ top: 200, bottom: 220 });
+  f.controller.update();
+  assert.equal(f.editor.decorations.length, 2); assert.deepEqual(f.scrolls, []);
+  f.plugin.extension.spec.eventHandlers.wheel.call(f.editor);
+  assert.equal(f.plugin.activeSession.followPaused, undefined);
+  workspace.activeLeaf = b; f.controller.update();
+  assert.equal(f.scrolls.length, 1);
+});
+
+test('reading-mode browsing is heard even when the section was detached during postprocessing', t => {
+  const f = fixture(); t.after(() => { f.controller.dispose(); f.dom.window.close(); });
+  const root = f.element.parentElement, doc = root.ownerDocument, win = doc.defaultView;
+  const view = { file: { path: 'public.md' }, contentEl: doc.body, getMode: () => 'preview' };
+  const leaf = { view };
+  f.plugin.app.workspace = { activeLeaf: leaf, getLeavesOfType: () => [leaf] };
+  f.plugin.settings.readingFollow = true;
+  f.child.onunload(); f.element.remove(); f.plugin.processor(f.element, f.context);
+  root.appendChild(f.element); f.controller.update();
+  root.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'PageDown', ctrlKey: true }));
+  root.dispatchEvent(new win.WheelEvent('wheel', { ctrlKey: true }));
+  assert.equal(f.plugin.activeSession.followPaused, undefined);
+  root.dispatchEvent(new win.WheelEvent('wheel', { deltaY: 10 }));
+  assert.equal(f.plugin.activeSession.followPaused, true);
+  f.plugin.activeSession.followPaused = false; f.controller.dispose();
+  root.dispatchEvent(new win.WheelEvent('wheel', { deltaY: 10 }));
+  assert.equal(f.plugin.activeSession.followPaused, false);
+});

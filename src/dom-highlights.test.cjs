@@ -327,6 +327,25 @@ test('HTML manager follows a replaced iframe document without changing the playi
   manager.destroy(); old.dom.window.close(); next.dom.window.close();
 });
 
+test('HTML copies in two windows stay marked and only the active iframe follows', t => {
+  const copies = [fixture(), fixture()], calls = [0, 0];
+  const file = { path: 'sample.html', stat: { mtime: 1 } };
+  const leaves = copies.map(({ dom, doc }, i) => {
+    dom.window.Range.prototype.getBoundingClientRect = () => ({ top: -100, bottom: -80 });
+    dom.window.HTMLElement.prototype.scrollIntoView = () => { calls[i]++; };
+    return { view: { file, mainView: { iframe: { contentDocument: doc } } } };
+  });
+  const workspace = { activeLeaf: leaves[1] };
+  const plugin = { app: { workspace }, settings: { webReadingFollow: true }, getHtmlReaderLeaves: () => leaves,
+    activeSession: { id: 1, sourceKind: 'html', filePath: file.path, fileMtime: 1, chunks: ['Second paragraph.'] },
+    getCurrentReadingHighlight: () => ({ index: 0 }) };
+  const manager = new HtmlReadingHighlights(plugin);
+  t.after(() => { manager.destroy(); copies.forEach(({ dom }) => dom.window.close()); });
+  manager.update(); assert.deepEqual(calls, [0, 1]); assert.equal(manager.markedDocuments.size, 2);
+  workspace.activeLeaf = leaves[0]; manager.update();
+  assert.deepEqual(calls, [1, 1]); assert.equal(manager.markedDocuments.size, 2);
+});
+
 test('HTML manager retries an initially missing segment after content arrives, not on every playback tick', async () => {
   const { dom, doc, marks } = fixture();
   const view = { file: { path: 'sample.html', stat: { mtime: 1 } }, mainView: { iframe: { contentDocument: doc } } };

@@ -47,6 +47,20 @@ test('locate rejects changed files, invalid mappings, exports and stale sessions
   assert.equal(await locateReading(plugin), 'changed');
 });
 
+test('locate prefers the initiating pane, then the active or recently used copy of a note', async () => {
+  const { plugin, view, leaf, calls } = fixture(), ws = plugin.app.workspace;
+  const other = { view: { ...view } };
+  ws.getLeavesOfType = () => [leaf, other];
+  ws.activeLeaf = other;
+  assert.equal(await locateReading(plugin), 'located'); assert.equal(calls[0], other);
+  ws.activeLeaf = leaf; calls.length = 0;
+  assert.equal(await locateReading(plugin, other.view), 'located'); assert.equal(calls[0], other);
+  ws.activeLeaf = { view: {} }; ws.getMostRecentLeaf = () => other; calls.length = 0;
+  assert.equal(await locateReading(plugin), 'located'); assert.equal(calls[0], other);
+  ws.getLeavesOfType = () => [leaf]; calls.length = 0;
+  assert.equal(await locateReading(plugin, other.view), 'located'); assert.equal(calls[0], leaf);
+});
+
 test('returning to unchanged Markdown ignores autosave-only modification-time changes', async () => {
   const f = fixture(), session = f.plugin.activeSession;
   const audio = f.plugin.currentAudio = { currentTime: 7, paused: false };

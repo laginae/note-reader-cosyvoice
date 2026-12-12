@@ -2,9 +2,10 @@
 
 const { compact, currentSourceRanges, sourceLineStarts, markdownReadingHighlight } = require('./markdown-source');
 const { extractHtmlTreeText } = require('./html-text');
-const { following, pauseFollowing } = require('./reading-follow');
+const { following, pauseFollowing, watchFollowing } = require('./reading-follow');
 const { manualScrollIntent } = require('./follow-input');
 const { visibleReadingArea, scrollDecision, followElements } = require('./follow-viewport');
+const { readingLeaf, ownsReadingPane } = require('./reading-pane');
 
 function installNoteHighlights(plugin) {
   const { editorInfoField, MarkdownRenderChild, Notice } = require('obsidian');
@@ -14,9 +15,46 @@ function installNoteHighlights(plugin) {
   let disposed = false;
   let cachedSource, cachedSession, cachedKey, cachedData;
   const warnedSessions = new WeakSet();
-  const followedPreviews = new WeakMap();
-  function pauseForFile(path) {
-    if (path && plugin.activeSession?.filePath === path) pauseFollowing(plugin, 'markdown');
+  let followedPreviews = new WeakMap(), previewWatch, previewTimer;
+  function sourceView() {
+    const session = plugin.activeSession;
+    if (session?.sourceKind === 'markdown') return readingLeaf(plugin.app.workspace, 'markdown', session.filePath)?.view;
+  }
+  function browseEditor(event) {
+    if (event?.key === ' ' || (event && !manualScrollIntent(event, true))) return;
+    const path = this.view.state.field(editorInfoField, false)?.file?.path;
+    if (path && plugin.activeSession?.filePath === path && ownsReadingPane(sourceView(), this.view.scrollDOM)) {
+      pauseFollowing(plugin, 'markdown');
+    }
+  }
+  function watchPreview(view) {
+    const session = plugin.activeSession;
+    const scroller = view?.getMode?.() === 'preview' && view.contentEl?.querySelector?.('.markdown-preview-view');
+    if (previewWatch?.scroller !== scroller || previewWatch?.session !== session) {
+      previewWatch?.remove(); previewWatch = null;
+      if (scroller) previewWatch = { session, scroller, remove: watchFollowing(plugin, scroller, 'markdown',
+        () => view === sourceView() && view.getMode?.() === 'preview') };
+    }
+    return scroller;
+  }
+  function followPreview(view, scroller, data) {
+    const first = data?.ranges[0];
+    if (!first || !scroller) return;
+    const nodes = [];
+    for (const preview of previews) if (preview.marked.size && scroller.contains(preview.containerEl)) nodes.push(...preview.marked);
+    const old = followedPreviews.get(scroller);
+    if (old?.data === data && old.nodes.length === nodes.length && nodes.every((node, i) => old.nodes[i] === node)) return;
+    const visible = visibleReadingArea(scroller);
+    if (!visible || visible.bottom <= visible.top) return;
+    if (nodes.length) followElements(scroller, nodes);
+    else {
+      // A virtualized reading pane may not have rendered the destination yet.
+      if (!view.previewMode?.applyScroll || view.previewMode.renderer?.sections?.length === 0
+        || view.editor?.getValue?.() !== data.source.text) return;
+      const line = view.editor.offsetToPos(first.from).line;
+      view.previewMode.applyScroll(line);
+    }
+    followedPreviews.set(scroller, { data, nodes });
   }
   function changed(data, path, text) {
     const session = plugin.activeSession;
@@ -48,27 +86,20 @@ function installNoteHighlights(plugin) {
     },
     update() {
       if (disposed) return;
-      for (const editor of editors) editor.refresh();
+      const view = sourceView();
+      for (const editor of editors) editor.refresh(view);
       for (const preview of previews) preview.refresh();
-      if (following(plugin, 'markdown')) {
-        const groups = new Map();
-        for (const preview of previews) {
-          const scroller = preview.containerEl.closest('.markdown-preview-view');
-          if (!scroller) continue;
-          if (!groups.has(scroller)) groups.set(scroller, []);
-          groups.get(scroller).push(...preview.marked);
-        }
-        for (const [scroller, nodes] of groups) {
-          const old = followedPreviews.get(scroller), session = plugin.activeSession;
-          if (!old || old.session !== session || old.nodes.length !== nodes.length || old.nodes.some((node, i) => node !== nodes[i])) {
-            followElements(scroller, nodes); followedPreviews.set(scroller, { session, nodes });
-          }
-        }
-      }
+      const scroller = watchPreview(view);
+      if (scroller && following(plugin, 'markdown')) followPreview(view, scroller, current());
     },
-    resetFollowing() { for (const target of [...editors, ...previews]) { target.key = ''; const scroller = target.containerEl?.closest('.markdown-preview-view'); if (scroller) followedPreviews.delete(scroller); } },
+    resetFollowing() {
+      for (const editor of editors) editor.followKey = null;
+      followedPreviews = new WeakMap();
+    },
     dispose() {
       disposed = true;
+      clearTimeout(previewTimer);
+      previewWatch?.remove(); previewWatch = null;
       for (const editor of editors) editor.view.dispatch({ effects: [refresh.of(null)] });
       for (const preview of previews) preview.clear();
       previews.clear(); editors.clear();
@@ -92,9 +123,10 @@ function installNoteHighlights(plugin) {
       this.view = view; this.decorations = Decoration.none; this.key = ''; editors.add(this); this.rebuild();
     }
     update(update) {
+      if (update.docChanged) { this.key = ''; this.followKey = null; }
       if (update.docChanged || update.transactions.some(transaction => transaction.effects.some(effect => effect.is(refresh)))) this.rebuild();
     }
-    refresh() {
+    refresh(pane) {
       const data = current(), info = this.view.state.field(editorInfoField, false);
       if (this.document !== this.view.state.doc) {
         this.document = this.view.state.doc; this.text = this.document.toString();
@@ -102,22 +134,28 @@ function installNoteHighlights(plugin) {
       const ranges = info?.file?.path === data?.source.filePath && this.text === data?.source.text ? data.ranges : [];
       changed(data, info?.file?.path, this.text);
       const key = JSON.stringify([ranges.length ? plugin.activeSession.id : null, ranges]);
-      if (this.key === key) return;
+      const canFollow = ranges.length && following(plugin, 'markdown') && pane?.getMode?.() !== 'preview'
+        && ownsReadingPane(pane, this.view.scrollDOM);
+      if (!canFollow) this.followKey = null;
+      if (this.key === key && (!canFollow || this.followKey === key)) return;
+      const effects = this.key === key ? [] : [refresh.of(ranges)];
       this.key = key;
-      const effects = [refresh.of(ranges)];
-      if (ranges.length && following(plugin, 'markdown')) {
+      const visible = canFollow && visibleReadingArea(this.view.scrollDOM);
+      if (visible && visible.bottom > visible.top) {
+        this.followKey = key;
         const from = Math.min(...ranges.map(range => range.from)), to = Math.max(...ranges.map(range => range.to));
         const first = this.view.coordsAtPos?.(from), last = this.view.coordsAtPos?.(Math.max(from, to - 1));
-        const visible = visibleReadingArea(this.view.scrollDOM);
-        const decision = first && (!last && visible && Math.abs(first.top - visible.top) > 2
-          ? { tall: true } : scrollDecision({ top: first.top, bottom: last?.bottom ?? first.bottom }, visible));
+        // CodeMirror returns null outside its rendered viewport. Its position-based
+        // scroll effect can still bring a verified source offset into the viewport.
+        const decision = !first || (!last && Math.abs(first.top - visible.top) > 2)
+          ? { tall: true } : scrollDecision({ top: first.top, bottom: last?.bottom ?? first.bottom }, visible);
         if (decision) {
           const margin = Math.max(16, (visible?.top || 0) - (this.view.scrollDOM?.getBoundingClientRect().top || 0));
           effects.push(EditorView.scrollIntoView(decision.tall || !last ? from : EditorSelection.range(from, to),
             { y: 'start', yMargin: margin }));
         }
       }
-      this.view.dispatch({ effects });
+      if (effects.length) this.view.dispatch({ effects });
     }
     rebuild() {
       const data = current(), info = this.view.state.field(editorInfoField, false);
@@ -147,12 +185,7 @@ function installNoteHighlights(plugin) {
     destroy() { editors.delete(this); }
   }, {
     decorations: value => value.decorations,
-    eventHandlers: {
-      wheel() { pauseForFile(this.view.state.field(editorInfoField, false)?.file?.path); },
-      touchmove() { pauseForFile(this.view.state.field(editorInfoField, false)?.file?.path); },
-      pointerdown(event) { if (manualScrollIntent(event)) pauseForFile(this.view.state.field(editorInfoField, false)?.file?.path); },
-      keydown(event) { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) pauseForFile(this.view.state.field(editorInfoField, false)?.file?.path); },
-    },
+    eventHandlers: { wheel: browseEditor, touchmove: browseEditor, pointerdown: browseEditor, keydown: browseEditor },
   });
   plugin.registerEditorExtension(extension);
   plugin.registerMarkdownPostProcessor((element, context) => {
@@ -162,9 +195,15 @@ function installNoteHighlights(plugin) {
         this.context = context;
         this.marked = new Set();
         previews.add(this);
-        const scroller = element.closest('.markdown-preview-view');
-        for (const event of ['wheel', 'touchmove', 'pointerdown']) if (scroller) this.registerDomEvent(scroller, event, e => { if (manualScrollIntent(e)) pauseForFile(context.sourcePath); }, { passive: true });
         this.refresh();
+        // Postprocessors can run before a section has been attached to the pane.
+        const session = plugin.activeSession;
+        if (!previewTimer && session && session.filePath === context.sourcePath && following(plugin, 'markdown')) {
+          previewTimer = setTimeout(() => {
+            previewTimer = null;
+            if (session === plugin.activeSession) controller.update();
+          }, 48);
+        }
       }
       clear() {
         for (const node of this.marked) node.classList.remove('note-reader-note-segment', 'note-reader-note-sentence');
@@ -204,7 +243,7 @@ function installNoteHighlights(plugin) {
         }
         for (const node of this.marked) if (!nodes.has(node)) node.classList.remove('note-reader-note-segment');
         for (const node of nodes) {
-          node.classList.add('note-reader-note-segment');
+          if (!node.classList.contains('note-reader-note-segment')) node.classList.add('note-reader-note-segment');
         }
         this.marked = nodes;
       }

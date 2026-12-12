@@ -198,7 +198,7 @@ class MiniOutlinePanel {
   touchInput() {
     if (this.doc.body.classList.contains('is-mobile')) return true;
     if (this.lastPointerType) return this.lastPointerType !== 'mouse';
-    return this.doc.defaultView.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches !== true;
+    return this.doc.defaultView?.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches !== true;
   }
   scheduleCollapse() {
     clearTimeout(this.collapseTimer);
@@ -260,9 +260,10 @@ class MiniOutlinePanel {
   }
   mouseDoubleClick(pointerType) {
     return this.settings().miniOutlineDoubleClick && pointerType === 'mouse' && !this.doc.body.classList.contains('is-mobile')
-      && this.doc.defaultView.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches === true;
+      && this.doc.defaultView?.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches === true;
   }
   configure() {
+    if (this.destroyed || !this.doc.defaultView || this.doc.defaultView.closed) return;
     const settings = this.settings(); this.root.dataset.side = settings.miniOutlineSide;
     this.root.dataset.background = settings.miniOutlineTransparent ? 'transparent' : 'solid';
     this.root.dataset.playbackDisplay = settings.miniOutlinePlaybackDisplay;
@@ -339,7 +340,7 @@ class MiniOutlinePanel {
     if (focus && !this.launcher.hidden) this.launcher.focus({ preventScroll: true });
   }
   layoutControls() {
-    if (!this.opened || this.destroyed) return;
+    if (!this.opened || this.destroyed || !this.doc.defaultView || this.doc.defaultView.closed) return;
     const win = this.doc.defaultView;
     const size = element => {
       const style = win.getComputedStyle(element);
@@ -376,7 +377,8 @@ class MiniOutlinePanel {
     else if (!compact && focused === this.sectionMenuToggle) this.sectionButtons.find(button => !button.disabled)?.focus({ preventScroll: true });
   }
   layout() {
-    if (this.destroyed) return;
+    // A popout can lose its window before the last scheduled layout runs.
+    if (this.destroyed || !this.doc.defaultView || this.doc.defaultView.closed) return;
     const host = this.view.containerEl.getBoundingClientRect(), win = this.doc.defaultView;
     const viewport = win.visualViewport, bottom = Math.min(host.bottom, (viewport?.offsetTop || 0) + (viewport?.height || win.innerHeight));
     let top = Math.max(host.top + 44, (viewport?.offsetTop || 0) + 12);
@@ -743,16 +745,21 @@ class MiniOutlineManager {
     try { await panel.open({ pin: true }); }
     catch { if (!panel.destroyed && panel.opened && view.file === file) panel.error(); }
   }
-  sync() {
+  sync(closedDoc = null) {
     if (this.destroyed) return;
     const previousPanel = this.currentPanel, previousFile = this.currentFile;
-    const followPinned = previousPanel?.opened && previousPanel.state?.pinned;
+    const followPinned = this.pendingPin || (previousPanel?.opened && previousPanel.state?.pinned);
     const startup = normalizeMiniSettings(this.plugin.settings).miniOutlineStartup;
     if (startup !== this.startupEnabled) {
       this.cancelStartup(); this.startupEnabled = startup; this.startupPending = startup;
     }
-    const views = this.adapter.views().filter(view => view?.file && view.containerEl?.ownerDocument);
-    for (const [view, panel] of this.panels) if (!views.includes(view) || !view.containerEl.isConnected) { panel.destroy(); this.panels.delete(view); }
+    const views = this.adapter.views().filter(view => {
+      const doc = view?.containerEl?.ownerDocument;
+      return view?.file && view.containerEl?.isConnected && doc !== closedDoc && doc?.defaultView && !doc.defaultView.closed;
+    });
+    for (const [view, panel] of this.panels) if (!views.includes(view) || view.containerEl.ownerDocument !== panel.doc) {
+      panel.destroy(); this.panels.delete(view);
+    }
     for (const view of views) {
       const previous = this.panels.get(view);
       if (previous && previous.language !== this.plugin.settings.settingsLanguage) { previous.destroy(); this.panels.delete(view); }
@@ -767,7 +774,7 @@ class MiniOutlineManager {
     const view = this.startupView(), panel = this.panels.get(view);
     if (panel) {
       if (panel !== previousPanel || view.file !== previousFile) panel.collapsedAttempt = null;
-      this.currentPanel = panel; this.currentFile = view.file;
+      this.pendingPin = false; this.currentPanel = panel; this.currentFile = view.file;
       if (followPinned && (panel !== previousPanel || view.file !== previousFile)) {
         const file = view.file;
         void panel.open({ pin: true }).catch(() => {
@@ -775,6 +782,9 @@ class MiniOutlineManager {
         });
       }
       panel.ensureCollapsed();
+    } else if (previousPanel?.destroyed) {
+      this.pendingPin = Boolean(followPinned);
+      this.currentPanel = this.currentFile = null;
     }
     this.playback.sync([...this.panels.keys()]); this.queueStartup();
   }
@@ -800,6 +810,7 @@ function registerMiniOutline(plugin, adapter) {
   const { setIcon, Menu } = require('obsidian');
   const manager = plugin.miniOutline = new MiniOutlineManager(plugin, adapter, { setIcon, Menu });
   plugin.register(() => manager.destroy());
+  plugin.registerEvent(plugin.app.workspace.on('window-close', (_container, win) => manager.sync(win?.document)));
   plugin.addCommand({ id: 'toggle-mini-outline', name: plugin.settings.settingsLanguage === 'chinese' ? '打开/关闭迷你目录' : 'Toggle mini outline', icon: 'list-tree', callback: () => manager.toggle() });
   for (const event of ['layout-change', 'active-leaf-change', 'file-open']) plugin.registerEvent(plugin.app.workspace.on(event, () => manager.schedule()));
   plugin.registerEvent(plugin.app.workspace.on('editor-change', (_editor, view) => manager.invalidate(view?.file)));

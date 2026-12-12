@@ -149,9 +149,11 @@ class PlaybackControls {
     if (this.plugin.settings.floatingPauseButton === true && state.active) {
       const active = this.plugin.app.workspace?.activeLeaf?.view;
       const candidate = active && this.views.includes(active) ? active : this.adapter.activeView?.();
-      if (this.views.includes(candidate) && candidate.containerEl.isConnected) view = candidate;
+      if (this.views.includes(candidate) && candidate.containerEl.isConnected && candidate.containerEl.ownerDocument.defaultView) view = candidate;
     }
-    if (view !== this.floating?.view) { this.floating?.destroy(); this.floating = null; }
+    if (view !== this.floating?.view || (view && this.floating.doc !== view.containerEl.ownerDocument)) {
+      this.floating?.destroy(); this.floating = null;
+    }
     if (view && !this.floating) this.floating = new FloatingPauseButton(this, view);
     this.floating?.updateVisibility();
   }
@@ -244,7 +246,7 @@ class FloatingPauseButton {
     this.timer = setTimeout(() => { this.timer = null; this.layout(); }, 40);
   }
   layout() {
-    if (this.destroyed) return;
+    if (this.destroyed || !this.doc.defaultView || this.win.closed) return;
     const host = this.host.getBoundingClientRect(), viewport = this.win.visualViewport;
     const top = Math.max(host.top, viewport?.offsetTop || 0);
     const end = Math.min(host.bottom, (viewport?.offsetTop || 0) + (viewport?.height || this.win.innerHeight));

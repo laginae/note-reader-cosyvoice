@@ -17,3 +17,15 @@ test('appearance applies to leaf documents and is removed on unload', () => {
   clearAppearance(plugin); assert.equal(document.documentElement.style.getPropertyValue('--note-reader-highlight-color'), '');
   assert.equal(document.documentElement.style.getPropertyValue('--note-reader-note-border'), '');
 });
+test('closing a popout drops its document and styles without disabling the main window', t => {
+  const docs = [new JSDOM('').window.document, new JSDOM('').window.document];
+  t.after(() => docs.forEach(doc => doc.defaultView.close()));
+  let live = docs;
+  const plugin = { settings: {}, app: { workspace: { iterateAllLeaves: fn => live.forEach(doc => fn({ view: { containerEl: doc.body } })) } } };
+  applyAppearance(plugin);
+  live = [docs[0]]; applyAppearance(plugin);
+  assert.deepEqual([...plugin.highlightDocuments], live);
+  assert.equal(docs[1].documentElement.style.getPropertyValue('--note-reader-highlight-color'), '');
+  assert.equal(docs[0].documentElement.style.getPropertyValue('--note-reader-highlight-color'), '#e5b83d');
+  clearAppearance(plugin);
+});

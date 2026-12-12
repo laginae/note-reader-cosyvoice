@@ -7,6 +7,7 @@ const { following, watchFollowing } = require('./reading-follow');
 const { visibleReadingArea, scrollDecision } = require('./follow-viewport');
 const { applyPdfMathChanges } = require('./pdf-math');
 const { normalizePdfSpeechText } = require('./pdf-selection');
+const { readingLeaf } = require('./reading-pane');
 
 function pdfPageLines(page, clean, source = null, footnote = false) {
   const bounds = page.getBoundingClientRect();
@@ -242,15 +243,58 @@ function followRangeBounds(cache, visible, viewport) {
 
 class PdfReadingHighlights {
   constructor(plugin) { this.plugin = plugin; this.marked = new Set(); this.cached = new Map(); this.overlays = new Map(); this.followViews = new Map(); }
-  clearFollowing() { for (const item of this.followViews.values()) item.cleanup(); this.followViews.clear(); }
-  follow(view, root, session, highlight, target, cache, clean) {
+  clearFollowing() {
+    clearTimeout(this.pending); this.pending = this.pendingSession = null;
+    for (const item of this.followViews.values()) item.cleanup();
+    this.followViews.clear();
+  }
+  schedule(session) {
+    if (this.pendingSession === session || this.plugin.activeSession !== session) return;
+    clearTimeout(this.pending);
+    this.pendingSession = session;
+    this.pending = setTimeout(() => {
+      this.pending = this.pendingSession = null;
+      if (this.plugin.activeSession === session && !session.stopped) this.update();
+    }, 40);
+  }
+  watchView(view, root, session) {
     let state = this.followViews.get(view);
-    if (state?.root !== root || state.session !== session) {
+    if (state?.root !== root || state.session !== session || state.file !== view.file) {
       state?.cleanup();
       const file = view.file;
-      state = { root, session, cleanup: watchFollowing(this.plugin, root, 'pdf', () => view.file === file) };
+      const unwatch = watchFollowing(this.plugin, root, 'pdf', () => view.file === file
+        && readingLeaf(this.plugin.app.workspace, 'pdf', session.filePath)?.view === view);
+      // PDF.js can mount or replace a whole layer while playback is paused.
+      // Ignore our own additions, and only repair overlays removed by the viewer.
+      const Observer = root.ownerDocument.defaultView?.MutationObserver;
+      const observer = Observer && new Observer(records => {
+        if (this.followViews.get(view) !== state) return;
+        const number = session.chunkPageNumbers?.[session.currentChunkIndex];
+        const relevant = node => {
+          if (node.nodeType !== 1 || node.classList.contains('note-reader-pdf-overlay')) return false;
+          const page = node.closest('[data-page-number]');
+          if (page && Number.isInteger(number) && ![number, number + 1].includes(Number(page.dataset.pageNumber))) return false;
+          return node.matches('.textLayer,[data-page-number]') || node.querySelector('.textLayer,[data-page-number]');
+        };
+        for (const record of records) {
+          if (record.target.closest?.('.textLayer,.note-reader-pdf-overlay')) continue;
+          const overlay = this.overlays.get(record.target)?.element;
+          if ((overlay && !overlay.isConnected) || [...record.addedNodes, ...record.removedNodes].some(relevant)) {
+            this.schedule(session); break;
+          }
+        }
+      });
+      observer?.observe(root, { childList: true, subtree: true });
+      state = { root, session, file, cleanup() { unwatch(); observer?.disconnect(); } };
       this.followViews.set(view, state);
     }
+    return state;
+  }
+  resetFollowing() {
+    for (const state of this.followViews.values()) state.done = state.page = null;
+  }
+  follow(state, highlight, target, cache, clean) {
+    const { root, session } = state;
     if (!following(this.plugin, 'pdf')) return;
     const scroller = root.querySelector('.pdf-viewer-container') || root.querySelector('.pdf-container') || root;
     const viewport = scroller.getBoundingClientRect();
@@ -338,7 +382,7 @@ class PdfReadingHighlights {
   }
   update() {
     const plugin = this.plugin, session = plugin.activeSession, highlight = plugin.getCurrentReadingHighlight();
-    if (session?.sourceKind !== 'pdf' || !highlight || plugin.settings.readingHighlight === 'off') {
+    if (session?.sourceKind !== 'pdf' || session.stopped || !highlight || plugin.settings.readingHighlight === 'off') {
       this.clear(); this.clearCache(); this.clearFollowing(); return;
     }
     const pageNumber = session.chunkPageNumbers?.[highlight.index];
@@ -348,15 +392,23 @@ class PdfReadingHighlights {
     const clean = text => plugin.sanitizeAudioExportText(text, settings);
     const next = new Set(), live = new Set(), groups = new Map(), selections = new Map();
     let geometryChanged = false;
-    for (const leaf of plugin.app.workspace.getLeavesOfType('pdf')) {
+    const workspace = plugin.app.workspace, leaves = workspace.getLeavesOfType('pdf');
+    const chosen = readingLeaf(workspace, 'pdf', session.filePath, null, leaves);
+    for (const leaf of leaves) {
       const view = leaf.view;
       if (view.file?.path !== session.filePath || (session.fileMtime && view.file?.stat?.mtime !== session.fileMtime)) continue;
       const root = view.contentEl || view.containerEl;
       if (!root) continue;
+      live.add(view);
+      const state = this.watchView(view, root, session);
+      if (leaf !== chosen) state.cache = state.scroller = state.done = state.page = null;
       const page = root?.querySelector(`[data-page-number="${pageNumber}"]`);
       const following = root?.querySelector(`[data-page-number="${pageNumber + 1}"]`);
-      if (!page && !following) continue;
-      live.add(view);
+      if (!page && !following) {
+        this.discardCache(view);
+        state.cache = state.scroller = state.done = state.page = null;
+        continue;
+      }
       const pageBounds = page?.getBoundingClientRect(), nextBounds = following?.getBoundingClientRect();
       const footnote = Boolean(session.chunkFootnotes?.[highlight.index]);
       const sources = [session.pdfHighlightPages?.get(pageNumber), session.pdfHighlightPages?.get(pageNumber + 1)];
@@ -387,7 +439,10 @@ class PdfReadingHighlights {
         for (const layer of layers) {
           const Observer = layer.ownerDocument.defaultView?.MutationObserver;
           if (!Observer) continue;
-          const observer = new Observer(() => { cache.dirty = true; });
+          const observer = new Observer(() => {
+            cache.dirty = true;
+            if (this.cached.get(view) === cache) this.schedule(session);
+          });
           observer.observe(layer, { subtree: true, childList: true, characterData: true,
             attributes: true, attributeFilter: ['style'] });
           cache.observers.push(observer);
@@ -405,7 +460,7 @@ class PdfReadingHighlights {
         next.add(node); groups.set(node, cache.groups.get(node));
         if (cache.selections.has(node)) selections.set(node, cache.selections.get(node));
       }
-      this.follow(view, root, session, highlight, target, cache, clean);
+      if (leaf === chosen) this.follow(state, highlight, target, cache, clean);
     }
     for (const view of this.cached.keys()) if (!live.has(view)) this.discardCache(view);
     for (const [view, state] of this.followViews) if (!live.has(view)) { state.cleanup(); this.followViews.delete(view); }

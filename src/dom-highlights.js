@@ -9,7 +9,7 @@ function documentFollowState(doc, options) {
   if (!state) {
     state = { paused: false }; followStates.set(doc, state);
     const pause = event => {
-      if (manualScrollIntent(event)) state.paused = true;
+      if (states.get(doc)?.following && manualScrollIntent(event)) state.paused = true;
     };
     for (const name of ['wheel','touchmove','pointerdown','keydown']) doc.addEventListener(name, pause, { passive: true });
   }
@@ -225,7 +225,7 @@ function highlightDocument(doc, options = {}, root = doc.body) {
     }
   });
   observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','aria-hidden','class','style']});
-  states.set(doc,{style,observer,highlight,text:options.text,nodes:included.map(item => item.node)});
+  states.set(doc,{style,observer,highlight,text:options.text,nodes:included.map(item => item.node),following:options.follow});
   if(options.follow) {
     const follow = documentFollowState(doc, options);
     const rect=ranges[0].getBoundingClientRect();
