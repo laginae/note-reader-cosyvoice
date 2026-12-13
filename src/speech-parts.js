@@ -4,14 +4,29 @@ const { splitOpeningAudioParts } = require('./semantic-chunker');
 const { estimateTextSeconds } = require('./playback-estimate');
 const { applyTerms, fitSpeechParts } = require('./speech-options');
 const { splitContinuousParts } = require('./listening-buffer');
+const { splitBridge } = require('./adaptive-audio');
+const { paceParts } = require('./listening-comfort');
 
 function makeParts(session, index, quick) {
   const text = session.chunks[index], settings = session.synthesisSettings || {};
   const changed = applyTerms(text, settings) !== text;
   const opening = quick && !changed ? splitOpeningAudioParts(text, session.rapidQuickStart === true) : [text];
-  const grouped = session.bufferMode === 'continuous' && session.kind !== 'audio-export'
-    ? opening.flatMap(value => splitContinuousParts(value)) : opening;
+  const continuous = session.bufferMode === 'continuous' && session.kind !== 'audio-export';
+  let grouped = continuous ? opening.flatMap(value => splitContinuousParts(value)) : opening;
+  const limit = session.bridgeLimits?.[index];
+  if (continuous && limit && !quick && !changed) {
+    const [first, rest] = splitBridge(text, limit);
+    if (rest && first.length < grouped[0].length) {
+      const short = [first, ...splitContinuousParts(rest, limit)];
+      const next = short.length <= grouped.length + 1 ? short : [first, ...splitContinuousParts(rest)];
+      if (next.length <= grouped.length + 1) grouped = next;
+    }
+  }
   const parts = grouped.flatMap(value => fitSpeechParts(value, settings, session.speechPartLimit || 100000));
+  if (settings.naturalPauses && session.kind !== 'audio-export' && !session.settingsPreview) {
+    paceParts(parts, session.rhythm?.[index], session.speechPartLimit || 100000);
+    (session.partGaps ||= {})[index] = parts.map(p => p.gap);
+  }
   session.audioSpeechParts ||= {};
   session.audioSpeechParts[index] = parts.map(part => part.text);
   return parts.map(part => part.source);

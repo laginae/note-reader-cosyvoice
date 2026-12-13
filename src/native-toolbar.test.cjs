@@ -14,6 +14,63 @@ new Function('require', 'module', 'exports', fs.readFileSync(`${__dirname}/../ma
   } : require(name), pluginModule, pluginModule.exports);
 const PluginClass = pluginModule.exports.default;
 
+test('the toolbar suppresses repeated headings, not errors or distinct sources', () => {
+  const { readingStatus } = loaded.exports;
+  assert.equal(readingStatus('Playing', 'City walks', 'City walks'), 'Playing · City walks');
+  assert.equal(readingStatus('Paused', 'Guide.md', ' Guide '), 'Paused · Guide.md');
+  assert.equal(readingStatus('正在朗读', '旅行', '地图'), '正在朗读 · 旅行 · 地图');
+  const f = fixture();
+  try {
+    f.plugin.readerState = { error:'Service is unavailable.' };
+    f.toolbar.render();
+    assert.ok(f.toolbar.status.classList.contains('is-error'));
+    assert.equal(f.toolbar.status.textContent,'Service is unavailable.');
+    assert.equal(f.toolbar.status.hidden,false);
+  } finally { f.manager.destroy(); f.dom.window.close(); }
+});
+
+test('the startup notice is redundant only with a visible status, not when a player is hidden or detached', () => {
+  const { visiblePlaybackStatus } = loaded.exports;
+  const f = fixture(), status = f.toolbar.status;
+  try {
+    f.plugin.nativeToolbars = f.manager;
+    Object.defineProperty(f.dom.window.document, 'hidden', {value:false, configurable:true});
+    status.getClientRects = () => [{}];
+    assert.equal(visiblePlaybackStatus(f.plugin),false);
+    f.plugin.activeSession={chunks:['Sample.']}; f.toolbar.render();
+    assert.equal(visiblePlaybackStatus(f.plugin),true);
+    status.getClientRects = () => []; assert.equal(visiblePlaybackStatus(f.plugin),false);
+    const sidebar = f.dom.window.document.createElement('div');
+    f.dom.window.document.body.append(sidebar); sidebar.getClientRects = () => [{}];
+    f.plugin.readerViews = [{panel:{status:sidebar}}];
+    assert.equal(visiblePlaybackStatus(f.plugin),true);
+    sidebar.remove(); assert.equal(visiblePlaybackStatus(f.plugin),false);
+    status.getClientRects = () => [{}];
+    Object.defineProperty(f.dom.window.document, 'hidden', {value:true});
+    assert.equal(visiblePlaybackStatus(f.plugin),false);
+  } finally { f.manager.destroy(); f.dom.window.close(); }
+});
+
+test('manual browsing and disabling follow produce distinct icons and only one click is needed to resume', () => {
+  const f = fixture();
+  try {
+    f.view.getViewType = () => 'markdown';
+    f.plugin.activeSession = { sourceKind:'markdown', chunks:['Sample.'], followPaused:true };
+    f.plugin.settings.readingFollow = true;
+    f.toolbar.render();
+    const button = f.toolbar.follow;
+    assert.equal(button.dataset.icon,'circle-pause');
+    assert.equal(button.getAttribute('aria-pressed'),'false');
+    button.click(); f.toolbar.render();
+    assert.equal(f.plugin.activeSession.followPaused,false);
+    assert.equal(button.dataset.icon,'move-vertical');
+    assert.equal(button.getAttribute('aria-pressed'),'true');
+    f.plugin.settings.readingFollow = false; f.toolbar.render();
+    assert.equal(button.dataset.icon,'move-vertical');
+    assert.equal(button.getAttribute('aria-pressed'),'false');
+  } finally { f.manager.destroy(); f.dom.window.close(); }
+});
+
 for (const type of ['html-view', 'webviewer']) test(`${type} toolbar supports all scopes without Markdown lookup`, async () => {
   const dom = new JSDOM('<main><header></header><article>Public content.</article></main>');
   const doc = dom.window.document, calls = [], view = { getViewType: () => type, contentEl: doc.querySelector('article'),
@@ -111,8 +168,19 @@ test('primary playback honors every chosen idle scope and never starts a new sco
 
 test('narrow pane moves the same seek buttons into More and restores them on widening', () => {
   const f = fixture(), t = f.toolbar;
+  f.plugin.activeSession = { chunks: ['First.', 'Second.'] };
+  f.plugin.readerState = { currentChunk: 2, canPreviousChunk: true };
+  t.render();
   t.fitWidth(420); assert.ok(t.more.contains(t.back) && t.more.contains(t.forward));
+  t.previous.focus(); t.fitWidth(330);
+  assert.ok(t.more.contains(t.previous) && t.more.contains(t.next));
+  assert.equal(f.dom.window.document.activeElement,t.moreButton);
+  assert.equal(t.previous.nextElementSibling,t.seekGroup);
+  assert.equal(t.seekGroup.nextElementSibling,t.next);
+  t.fitWidth(268); assert.ok(t.more.contains(t.speed));
   t.fitWidth(910); assert.equal(t.more.contains(t.back),false); assert.ok(t.seekHome.contains(t.forward));
+  assert.equal(t.previous.nextElementSibling,t.seekHome); assert.equal(t.seekHome.nextElementSibling,t.next);
+  assert.equal(t.speed.nextElementSibling,t.locate);
   f.manager.destroy(); f.dom.window.close();
 });
 
@@ -120,6 +188,7 @@ test('locate toolbar action is available for reading but not export and follows 
   const { plugin, toolbar, manager, dom } = fixture();
   let count = 0; plugin.locateCurrentReading = () => count++;
   assert.equal(toolbar.locate.disabled, true);
+  assert.equal(toolbar.locate.dataset.icon, 'corner-up-left');
   assert.equal(toolbar.speed.nextElementSibling, toolbar.locate);
   assert.equal(toolbar.locate.nextElementSibling, toolbar.follow);
   assert.equal(toolbar.follow.nextElementSibling, toolbar.outlineButton);
@@ -134,11 +203,11 @@ test('locate toolbar action is available for reading but not export and follows 
 
 test('progress hover label explains seek boundaries in both languages without duplicate native tooltip', () => {
   const { dom, toolbar, plugin, manager } = fixture();
-  assert.match(toolbar.progress.getAttribute('aria-label'), /Across segments: jump to the target segment start/);
-  assert.match(toolbar.progress.getAttribute('aria-description'), /Unprepared audio requires synthesis/);
+  assert.match(toolbar.progress.getAttribute('aria-label'), /Across segments: unprepared audio uses estimated timing/);
+  assert.match(toolbar.progress.getAttribute('aria-description'), /may require synthesis/);
   assert.equal(toolbar.progress.hasAttribute('title'), false);
   plugin.settings.settingsLanguage = 'chinese'; toolbar.render();
-  assert.match(toolbar.progress.getAttribute('aria-label'), /当前段内：跳到所选位置；跨段：跳到目标段开头/);
+  assert.match(toolbar.progress.getAttribute('aria-label'), /按播放时间跳转；跨段时未合成部分按估算时间定位/);
   assert.match(toolbar.progress.getAttribute('aria-description'), /需要等待合成/);
   assert.equal(toolbar.progress.hasAttribute('title'), false);
   manager.destroy(); dom.window.close();
@@ -449,6 +518,7 @@ test('progress drag waits for commit and keeps its value during playback updates
   plugin.jumpToAdjacentChunk = value => jumps.push(value);
   plugin.isActive = session => session === plugin.activeSession;
   plugin.seekToProgress = PluginClass.prototype.seekToProgress;
+  toolbar.render();
   toolbar.progress.value = '800'; toolbar.progress.dispatchEvent(new dom.window.Event('input')); toolbar.render();
   assert.equal(toolbar.progress.value, '800'); assert.deepEqual(jumps, []);
   toolbar.progress.dispatchEvent(new dom.window.Event('pointerup'));

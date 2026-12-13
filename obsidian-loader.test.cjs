@@ -375,6 +375,8 @@ assert.deepStrictEqual(moduleObject.exports.__test.createDefaultSettings(), {
   readingHistoryMode: 'session',
   smartQuickStart: true,
   rapidQuickStart: false,
+  naturalPauses: false,
+  resumeRewindSeconds: 0,
   diagnosticLogging: false,
   edgeTtsConsent: false,
   edgeTtsExecutable: 'edge-tts',
@@ -408,12 +410,12 @@ assert.ok(sanitizedReportedOpenRouterText.includes('absolute value of Y k h'));
 assert.ok(!/[|$\\]/.test(sanitizedReportedOpenRouterText));
 const reportedMarkdownTable = `**Table I. Coverage**
 
-| Region | Dataset | Invalid ratio [%] |
+| Branch | Catalog | Books on loan [%] |
 | :----: | :-----: | ----------------: |
-| CN-NE  | 2023    | 0.5               |`;
+| AA-BB  | 2001    | 2.5               |`;
 const sanitizedMarkdownTable = moduleObject.exports.__test.sanitizeTextForSpeech(reportedMarkdownTable, { readingProfile: 'custom' });
-assert.ok(sanitizedMarkdownTable.includes('Table columns: Region; Dataset; Invalid ratio [%].'));
-assert.ok(sanitizedMarkdownTable.includes('Row 1. Region: CN-NE; Dataset: 2023; Invalid ratio [%]: 0.5.'));
+assert.ok(sanitizedMarkdownTable.includes('Table columns: Branch; Catalog; Books on loan [%].'));
+assert.ok(sanitizedMarkdownTable.includes('Row 1. Branch: AA-BB; Catalog: 2001; Books on loan [%]: 2.5.'));
 assert.ok(!/[|]/.test(sanitizedMarkdownTable));
 assert.ok(!/-{3,}/.test(sanitizedMarkdownTable));
 const reportedCitationText = 'The results are given in Supplementary Material S3 [28], [29], and verified on the test month [30].';
@@ -926,10 +928,10 @@ assert.deepStrictEqual(
   moduleObject.exports.__test.selectKnownSettings({ first: 1, second: 2 }, { first: 3, obsolete: 4 }),
   { first: 3, second: 2 }
 );
-assert.deepStrictEqual(moduleObject.exports.__test.getSpeedPresets(), [1, 1.25, 1.5, 2, 1.1, 1.2, 1.3, 1.4]);
+assert.deepStrictEqual(moduleObject.exports.__test.getSpeedPresets(), [1, 1.25, 1.5, 1.75, 2]);
 const mutatedSpeedPresets = moduleObject.exports.__test.getSpeedPresets();
 mutatedSpeedPresets.push(99);
-assert.deepStrictEqual(moduleObject.exports.__test.getSpeedPresets(), [1, 1.25, 1.5, 2, 1.1, 1.2, 1.3, 1.4]);
+assert.deepStrictEqual(moduleObject.exports.__test.getSpeedPresets(), [1, 1.25, 1.5, 1.75, 2]);
 assert.strictEqual(moduleObject.exports.__test.formatSpeedLabel(1), '1x');
 assert.strictEqual(moduleObject.exports.__test.formatSpeedLabel(1.1), '1.1x');
 assert.strictEqual(moduleObject.exports.__test.formatSpeedLabel(1.25), '1.25x');
@@ -1299,7 +1301,7 @@ const buttonArrowEvent = createKeyboardEvent({
 root.dispatchEvent(buttonArrowEvent);
 assert.deepStrictEqual(seekBySecondsCalls, [-5, 5, 5]);
 
-const progressInput = findElementByAriaLabel(root, 'Reading progress - Seek within this segment; across segments, jump to the target segment start.');
+const progressInput = findElementByAriaLabel(root, 'Reading progress - Seek by playback time; unprepared audio uses estimated timing.');
 assert.ok(progressInput);
 const progressArrowEvent = createKeyboardEvent({
   code: 'ArrowLeft',
@@ -2611,6 +2613,11 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
     assert.equal(multipartPlugin.currentAudio.currentTime, 7);
     assert.equal(multipartPlugin.currentAudio.paused, true);
     assert.equal(multipartPlugin.jumpToAdjacentChunk(1), true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(multipartPlugin.pauseRequested, true);
+    assert.equal(multipartPlugin.readerState.isPaused, true);
+    assert.equal(multipartPrepared.includes('1:0'), false);
+    await multipartPlugin.pauseOrResume();
     await waitPart(1, 0);
     assert.equal(multipartPlugin.readerState.currentChunk, 2);
     assert.equal(multipartSession.lastCompletedChunkIndex, null);

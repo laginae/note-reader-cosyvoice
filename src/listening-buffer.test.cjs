@@ -56,3 +56,15 @@ test('future speech character budget includes expanded terms and never splits in
   s.chunks[1] = sentence(950); s.audioParts = {}; s.audioSpeechParts = {}; s.speechPartLimit = 1200;
   assert.deepEqual(plan(s), []);
 });
+
+test('adaptive bridge shortens only a new transition and freezes it through later rate changes',()=>{
+  const s=session();s.chunks=[sentence(44),sentence(44).repeat(9),sentence(44).repeat(18)];
+  s.preparationCosts=[70,70];s.partDurations={'0:0':9};
+  assert.equal(plan(s,{playbackRate:1.75})[0].index,1);
+  const first=planSpeechParts(s,1);
+  assert.deepEqual(first.map(t=>t.length),[132,132,132]);
+  s.preparationCosts=[8,9];plan(s,{playbackRate:1});
+  assert.equal(planSpeechParts(s,1),first);
+  assert.equal(first.join(''),s.chunks[1]);
+  assert.equal(getSpeechParts(s,2).length,4);
+});

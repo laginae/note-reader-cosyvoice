@@ -36,6 +36,28 @@ function sentenceAtTime(cues, time) {
   return cues?.find(cue => time >= cue.time && time < cue.until) || null;
 }
 
+// Natural pauses may insert punctuation or a newline. Only project actual
+// speech timestamps back if every original UTF-16 unit is still accounted for.
+function pacedSentenceCues(source, spoken, words, duration) {
+  if (!Array.isArray(words) || !words.length) return [];
+  const offsets = [0];
+  let at = 0;
+  for (let i = 0; i < spoken.length; i++) {
+    if (spoken[i] === source[at]) at++;
+    else if (!/[.;。；\n]/.test(spoken[i])) return [];
+    offsets.push(at);
+  }
+  if (at !== source.length) return [];
+  const mapped = [];
+  for (const word of words) {
+    if (!Number.isInteger(word.start) || !Number.isInteger(word.length) || word.length < 1
+      || word.start < 0 || word.start + word.length > spoken.length) return [];
+    const start = offsets[word.start], end = offsets[word.start + word.length];
+    if (end > start) mapped.push({ start, length:end-start, time:word.time });
+  }
+  return buildSentenceCues(source, mapped, duration);
+}
+
 function speechPartOffset(text, parts, part) {
   let cursor = 0;
   for (let i = 0; i <= part; i++) {
@@ -47,4 +69,4 @@ function speechPartOffset(text, parts, part) {
   return null;
 }
 
-module.exports = { normalizeReadingHighlight, sentenceRanges, buildSentenceCues, sentenceAtTime, speechPartOffset };
+module.exports = { normalizeReadingHighlight, sentenceRanges, buildSentenceCues, pacedSentenceCues, sentenceAtTime, speechPartOffset };

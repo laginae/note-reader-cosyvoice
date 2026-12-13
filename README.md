@@ -8,6 +8,8 @@ Read aloud **notes, PDFs, HTML files, web pages and saved Copilot chats** with l
 
 **Language:** English | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
+[New in 2.0](docs/release-2.0.0.md): preview a passage on the timeline while paused, replay a sentence with supported voices, or correct a term's pronunciation.
+
 ### Reading toolbar and selected text
 
 [![Open the toolbar, select a passage, choose Selection only beside Play, then listen, pause and resume](docs/images/toolbar-quick-start.gif)](docs/media/toolbar-quick-start.mp4)
@@ -658,11 +660,15 @@ Export processes exactly the displayed chunks in sequence and does not perform p
 
 When the `Voice Reader` control panel is focused, Space pauses or resumes reading, and Left Arrow or Right Arrow seek backward or forward in 5-second steps while audio is available.
 
-**Replay current sentence** appears in the command palette only when the playing or paused audio has a reliable timestamp for the sentence. It seeks within the existing audio without making another synthesis request.
+**Replay** is available in More controls, More actions and the command palette. Reliable cues allow replaying the current sentence and, if its audio and timing are available, the previous sentence. Without cues, replay returns to the current audio part's start. It does not guess sentence boundaries or resume paused playback.
 
-The triangle buttons beside the progress bar jump to the previous text chunk or the next text chunk. Already synthesized chunks are reused when possible; otherwise the target chunk is synthesized before playback.
+Previous, Next and the overall slider preserve pause. While paused, an unprepared target waits for Resume before starting synthesis. Requests already sent are not recalled. Explicit commands like Read from this section still start playback.
 
-Both overall progress bars seek on release: within the current segment they seek to the chosen time, across segments they jump to the target segment start. The separate current-segment slider seeks within the current segment's available audio. A target that is not yet synthesized may require a wait. Playback speed controls adjust audio playback without resynthesis.
+Both overall timelines use measured audio durations when available and estimates otherwise. PDFs count only parsed content. Hover or drag to preview time, available headings or page numbers, and an excerpt. Release to seek; unprepared parts use proportional estimates and may require a wait. The lighter track shows contiguous prepared audio, not pending requests. The separate segment slider still seeks within the current segment.
+
+**Playback and interface → Playback** offers two opt-in settings: rewind 1 or 2 seconds after a pause of at least 30 seconds (same seekable audio only, not after manual navigation), and natural pauses at recognized structural boundaries. Punctuation cues depend on the voice; they do not alter files or exports. At 1.5x or faster, continuous listening may shorten unsent transitions based on preparation speed and buffer coverage. This can increase requests and cost without raising prefetch limits.
+
+**Set pronunciation** from selected text via the Markdown editor or PDF context menu, or the command palette. Saving enables the dictionary for future readings. Rules are stored in plugin settings. Online services receive the substituted text. Do not add credentials or private passages to the dictionary.
 
 ## PDF Reading
 

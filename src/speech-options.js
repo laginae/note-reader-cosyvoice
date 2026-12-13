@@ -24,7 +24,8 @@ function normalizedTerms(value) {
 function termTokens(text, settings = {}) {
   const rules = settings.speechTermsEnabled === true ? parseTerms(settings.speechTerms).rules : [];
   const source = String(text || ''), tokens = [];
-  const word = value => /[\p{L}\p{N}_]/u.test(value || '');
+  // Chinese prose often has no spaces around Latin abbreviations.
+  const word = value => /[\p{L}\p{N}_]/u.test(value || '') && !/\p{Script=Han}/u.test(value);
   for (let i = 0; i < source.length;) {
     const before = Array.from(source.slice(Math.max(0, i - 2), i)).at(-1);
     const rule = rules.find(({ from }) => source.startsWith(from, i)

@@ -30,7 +30,7 @@ function createSettingsHeader(root, language, onChange) {
   return header;
 }
 
-function createSettingsPages(root, language, selected = 'engine', onSelect = () => {}) {
+function createSettingsPages(root, language, selected = 'engine', onSelect = () => {}, setIcon) {
   const doc = root.ownerDocument, prefix = `note-reader-settings-${++sequence}`;
   const nav = doc.createElement('div');
   nav.className = 'note-reader-settings-tabs';
@@ -74,6 +74,8 @@ function createSettingsPages(root, language, selected = 'engine', onSelect = () 
     nav.append(button); root.append(panel);
   }
   activate(selected, false);
+  require('./settings-search').installSettingsSearch(nav, language,
+    () => Array.from(buttons, ([id, button]) => [button, pages[id]]), setIcon);
   return pages;
 }
 module.exports = { PAGES, createSettingsPages, createSettingsHeader };

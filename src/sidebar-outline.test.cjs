@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const loaded = { exports: {} };
 new Function('require', 'module', fs.readFileSync(`${__dirname}/sidebar-outline.js`, 'utf8'))(
-  name => name === 'obsidian' ? { setIcon() {}, Notice: class {} } : require(name), loaded);
+  name => name === 'obsidian' ? { setIcon(el, icon) { el.dataset.icon = icon; }, Notice: class {} } : require(name), loaded);
 const { SidebarOutline } = loaded.exports;
 test('legacy sidebar configures bundled PDF CMaps and falls back to task cleanup', async () => {
   const instance = { exports: {} }; let destroyed = 0, options;
@@ -69,18 +69,24 @@ test('outline follow labels distinguish document scrolling and reflect pause imm
   const { outline: o, plugin, doc, calls } = fixture();
   for (const language of ['english', 'chinese']) {
     plugin.settings.settingsLanguage = language; o.state.follow = true; o.state.manual = false; o.refresh();
+    assert.equal(o.follow.dataset.icon, 'move-vertical');
     assert.equal(o.follow.getAttribute('aria-pressed'), 'true');
     assert.match(o.follow.getAttribute('aria-label'), language === 'chinese' ? /大纲自动跟随：已开启/ : /Outline auto-follow: on/);
     o.list.dispatchEvent(new doc.defaultView.Event('wheel'));
+    assert.equal(o.follow.dataset.icon, 'circle-pause');
     assert.equal(o.follow.getAttribute('aria-pressed'), 'false');
+    assert.ok(o.follow.classList.contains('is-paused'));
     assert.match(o.follow.getAttribute('aria-label'), language === 'chinese' ? /点击恢复/ : /click to resume/);
     o.follow.click(); assert.equal(o.state.follow, true); assert.equal(o.state.manual, false);
     assert.equal(o.follow.getAttribute('aria-pressed'), 'true');
     o.follow.click(); assert.equal(o.state.follow, false);
+    assert.equal(o.follow.dataset.icon, 'move-vertical');
+    assert.ok(!o.follow.classList.contains('is-paused'));
     assert.match(o.follow.getAttribute('aria-label'), language === 'chinese' ? /已关闭/ : /off/);
     o.follow.click();
     o.search.value = 'Child'; o.search.dispatchEvent(new doc.defaultView.Event('input'));
     assert.equal(o.follow.getAttribute('aria-pressed'), 'false');
+    assert.ok(o.follow.classList.contains('is-paused'));
     assert.match(o.follow.getAttribute('aria-label'), language === 'chinese' ? /清空搜索/ : /clear search/);
     o.search.value = ''; o.search.dispatchEvent(new doc.defaultView.Event('input'));
     assert.equal(o.follow.getAttribute('aria-pressed'), 'true');

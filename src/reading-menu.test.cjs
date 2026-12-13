@@ -19,6 +19,13 @@ test('reading menu captures selection and starting offset before the menu takes 
   assert.equal(f.calls[0].text, 'next sentence.'); assert.equal(f.calls[1].text, 'next');
   assert.equal(f.calls[0].start, 6); assert.equal(f.calls[1].selection, true);
 });
+test('dictionary shortcut captures the selected term, rejects stale documents and never starts speech',()=>{
+  const f=fixture(),terms=[];f.plugin.editPronunciation=term=>terms.push(term);
+  f.open();f.cursor(0,3);f.items.at(-1).click();
+  assert.deepEqual(terms,['next']);assert.equal(f.calls.length,0);
+  f.open();f.edit('New example');f.items.at(-1).click();
+  assert.equal(terms.length,1);assert.equal(f.notices.length,1);
+});
 test('caret has only read-from-here; empty endings have no action', () => {
   const f = fixture(6,6); f.open(); assert.equal(f.items.length,1);
   const empty = fixture(20,20); empty.open(); assert.equal(empty.items.length,0);

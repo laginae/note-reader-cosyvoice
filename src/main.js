@@ -6,7 +6,7 @@ const { PAGES, createSettingsPages, createSettingsHeader } = require('./settings
 const { resetPageSettings } = require('./settings-reset');
 const { ELEVENLABS_MODELS, ELEVENLABS_VOICES, isElevenLabsModel } = require('./openrouter-elevenlabs');
 const { getOpenRouterPricing } = require('./openrouter-pricing');
-const { disclosure, renderEngineChoice, renderPreview } = require('./engine-setup');
+const { disclosure, renderEngineChoice, renderPreview, addTechnicalHelp } = require('./engine-setup');
 const { registerReadingMenu, syncEditingToolbar, addReadingMenuSettings } = require('./reading-menu');
 const { registerPdfReadingMenu, pdfSentenceStart } = require('./pdf-reading-menu');
 const { OCR_DEFAULTS, registerOcr, addOcrSettings, openOcr } = require('./ocr-entry');
@@ -33,15 +33,16 @@ const { capturePdfSelectionLayout, preparePdfSelection, normalizePdfSpeechText, 
 const { MAX_HTML_BYTES, captureHtmlSelection, extractHtmlText, getHtmlReaderDocument, isHtmlFile } = require('./html-text');
 const { WEB_VIEW_TYPE, captureWebPage, getWebPageUrl, isWebPageView } = require('./web-page');
 const { createViewObservation } = require('./view-observation');
-const { estimatePlayback, invalidateEstimate, formatDuration } = require('./playback-estimate');
+const { estimatePlayback, invalidateEstimate, formatDuration, timeline, progressAt, targetAt } = require('./playback-estimate');
 const { getSystemVoiceKey, listSystemVoices, normalizeSystemVoice, synthesizeSystemSpeech, systemSpeechError } = require('./system-tts');
 const { edgeTtsError } = require('./edge-errors');
 const { safeRemoteErrorDetail, MAX_ERROR_BYTES } = require('./remote-error-detail');
 const { AccessibleReaderView, DOCUMENT_VIEW_TYPE } = require('./accessible-reader');
-const { normalizeReadingHighlight, buildSentenceCues, sentenceAtTime, speechPartOffset } = require('./reading-highlights');
+const { normalizeReadingHighlight, buildSentenceCues, pacedSentenceCues, sentenceAtTime, speechPartOffset } = require('./reading-highlights');
 const { buildMarkdownSource, compact } = require('./markdown-source');
 const { installNoteHighlights } = require('./note-highlights');
-const { NativeToolbarManager } = require('./native-toolbar');
+const { NativeToolbarManager, visiblePlaybackStatus } = require('./native-toolbar');
+const { QUICK_SPEEDS, createSpeedMenu } = require('./playback-speeds');
 const { PdfReadingHighlights } = require('./pdf-highlights');
 const { HtmlReadingHighlights } = require('./html-highlights');
 const { COPILOT_DEFAULTS, normalizeCopilotSettings } = require('./copilot-chat');
@@ -59,9 +60,11 @@ const { getSpeechParts, planSpeechParts, adjacentSpeechPart, getSpeechPartTiming
 const { preparationStatusText, playbackStatusText } = require('./preparation-status');
 const { ReadingWait, MANUAL_RETRY, supportedEngine: supportsReadingWait } = require('./reading-wait');
 const { renderReadingWait } = require('./reading-wait-ui');
-const { bindOverallSeek } = require('./overall-seek');
+const { bindOverallSeek, paintPrepared } = require('./overall-seek');
 const { bindTimelineKeys, getKeyboardSeekDeltaSeconds, isSpaceKeyEvent, KEYBOARD_SEEK_SECONDS, plainPlaybackKey } = require('./playback-keyboard');
 const { listeningMode, planListeningBuffer } = require('./listening-buffer');
+const { recordPreparation } = require('./adaptive-audio');
+const { markPaused, cancelRewind, resumeWithContext, normalizeComfort, addComfortSettings, buildRhythm, waitForGap } = require('./listening-comfort');
 const { BufferingHint, renderBufferingHint } = require('./buffering-hint');
 const { kindFor, followState, resetFollowPause, toggleFollowing, updateFollowButton } = require('./reading-follow');
 const { locateReading } = require('./locate-reading');
@@ -114,7 +117,6 @@ const DEFAULT_OPENROUTER_TTS_VOICE = '7fe3682ee0e44dc88d1b12000cc15268';
 const AZURE_SPEECH_OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
 const OPENROUTER_TTS_ENDPOINT = 'https://openrouter.ai/api/v1/audio/speech';
 const RECOMMENDED_SCRIPT_PATH = '%LOCALAPPDATA%\\note-reader-cosyvoice\\cosyvoice-wrapper.ps1';
-const SPEED_PRESETS = [1, 1.25, 1.5, 2, 1.1, 1.2, 1.3, 1.4];
 const MATH_READING_LANGUAGES = ['english', 'chinese', 'skip'];
 const SETTINGS_LANGUAGES = Object.keys(LANGUAGES);
 const AUDIO_EXPORT_LOCATIONS = ['obsidian-attachment', 'note-folder', 'custom-folder'];
@@ -1641,7 +1643,7 @@ function getSpeechEngineLabel(settings = {}) {
 }
 
 function getSpeedPresets() {
-  return SPEED_PRESETS.slice();
+  return QUICK_SPEEDS.slice();
 }
 
 function formatSpeedLabel(speed) {
@@ -1709,6 +1711,8 @@ function createDefaultSettings() {
     readingHistoryMode: 'session',
     smartQuickStart: true,
     rapidQuickStart: false,
+    resumeRewindSeconds: 0,
+    naturalPauses: false,
     rememberReadingPosition: DEFAULT_SETTINGS.rememberReadingPosition,
     diagnosticLogging: DEFAULT_SETTINGS.diagnosticLogging,
     edgeTtsConsent: DEFAULT_SETTINGS.edgeTtsConsent,
@@ -2482,6 +2486,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     this.onPreferenceConflict = message => new Notice(message, 9000);
     await this.loadSettings();
     registerOcr(this);
+    require('./pronunciation').registerPronunciation(this, Modal, Notice);
     startDeviceCacheMaintenance(this);
     registerReadingMenu(this, snapshot => this.runUserAction('Read context', () => this.startReading(
       snapshot.text, snapshot.file.basename || snapshot.file.name, {
@@ -2603,11 +2608,17 @@ class CosyVoiceReaderPlugin extends Plugin {
       },
     });
     this.addCommand({
-      id: 'replay-current-sentence', name: translateInterface(this.settings.settingsLanguage, 'Replay current sentence', '重听本句'),
+      id: 'replay-current-sentence', name: translateInterface(this.settings.settingsLanguage, 'Replay sentence or current audio part', '重听本句或当前小段'),
       checkCallback: checking => {
-        const time = this.getCurrentSentenceStart();
-        if (time === null) return false;
-        return checking || this.seekCurrentAudioToTime(time);
+        if (!this.replayTarget()) return false;
+        return checking || this.replayReading();
+      },
+    });
+    this.addCommand({
+      id: 'replay-previous-sentence', name: translateInterface(this.settings.settingsLanguage, 'Replay previous sentence', '重听上一句'),
+      checkCallback: checking => {
+        if (!this.replayTarget(true)) return false;
+        return checking || this.replayReading(true);
       },
     });
     this.addCommand({
@@ -2891,6 +2902,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     const hadAzureCredentialSource = Object.prototype.hasOwnProperty.call(source, 'azureSpeechCredentialSource');
     const hadOpenRouterCredentialSource = Object.prototype.hasOwnProperty.call(source, 'openRouterCredentialSource');
     this.settings = selectKnownSettings(defaults, source);
+    normalizeComfort(this.settings);
     Object.assign(this.settings, storedReadingPreferences(source));
     Object.assign(this.settings, normalizeMiniSettings(this.settings));
     this.settings.ocrEnabled = this.settings.ocrEnabled === true;
@@ -2963,6 +2975,7 @@ class CosyVoiceReaderPlugin extends Plugin {
   }
 
   async saveSettings() {
+    normalizeComfort(this.settings);
     if (this.deviceAudioCache && !this.settings.persistentAudioCache) await this.deviceAudioCache.clear().catch(() => {});
     applyAppearance(this);
     this.settings.readingHighlight = normalizeReadingHighlight(this.settings.readingHighlight);
@@ -3016,6 +3029,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     this.settings.readingPositions = normalizeReadingPositions(this.settings.readingPositions);
     this.settings.rememberReadingPosition = this.settings.rememberReadingPosition === true;
     await savePreferences(this, settingsForStorage(this.settings));
+    this.readerSettingsTab?.refreshOverview?.();
     await syncEditingToolbar(this);
   }
 
@@ -3312,6 +3326,35 @@ class CosyVoiceReaderPlugin extends Plugin {
       || audio.noteReaderPartIndex !== (session.currentPartIndex || 0)) return null;
     const time = this.getCurrentReadingHighlight()?.sentence?.time;
     return Number.isFinite(audio.duration) && Number.isFinite(time) && time >= 0 && time < audio.duration ? time : null;
+  }
+
+  replayTarget(previous = false) {
+    const s = this.activeSession, a = this.currentAudio;
+    if (!a || !this.isActive(s) || s.kind === 'audio-export' || !this.readerState.canSeek || a.ended
+      || a.noteReaderFinished || a.noteReaderSessionId !== s.id || a.noteReaderChunkIndex !== s.currentChunkIndex
+      || a.noteReaderPartIndex !== s.currentPartIndex || s.seekTarget || Number.isInteger(s.requestedChunkIndex)) return null;
+    const time = this.getCurrentSentenceStart();
+    if (!previous) return { time: time ?? 0, sentence: time !== null };
+    if (time === null) return null;
+    const cues = a.noteReaderSentenceCues, at = cues.findIndex(cue => cue.time === time);
+    if (at > 0) return { time:cues[at-1].time, sentence:true };
+    const before = adjacentSpeechPart(s, s.currentChunkIndex, s.currentPartIndex, -1);
+    if (!before) return null;
+    const key = before.index + ':' + before.part;
+    const last = s.lastSentenceTimes?.get(key);
+    return Number.isFinite(last) && s.preparationPool?.state(key) === 'ready' ? { ...before, time:last, sentence:true } : null;
+  }
+
+  replayReading(previous = false) {
+    const target = this.replayTarget(previous);
+    if (!target) return false;
+    if (target.index === undefined) return this.seekCurrentAudioToTime(target.time);
+    const session = this.activeSession;
+    session.seekTarget = target;
+    session.requestedChunkIndex = target.index; session.requestedPartIndex = target.part;
+    this.notifySessionNavigation(session);
+    this.currentAudio?.noteReaderCancel?.();
+    return true;
   }
 
   async activateDocumentView(options = {}) {
@@ -4885,7 +4928,7 @@ class CosyVoiceReaderPlugin extends Plugin {
       && !Number.isInteger(session.requestedChunkIndex) && !session.chunkFootnotes?.[chunkIndex]
       && (!session.pdfContentScope || session.pdfContentScope === 'body')
       ? cachedAudioCheckpoint(chunk, audio.noteReaderAudioId, speechPartOffset(chunk, getSpeechParts(session, chunkIndex), partIndex),
-        session.openingChunks?.has(chunkIndex)) : null;
+        session.openingChunks?.has(chunkIndex), session.bridgeLimits?.[chunkIndex]) : null;
     this.settings.readingPositions = upsertReadingPosition(this.settings.readingPositions, {
       anchor, audioTime, partIndex, cachedAudio,
       chunkIndex,
@@ -5037,6 +5080,7 @@ class CosyVoiceReaderPlugin extends Plugin {
       sourceKind: options.sourceKind || '',
       markdownSource: options.markdownSource || null,
       speechEngine: configuration.speechEngine,
+      synthesisSpeed: effectiveSynthesisSpeed({ ...this.settings, speechEngine: configuration.speechEngine }),
       smartQuickStart: this.settings.smartQuickStart !== false,
       rapidQuickStart: this.settings.rapidQuickStart === true,
       synthesisSettings: { ...this.settings, byokProfiles: configuration.byokProfile
@@ -5077,6 +5121,8 @@ class CosyVoiceReaderPlugin extends Plugin {
 
   notifySessionNavigation(session) {
     if (Number.isInteger(session?.requestedChunkIndex)) {
+      session.gapUntil = 0;
+      session.cancelGap?.();
       session.readingWait?.end(session.readingWait.target,false);
       session.readingWait?.wake();
       this.playbackTimings?.begin('jumpToPlaying');
@@ -5135,6 +5181,9 @@ class CosyVoiceReaderPlugin extends Plugin {
     this.setReaderState({
       ...getChunkNavigationState(currentChunk, session.totalChunks),
       totalChunks: session.totalChunks,
+      ...(currentChunk > 0 && session.kind !== 'audio-export' ? {
+        progress: progressAt(session, currentChunk - 1, this.getSegmentTiming().fraction, session.totalChunks),
+      } : {}),
     });
     this.notifySessionChunkWaiters(session);
     if (typeof session.prepareAvailableChunks === 'function') {
@@ -5252,6 +5301,7 @@ class CosyVoiceReaderPlugin extends Plugin {
       sourceKind: 'pdf',
     });
     session.pdfOutlineRange = outlineRange;
+    session.pdfOutline = this.pdfOutlineCache?.get(file)?.model;
     session.preparationStarted = preparationStarted;
     session.resumingPosition = Boolean(resumePosition);
     session.resumePosition = this.settings.persistentAudioCache && resumePosition?.cachedAudio ? resumePosition : null;
@@ -5293,10 +5343,9 @@ class CosyVoiceReaderPlugin extends Plugin {
       ? 'Continuous listening may prepare up to 3 future audio parts / 900 speech characters.' : configuration.prefetchChunks > 0
       ? 'Up to one next chunk may be prepared early.'
       : 'Audio is synthesized only as needed.';
-    new Notice(
-      `${configuration.engineLabel}: progressively reading ${readingSourceLabel}. ${prefetchNotice}`,
-      6000
-    );
+    if (!visiblePlaybackStatus(this)) {
+      new Notice(`${configuration.engineLabel}: progressively reading ${readingSourceLabel}. ${prefetchNotice}`, 6000);
+    }
     const playback = this.runSpeechSession(session);
     options.onStarted?.();
     await playback;
@@ -5754,10 +5803,14 @@ class CosyVoiceReaderPlugin extends Plugin {
     });
     session.preparationStarted = preparationStarted;
     session.resumePosition = resumePosition;
+    if (this.settings.naturalPauses && markdownSource?.mappingValid && !options.settingsPreview) {
+      session.rhythm = buildRhythm(chunks, markdownSource.blocks, markdownSource.ranges[0]?.start);
+    }
 
     session.webContext = options.webContext;
     if (selectedPages?.length) {
       session.chunkPageNumbers = selectionPageNumbers;
+      if (options.file) session.pdfOutline = this.pdfOutlineCache?.get(options.file)?.model;
       session.pdfHighlightPages = new Map(selectedPages.map((page, index) => {
         const layout = extractPdfTextLayout(page.items, { viewport: page.viewport, singleColumn:page.singleColumn });
         return [page.pageNumber || options.pdfSelection.pageNumber + index, {
@@ -5800,7 +5853,11 @@ class CosyVoiceReaderPlugin extends Plugin {
       source: sourceLabel,
       textLength: text.length,
     });
-    new Notice(`${configuration.engineLabel}: reading ${sourceLabel}. First synthesis may take a while.`, 6000);
+    if (!options.settingsPreview && !visiblePlaybackStatus(this)) {
+      new Notice(translateInterface(this.settings.settingsLanguage,
+        `${configuration.engineLabel}: reading ${sourceLabel}. First synthesis may take a while.`,
+        `${configuration.engineLabel}：正在朗读 ${sourceLabel}，首次合成可能需要一点时间。`), 6000);
+    }
 
     this.playbackTimings.record('textPreparation', this.playbackTimings.now() - preparationStarted);
     const playback = this.runSpeechSession(session);
@@ -5815,6 +5872,7 @@ class CosyVoiceReaderPlugin extends Plugin {
       ? session.readingWait = new ReadingWait(this,session,timings) : null;
     timings.begin('sessionToPlaying', session.preparationStarted);
     session.preparationLatencies = [];
+    session.preparationCosts = [];
     const pool = session.preparationPool = new PreparationPool({
       concurrency: isOnlineSpeechEngine(session.speechEngine) && session.speechEngine !== 'edge-tts' ? 2 : 1,
       maxEntries: 256, timings,
@@ -5826,8 +5884,12 @@ class CosyVoiceReaderPlugin extends Plugin {
       return pool.get(key, async () => {
         const started = timings.now();
         const prepared = restored || await this.queuePrepareChunk(getSpeechParts(session, index)[part], index, session, part);
-        session.preparationLatencies.push(timings.now() - started);
-        if (session.preparationLatencies.length > 16) session.preparationLatencies.shift();
+        if (!restored && !prepared?.fromDeviceCache) {
+          const elapsed = timings.now() - started;
+          session.preparationLatencies.push(elapsed);
+          if (session.preparationLatencies.length > 16) session.preparationLatencies.shift();
+          recordPreparation(session.preparationCosts, elapsed, session.audioSpeechParts?.[index]?.[part]?.length);
+        }
         return prepared;
       }, {
         background: !foreground,
@@ -5909,6 +5971,7 @@ class CosyVoiceReaderPlugin extends Plugin {
           if (Number.isInteger(session.requestedChunkIndex)) continue;
           if (restored) {
             part = position.partIndex;
+            if (position.cachedAudio.bridge) session.bridgeLimits = { 0: position.cachedAudio.bridge };
             planSpeechParts(session, index, false, position.cachedAudio.opening);
             session.seekTarget = { index, part, time: position.audioTime, exactResume: true };
           }
@@ -5934,7 +5997,7 @@ class CosyVoiceReaderPlugin extends Plugin {
           totalChunks: session.totalChunks,
           ...getChunkNavigationState(index + 1, session.totalChunks),
           canPause: true, canStop: true, canSeek: false,
-          progress: session.totalChunks ? (index + this.getSegmentTiming(session, index, part, 0).fraction) / session.totalChunks : 0,
+          progress: progressAt(session, index, session.pendingJump?.fraction ?? this.getSegmentTiming(session, index, part, 0).fraction, session.totalChunks),
         });
         this.bufferingHint ||= new BufferingHint(this);
         this.bufferingHint.start(session);
@@ -5954,7 +6017,17 @@ class CosyVoiceReaderPlugin extends Plugin {
         }
 
         timings.record('foregroundWait', timings.now() - waitStarted);
+        const gap = waitForGap(session, session.gapUntil);
+        session.gapUntil = 0;
+        if (gap) {
+          await gap;
+          if (!this.isActive(session) || Number.isInteger(session.requestedChunkIndex)) continue;
+        }
         session.requestedChunkIndex = null;
+        if (session.pendingJump?.index === index && session.pendingJump.part === part) {
+          session.seekTarget = session.pendingJump;
+          session.pendingJump = null;
+        }
         await this.playPreparedAudio(prepared, session, index, session.totalChunks, part);
         this.bufferingHint.stop(session);
 
@@ -6085,7 +6158,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     }
     this.playbackTimings?.count('deviceCacheHit');
     return { outputPath, url: getAudioUrlForFile(this.app.vault.adapter, this.vaultBasePath, outputPath),
-      sentenceCues: cached.sentenceCues || [], audioId: cached.audioId };
+      sentenceCues: cached.sentenceCues || [], audioId: cached.audioId, fromDeviceCache: true };
   }
 
   async prepareCachedResume(session, position) {
@@ -6098,7 +6171,8 @@ class CosyVoiceReaderPlugin extends Plugin {
     try {
       this.assertAudioCachePermission(session);
       const plan = { chunks: session.chunks, synthesisSettings: session.synthesisSettings, kind: session.kind,
-        bufferMode: session.bufferMode, rapidQuickStart: session.rapidQuickStart, speechPartLimit: session.speechPartLimit };
+        bufferMode: session.bufferMode, rapidQuickStart: session.rapidQuickStart, speechPartLimit: session.speechPartLimit,
+        bridgeLimits: checkpoint.bridge ? { 0:checkpoint.bridge } : undefined, rhythm:session.rhythm };
       const parts = planSpeechParts(plan, 0, false, checkpoint.opening);
       if (!parts[part] || speechPartOffset(chunk, parts, part) !== checkpoint.offset) return null;
       const cache = deviceCacheFor(this), token = cache.token();
@@ -6149,7 +6223,7 @@ class CosyVoiceReaderPlugin extends Plugin {
         currentText: previewText(session.chunks?.[index] || chunkText),
         isPaused: false,
         phase: 'synthesizing',
-        progress: session.totalChunks ? (index + this.getSegmentTiming(session, index, part, 0).fraction) / session.totalChunks : 0,
+        progress: progressAt(session, index, session.pendingJump?.fraction ?? this.getSegmentTiming(session, index, part, 0).fraction, session.totalChunks),
         status: 'running',
         totalChunks: session.totalChunks || 0,
       });
@@ -6185,11 +6259,13 @@ class CosyVoiceReaderPlugin extends Plugin {
       urlScheme: String(url).split(':')[0],
     });
 
-    return {
-      outputPath,
-      url,
-      sentenceCues: alignment && speechText === chunkText ? buildSentenceCues(chunkText, alignment.boundaries, alignment.duration) : [],
-    };
+    let sentenceCues = [];
+    if (alignment && speechText === chunkText) {
+      sentenceCues = buildSentenceCues(chunkText, alignment.boundaries, alignment.duration);
+    } else if (alignment && session.synthesisSettings?.naturalPauses && applyTerms(chunkText,session.synthesisSettings) === chunkText) {
+      sentenceCues = pacedSentenceCues(chunkText, speechText, alignment.boundaries, alignment.duration);
+    }
+    return { outputPath, url, sentenceCues };
   }
 
   queuePrepareChunk(chunkText, index, session, part = 0) {
@@ -6851,6 +6927,10 @@ class CosyVoiceReaderPlugin extends Plugin {
     const timing = session?.chunks?.[index] !== undefined
       ? getSpeechPartTiming(session, index, part, time, effectiveSynthesisSpeed({ ...(session.synthesisSettings || this.settings), speechEngine: session.speechEngine }))
       : { duration: Number(this.currentAudio?.duration) || 0, current: time, offset: 0 };
+    const pending = session?.pendingJump || session?.seekTarget;
+    if (arguments.length === 0 && pending?.index === index && Number.isFinite(pending.fraction)) {
+      timing.current = timing.duration * pending.fraction;
+    }
     return { ...timing, fraction: timing.duration > 0 ? Math.min(1, timing.current / timing.duration) : 0 };
   }
 
@@ -6859,7 +6939,10 @@ class CosyVoiceReaderPlugin extends Plugin {
       return;
     }
 
-    if (!session.seekTarget) await this.waitWhilePaused(session);
+    if (!session.seekTarget) {
+      await this.waitWhilePaused(session);
+      if (Number.isInteger(session.requestedChunkIndex)) return;
+    }
     if (!this.isActive(session) || (Number.isInteger(session.requestedChunkIndex)
       && (session.requestedChunkIndex !== index || (session.requestedPartIndex || 0) !== part))) {
       return;
@@ -6961,6 +7044,18 @@ class CosyVoiceReaderPlugin extends Plugin {
           session.requestedPartIndex = 0;
           finish(resolve);
         };
+        const startPlayback = async () => {
+          const action = this.playbackControlRevision;
+          try {
+            await audio.play();
+          } catch (error) {
+            // Pausing before playback actually starts aborts the old play promise,
+            // even if a newer resume is already in flight.
+            if (settled || !this.isActive(session) || this.currentAudio !== audio) return;
+            if (error?.name === 'AbortError' && (this.pauseRequested || action !== this.playbackControlRevision)) return;
+            finish(reject, error);
+          }
+        };
         audio.onloadedmetadata = () => {
           if (seekMetadataTimer) clearTimeout(seekMetadataTimer);
           applyPlaybackSpeed();
@@ -6981,6 +7076,10 @@ class CosyVoiceReaderPlugin extends Plugin {
           if (!Number.isFinite(duration) || duration <= 0) {
             finish(reject, new Error('Cannot seek across segments: audio duration is unavailable.'));
             return;
+          }
+          if (Number.isFinite(target.partFraction)) {
+            target.time = Math.min(duration - .001, target.partFraction * duration) + (target.time || 0);
+            delete target.partFraction;
           }
           if (target.fromEnd) {
             target.time += duration;
@@ -7003,9 +7102,9 @@ class CosyVoiceReaderPlugin extends Plugin {
               canSeek: true, isPaused: Boolean(this.pauseRequested),
               phase: this.pauseRequested ? 'paused' : 'playing',
               status: this.pauseRequested ? 'paused' : 'running',
-              progress: (index + this.getSegmentTiming(session, index, part, audio.currentTime).fraction) / getPlaybackTotal(),
+              progress: progressAt(session, index, this.getSegmentTiming(session, index, part, audio.currentTime).fraction, getPlaybackTotal()),
             });
-            if (!this.pauseRequested) Promise.resolve(audio.play()).catch((error) => finish(reject, error));
+            if (!this.pauseRequested) void startPlayback();
             return;
           }
           session.requestedChunkIndex = target.index;
@@ -7029,6 +7128,7 @@ class CosyVoiceReaderPlugin extends Plugin {
           if (settled || !audio.paused || !this.isActive(session) || this.currentAudio !== audio || audio.ended
             || Number.isInteger(session.requestedChunkIndex)) return;
           this.pauseRequested = true;
+          markPaused(audio);
           session.preparationPool?.pause(true);
           this.playbackTimings?.suspend();
           this.updateStatus('CosyVoice paused', { isPaused: true, canPause: true,
@@ -7049,7 +7149,7 @@ class CosyVoiceReaderPlugin extends Plugin {
           isPaused: Boolean(this.pauseRequested),
           phase: this.pauseRequested ? 'paused' : 'playing',
           preparationStatus: '',
-          progress: (index + this.getSegmentTiming(session, index, part, 0).fraction) / playbackTotal,
+          progress: progressAt(session, index, session.seekTarget?.fraction ?? this.getSegmentTiming(session, index, part, 0).fraction, playbackTotal),
           status: this.pauseRequested ? 'paused' : 'running',
           totalChunks: playbackTotal,
         });
@@ -7072,15 +7172,24 @@ class CosyVoiceReaderPlugin extends Plugin {
           const chunkProgress = duration ? this.getSegmentTiming(session, index, part, audio.currentTime).fraction : 0;
           const currentTotal = getPlaybackTotal();
           this.setReaderState({
-            progress: (index + chunkProgress) / currentTotal,
+            progress: progressAt(session, index, chunkProgress, currentTotal),
             totalChunks: currentTotal,
           });
         };
 
         audio.onended = () => {
           if (settled) return;
+          if (Number.isInteger(session.requestedChunkIndex)) { finish(resolve); return; }
           if (measuredPlaying && !Number.isInteger(session.requestedChunkIndex)) {
             this.playbackTimings?.ended();
+            const gap = session.partGaps?.[index]?.[part];
+            if (gap) session.gapUntil = Date.now() + gap;
+            const cue = audio.noteReaderSentenceCues?.at(-1);
+            if (cue && cue.time >= 0 && cue.time < audio.duration) {
+              const times = session.lastSentenceTimes ||= new Map();
+              times.set(index + ':' + part, cue.time);
+              if (times.size > 16) times.delete(times.keys().next().value);
+            }
           }
           const currentTotal = getPlaybackTotal();
           this.setReaderState({
@@ -7088,7 +7197,7 @@ class CosyVoiceReaderPlugin extends Plugin {
             ...getChunkNavigationState(index + 1, currentTotal),
             canSeek: false,
             isPaused: false,
-            progress: (index + this.getSegmentTiming(session, index, part, audio.duration || 0).fraction) / currentTotal,
+            progress: progressAt(session, index, this.getSegmentTiming(session, index, part, audio.duration || 0).fraction, currentTotal),
             totalChunks: currentTotal,
           });
           finish(resolve);
@@ -7110,10 +7219,7 @@ class CosyVoiceReaderPlugin extends Plugin {
         if (session.seekTarget) {
           audio.load();
         } else if (!this.pauseRequested) {
-          Promise.resolve(audio.play()).catch((error) => {
-            if (settled || !this.isActive(session) || (error?.name === 'AbortError' && this.pauseRequested)) return;
-            finish(reject, error);
-          });
+          void startPlayback();
         }
       } catch (error) {
         if (audio) {
@@ -7127,7 +7233,7 @@ class CosyVoiceReaderPlugin extends Plugin {
   }
 
   async waitWhilePaused(session) {
-    while (this.isActive(session) && this.pauseRequested) {
+    while (this.isActive(session) && this.pauseRequested && !Number.isInteger(session.requestedChunkIndex)) {
       this.updateStatus('CosyVoice paused', {
         canPause: true,
         ...getChunkNavigationState(this.readerState.currentChunk, this.readerState.totalChunks),
@@ -7184,14 +7290,18 @@ class CosyVoiceReaderPlugin extends Plugin {
     return true;
   }
 
-  seekToProgress(progress) {
+  seekToProgress(progress, snapshot) {
     const session = this.activeSession;
     if (session && session.kind === 'audio-export') return false;
     const total = session && Array.isArray(session.chunks) ? session.chunks.length : 0;
     if (this.isActive(session) && total > 0) {
-      const target = Math.min(total - 1, Math.floor(clampProgress(progress) * total));
+      const target = targetAt(snapshot || timeline(session), progress);
+      if (!target || target.index >= total) return false;
       const current = Math.max(0, (this.readerState.currentChunk || 1) - 1);
-      if (target !== current) return this.jumpToAdjacentChunk(target - current);
+      if (target.index !== current || !this.currentAudio || session.seekTarget || Number.isInteger(session.requestedChunkIndex)) {
+        return this.jumpToAdjacentChunk(target.index - current, target.fraction);
+      }
+      return this.seekCurrentSegmentToTime(target.fraction * this.getSegmentTiming().duration);
     }
     const audio = this.currentAudio;
     if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) {
@@ -7283,6 +7393,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     }
 
     const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+    cancelRewind(audio);
     try {
       audio.currentTime = duration
         ? Math.min(duration, Math.max(0, requestedTime))
@@ -7298,7 +7409,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     const chunkIndex = Math.max(0, (this.readerState.currentChunk || 1) - 1);
     const chunkProgress = duration ? this.getSegmentTiming().fraction : 0;
     this.setReaderState({
-      progress: this.readerState.totalChunks ? (chunkIndex + chunkProgress) / this.readerState.totalChunks : 0,
+      progress: progressAt(this.activeSession, chunkIndex, chunkProgress, this.readerState.totalChunks),
     });
     return true;
   }
@@ -7327,26 +7438,40 @@ class CosyVoiceReaderPlugin extends Plugin {
     return true;
   }
 
-  jumpToAdjacentChunk(deltaChunks) {
+  jumpToAdjacentChunk(deltaChunks, fraction) {
     const session = this.activeSession;
     const total = Math.max(0, Math.floor(Number(this.readerState.totalChunks) || 0));
     const currentChunk = Math.max(0, Math.floor(Number(this.readerState.currentChunk) || 0));
     const delta = Math.trunc(Number(deltaChunks) || 0);
 
-    if (!this.isActive(session) || !total || !currentChunk || !delta) {
+    const scrub = Number.isFinite(fraction);
+    if (!this.isActive(session) || session.kind === 'audio-export' || !total || !currentChunk || (!delta && !scrub)) {
       return false;
     }
 
     const currentIndex = Math.max(0, Math.min(total - 1, currentChunk - 1));
     const targetIndex = Math.max(0, Math.min(total - 1, currentIndex + delta));
-    if (targetIndex === currentIndex) {
+    if (targetIndex === currentIndex && !scrub) {
       return false;
     }
 
+    const paused = !!(this.pauseRequested || this.readerState.isPaused);
+    this.pauseRequested = paused;
+    let part = 0, partFraction = 0;
+    if (scrub) {
+      planSpeechParts(session, targetIndex, true);
+      const timing = this.getSegmentTiming(session, targetIndex, 0, 0);
+      let time = fraction * timing.duration;
+      while (part + 1 < timing.durations.length && time >= timing.durations[part]) time -= timing.durations[part++];
+      partFraction = Math.max(0, Math.min(1, time / timing.durations[part]));
+    }
     session.requestedChunkIndex = targetIndex;
-    session.requestedPartIndex = 0;
+    session.requestedPartIndex = part;
     session.seekTarget = null;
-    this.pauseRequested = false;
+    // Ordinary paused navigation must not start a new paid synthesis. A ready
+    // part may load silently; an uncached target waits for explicit resume.
+    session.pendingJump = scrub || paused
+      ? { index: targetIndex, part, time: 0, fraction: fraction || 0, partFraction } : null;
     this.notifySessionNavigation(session);
 
     const audio = this.currentAudio;
@@ -7364,11 +7489,11 @@ class CosyVoiceReaderPlugin extends Plugin {
       canStop: true,
       currentChunk: targetIndex + 1,
       currentText: previewText(session.chunks?.[targetIndex] || ''),
-      isPaused: false,
-      phase: 'queued',
+      isPaused: paused,
+      phase: paused ? 'paused' : 'queued',
       preparationStatus: '',
-      progress: total ? targetIndex / total : 0,
-      status: 'running',
+      progress: progressAt(session, targetIndex, fraction || 0, total),
+      status: paused ? 'paused' : 'running',
       totalChunks: total,
     });
 
@@ -7425,6 +7550,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     }
     if (audio.paused || this.pauseRequested) {
       this.pauseRequested = false;
+      resumeWithContext(audio, this.settings.resumeRewindSeconds);
       this.activeSession?.preparationPool?.pause(false);
       this.activeSession?.readingWait?.pause(false);
       try {
@@ -7453,6 +7579,7 @@ class CosyVoiceReaderPlugin extends Plugin {
       });
     } else {
       this.pauseRequested = true;
+      markPaused(audio);
       this.activeSession?.preparationPool?.pause(true);
       this.activeSession?.readingWait?.pause(true);
       this.playbackTimings?.suspend();
@@ -7472,6 +7599,7 @@ class CosyVoiceReaderPlugin extends Plugin {
 
   async cancelSessionOperations(session, options = {}) {
     if (session) {
+      session.cancelGap?.();
       session.stopped = true;
       session.readingWait?.dispose();
       session.preparationPool?.clear();
@@ -7677,6 +7805,7 @@ class CosyVoiceReaderView extends ItemView {
 
   async onClose() {
     clearTimeout(this.outlineTimer);
+    this.panel?.scrubbing?.dispose();
     this.sidebarOutline?.destroy();
     this.sidebarOutline = null; this.panel = null;
     this.plugin.unregisterReaderView(this);
@@ -7705,6 +7834,7 @@ class CosyVoiceReaderView extends ItemView {
       this.updatePanel(state, checkDocument);
       return;
     }
+    this.panel?.scrubbing?.dispose();
     const r = this.panel = { root, layout };
     this.chunkSeekEditing = this.volumeInteracting = false;
 
@@ -7718,25 +7848,27 @@ class CosyVoiceReaderView extends ItemView {
     root.addEventListener('keydown', this.handlePanelKeydown);
 
     const header = root.createDiv({ cls: 'note-reader-cosyvoice-panel-header' });
-    header.createEl('h3', { text: this.translate('Voice Reader') });
     r.header = header;
-    r.status = header.createDiv({ cls: 'note-reader-cosyvoice-state' });
-
-    const progressWrap = root.createDiv({ cls: 'note-reader-cosyvoice-progress-wrap' });
-    const progressHeading = progressWrap.createDiv({ cls: 'note-reader-progress-heading' });
-    progressHeading.createDiv({ cls: 'note-reader-cosyvoice-section-label', text: this.translate('Overall progress') });
+    const progressHeading = header.createDiv({ cls: 'note-reader-progress-heading' });
+    r.title = progressHeading.createEl('h3', { text: this.translate('Voice Reader') });
+    r.status = progressHeading.createDiv({ cls: 'note-reader-cosyvoice-state' });
     const followActions = progressHeading.createDiv({ cls: 'note-reader-follow-actions' });
     r.follow = this.createIconButton(followActions, 'move-vertical', 'Auto-follow',
       () => toggleFollowing(this.plugin, kindFor(this.plugin)), false, { triggerOnPointerDown: true });
-    r.locate = this.createIconButton(followActions, 'locate-fixed', this.plugin.settings.settingsLanguage === 'chinese'
+    r.locate = this.createIconButton(followActions, 'corner-up-left', this.plugin.settings.settingsLanguage === 'chinese'
       ? '定位正在朗读的位置' : 'Locate current reading', () => this.plugin.locateCurrentReading(this),
       !this.plugin.activeSession || this.plugin.activeSession.kind === 'audio-export', { triggerOnPointerDown: true });
-    const progressControls = progressWrap.createDiv({ cls: 'note-reader-cosyvoice-progress-controls' });
-    r.previous = this.createIconButton(progressControls, 'skip-back', 'Previous chunk', () => {
-      this.plugin.jumpToAdjacentChunk(-1);
-    }, !state.canPreviousChunk, { triggerOnPointerDown: true });
+    r.stop = this.createIconButton(followActions, 'square', 'Stop',
+      () => this.runPluginAction('Stop', () => this.plugin.stopReading()), !state.canStop, { triggerOnPointerDown: true });
+    const progressWrap = r.overall = root.createDiv({ cls: 'note-reader-cosyvoice-progress-wrap' });
+    const meta = progressWrap.createDiv({ cls: 'note-reader-cosyvoice-meta' });
+    r.segmentCount = meta.createSpan();
+    r.percent = meta.createSpan();
+    r.remaining = meta.createSpan({ cls: 'note-reader-remaining' });
+    r.partial = progressWrap.createDiv({ cls: 'note-reader-cosyvoice-meta',
+      text: language === 'chinese' ? '仅计已解析页面，随解析更新' : 'Parsed pages only; updates as parsing continues' });
     const canNavigateProgress = state.canSeek || state.canNextChunk || state.canPreviousChunk;
-    const progressTrack = r.track = progressControls.createDiv({
+    const progressTrack = r.track = progressWrap.createDiv({
       cls: `note-reader-cosyvoice-progress-track${canNavigateProgress ? ' is-seekable' : ''}`,
     });
     r.fill = progressTrack.createDiv({ cls: 'note-reader-cosyvoice-progress-fill' });
@@ -7744,8 +7876,8 @@ class CosyVoiceReaderView extends ItemView {
       cls: 'note-reader-cosyvoice-progress-input',
       attr: {
         'aria-label': `${this.translate('Reading progress')} - ${this.plugin.settings?.settingsLanguage === 'chinese'
-          ? '当前段内按位置跳转；跨段跳到目标段开头。'
-          : 'Seek within this segment; across segments, jump to the target segment start.'}`,
+          ? '按播放时间跳转，未合成部分按估算时间定位。'
+          : 'Seek by playback time; unprepared audio uses estimated timing.'}`,
         max: '1000',
         min: '0',
         step: '1',
@@ -7759,34 +7891,33 @@ class CosyVoiceReaderView extends ItemView {
     r.scrubbing = bindOverallSeek(progressInput, this.plugin, () => this.render(), value => {
       r.fill.style.width = Math.round(value * 100) + '%';
     });
-    r.next = this.createIconButton(progressControls, 'skip-forward', 'Next chunk', () => {
-      this.plugin.jumpToAdjacentChunk(1);
-    }, !state.canNextChunk, { triggerOnPointerDown: true });
-
-    const meta = progressWrap.createDiv({ cls: 'note-reader-cosyvoice-meta' });
-    r.segmentCount = meta.createSpan(); r.percent = meta.createSpan();
-    r.timing = progressWrap.createDiv({ cls: 'note-reader-cosyvoice-meta note-reader-panel-timing' });
-    r.total = r.timing.createSpan(); r.remaining = r.timing.createSpan();
-    r.partial = progressWrap.createDiv({ cls: 'note-reader-cosyvoice-meta',
-      text: language === 'chinese' ? '仅计已解析页面，随解析更新' : 'Parsed pages only; updates as parsing continues' });
-    r.timing.title = language === 'chinese' ? '未合成部分按文本估算；不含等待和暂停时间。' : 'Estimate excludes waits and pauses.';
-
-    this.createChunkSeekPanel(root, state);
-    const seekControls = root.createDiv({ cls: 'note-reader-cosyvoice-actions' });
+    const seekControls = r.transport = root.createDiv({ cls: 'note-reader-transport' });
     const zhControls = this.plugin.settings?.settingsLanguage === 'chinese';
-    r.back = this.createActionButton(seekControls, 'rotate-ccw', zhControls ? '后退 5 秒' : 'Back 5s', () => {
+    r.previous = this.createIconButton(seekControls, 'skip-back', 'Previous chunk', () => {
+      this.plugin.jumpToAdjacentChunk(-1);
+    }, !state.canPreviousChunk, { triggerOnPointerDown: true });
+    r.back = this.createIconButton(seekControls, 'rotate-ccw', zhControls ? '后退 5 秒' : 'Back 5s', () => {
       this.plugin.seekCurrentAudioBySeconds(-KEYBOARD_SEEK_SECONDS);
     }, !state.canSeek && !this.plugin.activeSession?.seekTarget, { triggerOnPointerDown: true });
-    r.forward = this.createActionButton(seekControls, 'rotate-cw', zhControls ? '前进 5 秒' : 'Forward 5s', () => {
+    r.pause = this.createIconButton(seekControls, 'pause', 'Pause',
+      () => this.runPluginAction('Pause', () => this.plugin.pauseOrResume()), !state.canPause, { triggerOnPointerDown: true });
+    r.pause.addClass('note-reader-transport-primary');
+    r.forward = this.createIconButton(seekControls, 'rotate-cw', zhControls ? '前进 5 秒' : 'Forward 5s', () => {
       this.plugin.seekCurrentAudioBySeconds(KEYBOARD_SEEK_SECONDS);
     }, !state.canSeek && !this.plugin.activeSession?.seekTarget, { triggerOnPointerDown: true });
+    for (const button of [r.back, r.forward]) button.addClass('note-reader-transport-seek');
+    r.next = this.createIconButton(seekControls, 'skip-forward', 'Next chunk', () => {
+      this.plugin.jumpToAdjacentChunk(1);
+    }, !state.canNextChunk, { triggerOnPointerDown: true });
+    this.createChunkSeekPanel(root, state);
 
     const playbackOptions = root.createDiv({ cls: 'note-reader-cosyvoice-playback-options' });
     this.createSpeedPanel(playbackOptions);
     this.createVolumePanel(playbackOptions);
 
-    const actions = root.createDiv({ cls: 'note-reader-cosyvoice-actions' });
-    actions.addClass('note-reader-primary-actions');
+    r.actions = root.createEl('details', { cls: 'note-reader-primary-actions' });
+    r.actions.createEl('summary', { text: zhControls ? '朗读其他内容' : 'Read something else' });
+    const actions = r.actions.createDiv({ cls: 'note-reader-cosyvoice-actions' });
     const canExportFile = typeof this.plugin.canExportCurrentFile !== 'function'
       || this.plugin.canExportCurrentFile();
     const canInsertExport = typeof this.plugin.canInsertAudioExportIntoCurrentNote !== 'function'
@@ -7809,6 +7940,10 @@ class CosyVoiceReaderView extends ItemView {
     extra.createEl('summary', { text: zhControls ? '更多操作' : 'More actions' });
     extra.addEventListener('toggle', () => { this.extraOpen = extra.open; });
     const secondaryActions = extra.createDiv({ cls: 'note-reader-cosyvoice-actions' });
+    r.replay = this.createActionButton(secondaryActions, 'repeat-1', zhControls ? '重听本句' : 'Replay current sentence',
+      () => this.plugin.replayReading());
+    r.previousSentence = this.createActionButton(secondaryActions, 'step-back', zhControls ? '重听上一句' : 'Replay previous sentence',
+      () => this.plugin.replayReading(true));
     this.createActionButton(secondaryActions, 'audio-lines', 'Reading toolbar', () => {
       this.runPluginAction('Reading toolbar', () => this.plugin.toggleReadingToolbar());
     }, false, { triggerOnPointerDown: true });
@@ -7849,37 +7984,15 @@ class CosyVoiceReaderView extends ItemView {
     r.resume = this.createActionButton(actions, 'history', 'Resume file', () => {
       this.runPluginAction('Resume file', () => this.plugin.resumeCurrentFile());
     }, !canResumeFile, { triggerOnPointerDown: true });
-    r.pause = this.createActionButton(
-      seekControls,
-      state.isPaused ? 'play' : 'pause',
-      state.isPaused ? 'Resume' : 'Pause',
-      () => {
-        void this.plugin.pauseOrResume();
-      },
-      !state.canPause,
-      {
-        title: state.isPaused
-          ? 'Resume reading (or press Space)'
-          : 'Pause reading (or press Space)',
-        triggerOnPointerDown: true,
-      }
-    );
-    r.stop = this.createActionButton(
-      seekControls,
-      'square',
-      'Stop',
-      () => {
-        this.runPluginAction('Stop', () => this.plugin.stopReading());
-      },
-      !state.canStop,
-      { triggerOnPointerDown: true }
-    );
 
     const details = extra.createDiv({ cls: 'note-reader-cosyvoice-details' });
     details.createDiv({ cls: 'note-reader-cosyvoice-detail-label', text: this.translate('Phase') });
     r.phase = details.createDiv({ cls: 'note-reader-cosyvoice-detail-value' });
     details.createDiv({ cls: 'note-reader-cosyvoice-detail-label', text: this.translate('Source') });
     r.source = details.createDiv({ cls: 'note-reader-cosyvoice-detail-value' });
+    r.totalTitle = details.createDiv({ cls: 'note-reader-cosyvoice-detail-label',
+      text: zhControls ? '预计总时长' : 'Estimated total' });
+    r.total = details.createDiv({ cls: 'note-reader-cosyvoice-detail-value' });
     r.error = root.createDiv({ cls: 'note-reader-cosyvoice-error' });
 
     const preview = root.createDiv({ cls: 'note-reader-cosyvoice-preview' });
@@ -7910,25 +8023,39 @@ class CosyVoiceReaderView extends ItemView {
     text(r.error, state.error || ''); r.error.hidden = !state.error; text(r.preview, state.currentText || '-');
     this.bufferingHintEl = renderBufferingHint(plugin, r.header, this.bufferingHintEl, setIcon);
     this.updateReadingWait(session?.readingWait?.view());
-    updateFollowButton(r.follow, plugin, kindFor(plugin)); r.locate.disabled = !session || exporting;
+    const active = !!session || !!state.canPause || !!state.canStop;
+    r.title.hidden = active;
+    r.status.hidden = !active && state.phase === 'idle';
+    r.overall.hidden = !active;
+    r.transport.hidden = r.segmentPanel.hidden = !active || exporting;
+    r.stop.hidden = !active;
+    if (r.active !== active) {
+      r.active = active;
+      r.actions.open = !active;
+      r.actions.classList.toggle('is-idle', !active);
+    }
+    updateFollowButton(r.follow, plugin, kindFor(plugin), setIcon); r.locate.disabled = !session || exporting;
     r.previous.disabled = !state.canPreviousChunk || exporting; r.next.disabled = !state.canNextChunk || exporting;
     const canSeek = !exporting && (state.canSeek || state.canNextChunk || state.canPreviousChunk);
     r.progress.disabled = !canSeek; r.track.classList.toggle('is-seekable', !!canSeek);
+    paintPrepared(r.track,plugin);
     if (!r.scrubbing()) {
       r.progress.value = String(Math.round(state.progress * 1000));
       r.fill.style.width = Math.round(state.progress * 100) + '%';
     }
-    text(r.segmentCount, formatProgressLabel(state)); text(r.percent, Math.round(state.progress * 100) + '%');
+    text(r.segmentCount, this.translate('Overall progress') + ' ' + formatProgressLabel(state));
+    text(r.percent, Math.round(state.progress * 100) + '%');
     const timing = plugin.getSegmentTiming(), speed = normalizeSpeed(settings.playbackSpeed);
     const estimate = estimatePlayback(session, Math.max(0, (state.currentChunk || 1) - 1), timing.current,
       effectiveSynthesisSpeed({ ...(session?.synthesisSettings || settings), speechEngine: session?.speechEngine || settings.speechEngine }), speed);
-    r.timing.hidden = !estimate; r.partial.hidden = !estimate?.partial;
+    r.totalTitle.hidden = r.total.hidden = r.remaining.hidden = !estimate; r.partial.hidden = !estimate?.partial;
     if (estimate) {
-      text(r.total, (zh ? '预计总时长 ' : 'Estimated total ') + formatDuration(estimate.total));
-      text(r.remaining, (zh ? '预计剩余 ' : 'Estimated remaining ') + formatDuration(estimate.remaining));
+      text(r.total, formatDuration(estimate.total));
+      text(r.remaining, (zh ? '剩余约 ' : 'Remaining ~') + formatDuration(estimate.remaining));
+      r.remaining.title = (zh ? '预计总时长 ' : 'Estimated total ') + formatDuration(estimate.total)
+        + (zh ? '，不含等待和暂停时间。' : '; excludes waits and pauses.');
     }
     r.chunk.disabled = !(state.canSeek && timing.duration > 0 && !session?.seekTarget);
-    text(r.chunkTitle, this.translate('Current segment') + ' ' + (state.currentChunk || 0) + ' / ' + (state.totalChunks || 0));
     if (this.chunkSeekAudio !== plugin.currentAudio || r.chunk.disabled) this.chunkSeekEditing = false;
     if (!this.chunkSeekEditing) {
       r.chunk.value = String(timing.duration > 0 ? Math.round(timing.current / timing.duration * 1000) : 0);
@@ -7936,15 +8063,23 @@ class CosyVoiceReaderView extends ItemView {
     }
     r.back.disabled = r.forward.disabled = exporting || (!state.canSeek && !session?.seekTarget);
     r.stop.disabled = !state.canStop; r.pause.disabled = !state.canPause;
+    const replay = plugin.replayTarget?.();
+    r.replay.hidden = !replay;
+    r.previousSentence.hidden = !plugin.replayTarget?.(true);
+    if (replay) {
+      const name = replay.sentence ? (zh ? '重听本句' : 'Replay current sentence') : (zh ? '重听当前小段' : 'Replay current audio part');
+      text(r.replay.children[1], name);
+      r.replay.setAttribute('aria-label', name); r.replay.setAttribute('aria-description', name);
+    }
     if (r.paused !== !!state.isPaused) {
       r.paused = !!state.isPaused;
-      const caption = this.translate(r.paused ? 'Resume' : 'Pause');
       const hint = this.translate(r.paused ? 'Resume reading (or press Space)' : 'Pause reading (or press Space)');
-      setIcon(r.pause.children[0], r.paused ? 'play' : 'pause'); text(r.pause.children[1], caption);
+      setIcon(r.pause, r.paused ? 'play' : 'pause');
       r.pause.setAttribute('aria-label', hint); r.pause.setAttribute('aria-description', hint);
     }
     if (r.chat) r.chat.disabled = exporting;
     if (r.retry) r.retry.disabled = !!session;
+    const sentenceStart = plugin.getCurrentReadingHighlight?.()?.sentence?.start;
     if (checkDocument || r.lastSession !== session) {
       r.export.disabled = plugin.canExportCurrentFile?.() === false;
       r.insert.disabled = plugin.canInsertAudioExportIntoCurrentNote?.() === false;
@@ -7952,11 +8087,12 @@ class CosyVoiceReaderView extends ItemView {
       r.readingView.setAttribute('aria-pressed', String(!!plugin.documentViews?.size));
       r.readingView.setAttribute('aria-description', this.translate(plugin.documentViews?.size ? 'Exit reading view' : 'Open reading view'));
       this.sidebarOutline.refreshIfChanged();
-    } else if (r.lastChunk !== state.currentChunk || r.lastPart !== session?.currentPartIndex) this.sidebarOutline.updateCurrent();
+    } else if (r.lastChunk !== state.currentChunk || r.lastPart !== session?.currentPartIndex || r.lastSentence !== sentenceStart) this.sidebarOutline.updateCurrent();
+    r.lastSentence = sentenceStart;
     r.lastChunk = state.currentChunk; r.lastPart = session?.currentPartIndex;
     r.lastSession = session;
     if (r.speed !== speed) {
-      r.speed = speed; text(r.speedLabel, formatSpeedLabel(speed));
+      r.speed = speed; r.showRate(speed);
       for (const [value, button] of r.presets) {
         button.classList.toggle('is-active', value === speed); button.setAttribute('aria-pressed', String(value === speed));
       }
@@ -7964,6 +8100,7 @@ class CosyVoiceReaderView extends ItemView {
     if (!this.volumeInteracting) {
       const volume = Math.round(normalizeVolume(settings.playbackVolume) * 100);
       r.volume.value = String(volume); text(r.volumeLabel, volume + '%');
+      this.paintVolumeIcon(volume);
     }
   }
 
@@ -7972,18 +8109,17 @@ class CosyVoiceReaderView extends ItemView {
     const timing = this.plugin.getSegmentTiming();
     const duration = timing.duration;
     const enabled = Boolean(state.canSeek && duration > 0 && !this.plugin.activeSession?.seekTarget);
-    const panel = parent.createDiv({ cls: 'note-reader-cosyvoice-chunk-seek' });
-    const header = panel.createDiv({ cls: 'note-reader-cosyvoice-meta' });
-    r.chunkTitle = header.createSpan();
+    const panel = r.segmentPanel = parent.createDiv({ cls: 'note-reader-cosyvoice-chunk-seek' });
+    panel.createSpan({ text: this.translate('Current segment') });
     const current = timing.current;
-    const timeLabel = r.chunkTime = header.createSpan({ text: enabled
-      ? `${formatDuration(current)} / ${formatDuration(duration)}` : this.translate('Waiting for audio') });
     const slider = r.chunk = panel.createEl('input', { attr: {
       type: 'range', min: '0', max: '1000', step: '1',
       value: String(duration > 0 ? Math.round(current / duration * 1000) : 0),
       'aria-label': this.translate('Current segment progress'),
     } });
     slider.disabled = !enabled;
+    const timeLabel = r.chunkTime = panel.createSpan({ text: enabled
+      ? `${formatDuration(current)} / ${formatDuration(duration)}` : this.translate('Waiting for audio') });
     bindTimelineKeys(slider, this.plugin);
     const begin = () => {
       if (slider.disabled) return;
@@ -8015,18 +8151,24 @@ class CosyVoiceReaderView extends ItemView {
     });
   }
 
+  paintVolumeIcon(percent) {
+    const icon = percent === 0 ? 'volume-x' : percent < 50 ? 'volume-1' : 'volume-2';
+    if (this.panel.volumeIconName !== icon) {
+      this.panel.volumeIconName = icon;
+      setIcon(this.panel.volumeIcon, icon);
+    }
+  }
+
   createVolumePanel(parent) {
     const zh = this.plugin.settings?.settingsLanguage === 'chinese';
-    const panel = parent.createDiv({ cls: 'note-reader-cosyvoice-speed-panel' });
-    const header = panel.createDiv({ cls: 'note-reader-cosyvoice-speed-header' });
-    header.createSpan({ text: zh ? '\u97f3\u91cf' : 'Volume' });
+    const panel = parent.createDiv({ cls: 'cozy-volume-line' });
+    this.panel.volumeIcon = panel.createSpan({ attr: { 'aria-hidden': 'true' } });
     const volume = normalizeVolume(this.plugin.settings?.playbackVolume);
-    const label = this.panel.volumeLabel = header.createSpan({ text: `${Math.round(volume * 100)}%` });
     const slider = this.panel.volume = panel.createEl('input', { attr: {
       type: 'range', min: '0', max: '100', step: '1', value: String(Math.round(volume * 100)),
       'aria-label': zh ? '\u64ad\u653e\u97f3\u91cf' : 'Playback volume',
     } });
-    slider.style.width = '100%';
+    const label = this.panel.volumeLabel = panel.createSpan({ text: `${Math.round(volume * 100)}%` });
     slider.addEventListener('pointerdown', (event) => {
       if (Number.isFinite(event.button) && event.button !== 0) return;
       this.volumeInteracting = true;
@@ -8042,6 +8184,7 @@ class CosyVoiceReaderView extends ItemView {
     slider.addEventListener('input', () => {
       const next = this.plugin.setPlaybackVolume(Number(slider.value) / 100);
       label.textContent = `${Math.round(next * 100)}%`;
+      this.paintVolumeIcon(Math.round(next * 100));
     });
     slider.addEventListener('change', () => {
       this.runPluginAction('Save playback volume', () => this.plugin.saveSettings());
@@ -8050,16 +8193,10 @@ class CosyVoiceReaderView extends ItemView {
 
   createSpeedPanel(parent) {
     const currentSpeed = normalizeSpeed(this.plugin.settings && this.plugin.settings.playbackSpeed);
-    const panel = parent.createDiv({ cls: 'note-reader-cosyvoice-speed-panel' });
-    const header = panel.createDiv({ cls: 'note-reader-cosyvoice-speed-header' });
-    header.createSpan({ cls: 'note-reader-cosyvoice-detail-label', text: this.plugin.settings?.settingsLanguage === 'chinese' ? '播放倍速' : 'Playback speed' });
-    header.title = this.plugin.settings?.settingsLanguage === 'chinese'
-      ? '立即调节播放倍速，不重新合成音频，不改变导出文件。'
-      : 'Immediate playback speed; no resynthesis or changes to exported files.';
-    this.panel.speedLabel = header.createSpan({ cls: 'note-reader-cosyvoice-speed-current', text: formatSpeedLabel(currentSpeed) });
     this.panel.presets = [];
-
-    const options = panel.createDiv({ cls: 'note-reader-cosyvoice-speed-options' });
+    const options = parent.createDiv({ cls: 'cozy-rate-options' });
+    options.setAttribute('role', 'group');
+    options.setAttribute('aria-label', this.plugin.settings.settingsLanguage === 'chinese' ? '播放倍速' : 'Playback speed');
     for (const speed of getSpeedPresets()) {
       const isActive = Math.abs(currentSpeed - speed) < 0.001;
       const speedTitle = this.plugin.settings?.settingsLanguage === 'chinese'
@@ -8077,6 +8214,8 @@ class CosyVoiceReaderView extends ItemView {
         this.runPluginAction('Set playback speed', () => this.plugin.setPlaybackSpeed(speed));
       }, { triggerOnPointerDown: true });
     }
+    this.panel.showRate = createSpeedMenu(options, this.plugin.settings.settingsLanguage === 'chinese' ? '更多倍速' : 'More speeds',
+      setIcon, speed => this.runPluginAction('Set playback speed', () => this.plugin.setPlaybackSpeed(speed)));
   }
 
   handlePanelKeydown(event) {
@@ -8178,6 +8317,47 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
 
   hide() {
     this.displaySequence = (this.displaySequence || 0) + 1;
+    this.refreshOverview = null;
+  }
+
+  describeEngine() {
+    const p = this.plugin, s = p.settings, engine = s.speechEngine, lang = s.settingsLanguage;
+    const t = (en, zh) => translateInterface(lang, en, zh);
+    const custom = t('Custom voice', '自定义音色');
+    const pending = t('Setup needed', '待配置');
+    const consent = t('Permission needed', '待授权');
+    if (engine === 'unconfigured') return { issue: pending };
+    if (engine === 'system-tts') {
+      const selected = s[getSystemVoiceKey()];
+      const installed = p.systemVoices?.find(v => v.id === selected);
+      const voice = selected ? installed?.name : t('System default', '系统默认');
+      const issue = !systemSpeechAvailable() ? t('Unsupported system', '当前系统不支持')
+        : p.systemVoicesError ? t('Refresh voices', '请刷新音色')
+          : !p.systemVoicesReady ? t('Checking voices', '检测音色中')
+            : (!p.systemVoices?.length || (selected && !installed)) ? t('Voice unavailable', '音色不可用') : '';
+      return { voice, issue, readyLabel: t('Installed', '已安装') };
+    }
+    if (engine === 'local-cosyvoice') return { voice: t('Script default', '脚本默认'),
+      issue: s.scriptPath && fs.existsSync(s.scriptPath) ? '' : t('Check script', '请检查脚本') };
+    // Check references only; never read credentials or display arbitrary profile data here.
+    const credential = (source, name, file) => source === 'key-file'
+      ? (file ? '' : t('Key path needed', '待填写密钥路径'))
+      : (name && hasObsidianSecretStorageUi(this.app) ? '' : t('Select API secret', '待选择密钥'));
+    if (engine === 'byok-tts') {
+      const profile = getByokProfile(s);
+      const issue = getByokConfigurationError(profile, false) ? pending
+        : credential(profile.credentialSource, profile.secretName, profile.keyPath) || (getByokConfigurationError(profile) ? consent : '');
+      return { voice: profile?.voice ? custom : '', issue };
+    }
+    const prefix = { 'edge-tts': 'edgeTts', 'azure-speech':'azureSpeech', 'openrouter-tts':'openRouter', 'mimo-tts':'mimo' }[engine];
+    const value = s[prefix + 'Voice'];
+    let voice;
+    if (engine === 'mimo-tts') voice = MIMO_VOICES.find(([id]) => id === value)?.[0];
+    else if (engine === 'openrouter-tts') voice = getOpenRouterTtsVoicePresets(s.openRouterModel, lang).find(([, id]) => id === value)?.[2];
+    else voice = getMicrosoftVoicePresets(lang).find(([id]) => id === value)?.[1];
+    const issue = !s[prefix + 'Consent'] ? consent : !value || (engine === 'azure-speech' && !normalizeAzureSpeechRegion(s.azureSpeechRegion)) ? pending
+      : engine === 'edge-tts' ? '' : credential(s[prefix + 'CredentialSource'], s[prefix + 'SecretName'], s[prefix + 'KeyPath']);
+    return { voice: voice?.split(/[（(]/)[0].trim() || custom, issue };
   }
 
   displaySystemSpeechSettings(containerEl, language) {
@@ -8273,7 +8453,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
       this.display();
     });
 
-    const pages = createSettingsPages(containerEl, settingsLanguage, this.settingsPage, page => { this.settingsPage = page; });
+    const pages = createSettingsPages(containerEl, settingsLanguage, this.settingsPage, page => { this.settingsPage = page; }, setIcon);
     new Setting(pages.privacy)
       .setName(translateInterface(settingsLanguage, 'General privacy (all speech engines)', '通用隐私说明（适用于所有语音模式）'))
       .setDesc(translateInterface(settingsLanguage,
@@ -8290,7 +8470,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
     renderEngineChoice(containerEl, this, Setting, false, {
       system: ui.speechEngineSystem, local: ui.speechEngineLocal, edge: ui.speechEngineEdge,
       systemAvailable: systemSpeechAvailable(),
-      localReady: Boolean(this.plugin.settings.scriptPath && fs.existsSync(this.plugin.settings.scriptPath)),
+      setIcon, describe: () => this.describeEngine(),
       byok: settingsLanguage === 'chinese' ? '其他接口（BYOK）' : 'Other APIs (BYOK)',
     });
     const advancedTitle = translateInterface(settingsLanguage, 'Advanced options', '高级选项');
@@ -8772,11 +8952,12 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
     addReadingMenuSettings(containerEl, this.plugin, Setting);
     addMiniOutlineSettings(this.plugin, containerEl, Setting);
     containerEl.createEl('h3', { cls: 'cozy-reader-settings-heading', text: translateInterface(settingsLanguage, 'Playback', '播放') });
-    new Setting(containerEl)
+    addComfortSettings(containerEl, this.plugin, Setting);
+    const quickStart = new Setting(containerEl)
       .setName(translateInterface(settingsLanguage, 'Smart quick start', '智能快速起读'))
       .setDesc(translateInterface(settingsLanguage,
-        'Standard uses complete sentences at 20 then 40 characters. Rapid lets a complete first sentence of 5–19 non-whitespace characters play sooner, then uses 40; otherwise it follows Standard. No extra prefetch or splitting of existing requests. Exports are unchanged. Applies to the next reading session; latency varies by provider.',
-        '标准模式按整句累加至20字，再从余文累加40字。极速模式允许5～19字的首个完整短句提前播放，随后仍用40字门槛；不符合时沿用标准规则（不计空白）。不增加预合成数量、不拆分已有请求，导出不变。下次朗读生效，实际提速取决于服务商。'))
+        'Rapid can start sooner when the first sentence is short. Applies to the next reading, not exports.',
+        '首句较短时，极速模式可更早开始播放。下次朗读生效，不影响导出。'))
       .addDropdown(dropdown => dropdown
         .addOption('off', translateInterface(settingsLanguage, 'Off', '关闭'))
         .addOption('standard', translateInterface(settingsLanguage, 'Standard quick start', '标准起读'))
@@ -8787,6 +8968,9 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
         this.plugin.settings.rapidQuickStart = value === 'rapid';
         await this.plugin.saveSettings();
       }));
+    addTechnicalHelp(quickStart, settingsLanguage, translateInterface(settingsLanguage,
+      'Standard groups whole sentences until it reaches 20 characters, then 40. Rapid can use a complete first sentence of 5–19 characters, then the 40-character threshold. Spaces do not count. No extra prefetch; latency varies by provider.',
+      '标准模式按整句累加至 20 字，再从余文累加至 40 字。极速模式允许首个 5–19 字的完整短句先播放，随后仍用 40 字门槛；不符合时沿用标准规则。不计空白，不增加预合成数量，实际提速取决于服务商。'));
     if (!usesNormalSynthesisSpeed(this.plugin.settings)) new Setting(containerEl)
       .setName(ui.speedName)
       .setDesc(ui.speedDesc)
@@ -8855,8 +9039,8 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
       'Balanced is not one request per sentence. It normally synthesizes a whole segment; quick start and provider limits can split it into several audio parts. Playback plays these parts in order, without waiting to merge the entire document.',
       '均衡不是逐句合成：通常一段合成一次，快速起读或接口长度限制可能将其拆成几份音频。播放时依次衔接，不必等全文合成后再拼接。') });
     bufferDetails.createEl('p', { text: translateInterface(settingsLanguage,
-      'Continuous listening groups sentences around a soft 220-character target, not one sentence per request. It preserves visible segment numbers and adapts a 12-35-second buffer target to playback speed and recent synthesis times, capped at three future audio parts / 900 speech characters.',
-      '连续收听以约 220 字符为软目标组合句子，不是一句话一次请求，界面段号不变。结合倍速和近期合成耗时，争取 12–35 秒缓冲，最多提前三份音频、900 个朗读字符。') });
+      'Continuous listening normally groups sentences around 220 characters. At 1.5x or faster it may shorten an unsent transition when preparation is slow, which can add requests. Segment numbers stay unchanged. The 12-35-second buffer target is capped at three future audio parts / 900 speech characters.',
+      '连续收听通常按整句组合约 220 字符。1.5 倍速及以上如预计来不及合成，会缩短尚未发送的过渡音频，可能增加请求次数。界面段号不变，目标缓冲 12–35 秒，最多提前三份音频、900 个朗读字符。') });
     bufferDetails.createEl('p', { text: translateInterface(settingsLanguage,
       'Splitting prefers sentence boundaries, but long sentences can still be split at hard limits. At most two HTTP synthesis operations run concurrently; Edge remains serial. Already-sent text may be billed when skipped. Buffering does not guarantee uninterrupted playback or faster startup and jumps.',
       '切分尽量保留完整句子，但遇到硬性长度限制仍可能拆开长句。HTTP 合成最多两个操作并发，Edge 仍串行。已发送但跳过的文字仍可能计费；不保证完全无停顿，也不保证首播或每次跳转更快。') });
@@ -8998,11 +9182,14 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
       });
 
     if (customProfile) {
-    new Setting(containerEl).setName(zhReading ? '公式朗读策略' : 'Formula reading')
-      .setDesc(zhReading ? '智能模式跳过复杂公式，尽量保留正文中的短变量和简单关系。PDF 结合字形、字体和排版识别；不确定的内容保留。Markdown/HTML 中支持的短公式在本地转换，需开启“移除 Markdown 格式”。完整模式也不会猜读无法可靠解析的公式。' : 'Smart mode skips complex formulas while keeping short inline variables and simple relations. PDF detection uses glyphs, fonts and layout; uncertain content is retained. Supported Markdown/HTML formulas are converted locally with Strip Markdown enabled. Unsupported notation is never guessed.')
+    const mathMode = new Setting(containerEl).setName(zhReading ? '公式朗读策略' : 'Formula reading')
+      .setDesc(zhReading ? '智能模式跳过复杂公式，尽量保留短变量和简单关系。请开启“移除 Markdown 格式”。' : 'Smart mode skips complex formulas but keeps short variables and simple relations. Enable Strip Markdown.')
       .addDropdown(dropdown => dropdown.addOption('smart', zhReading ? '智能：跳过复杂公式' : 'Smart: skip complex formulas')
         .addOption('all', zhReading ? '朗读支持的公式' : 'Read supported formulas').addOption('skip', zhReading ? '跳过所有公式' : 'Skip all formulas')
         .setValue(academicOptions(this.plugin.settings).academicMathMode).onChange(async value => { this.plugin.settings.academicMathMode=value; await saveAcademic(); }));
+    addTechnicalHelp(mathMode, settingsLanguage, zhReading
+      ? 'PDF 结合字形、字体和排版识别，不确定的内容保留。Markdown 和 HTML 中支持的短公式在本地转换。完整模式也不会猜读无法可靠解析的公式。'
+      : 'PDF detection uses glyphs, fonts and layout; uncertain content is retained. Supported Markdown and HTML formulas are converted locally. Unsupported notation is never guessed.');
     new Setting(containerEl).setName(zhReading ? '公式读法' : 'Formula style')
       .setDesc(zhReading ? '简洁模式使用 sub、bar 等符号名；bar 表示上划线，不一定表示平均值。' : 'Short symbols use sub and bar; bar names the symbol, not necessarily a mean.')
       .addDropdown(dropdown => dropdown.addOption('concise',zhReading ? '简洁（sub、bar）' : 'Concise (sub, bar)')

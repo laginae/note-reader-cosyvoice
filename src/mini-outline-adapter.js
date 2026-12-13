@@ -3,7 +3,7 @@ const { registerMiniOutline, headingAt } = require('./mini-outline');
 const { outlineSections } = require('./reader-selection');
 const { getHtmlReaderDocument } = require('./html-text');
 const { captureHtmlOutline, htmlSectionText } = require('./html-outline');
-const { currentSourceRanges } = require('./markdown-source');
+const { currentPlaybackRanges } = require('./markdown-source');
 const { pauseFollowing, kindFor } = require('./reading-follow');
 const { browsingIndex, elementHeading, pdfViewer, scrollDocumentEdge } = require('./mini-outline-position');
 const { htmlReadingTarget } = require('./html-highlights');
@@ -126,7 +126,7 @@ function desktopMiniAdapter(plugin) {
       if (session?.kind !== 'audio-export' && session?.filePath === data.file.path
         && (data.kind === 'markdown' || session.fileMtime == null || session.fileMtime === data.mtime)) {
         if (data.kind === 'markdown' && (session.markdownSource?.text === undefined || session.markdownSource.text === data.text)) {
-          const ranges = currentSourceRanges(session.markdownSource, { index: session.currentChunkIndex });
+          const ranges = currentPlaybackRanges(plugin, session);
           reading = headingAt(data.entries, ranges[0]?.from);
         } else if (data.kind === 'html' && data.doc) {
           const target = htmlReadingTarget(session, plugin.getCurrentReadingHighlight?.() || { index: session.currentChunkIndex }, plugin.settings);

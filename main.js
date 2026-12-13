@@ -935,6 +935,159 @@ var require_device_audio_cache = __commonJS({
   }
 });
 
+// src/settings-search.js
+var require_settings_search = __commonJS({
+  "src/settings-search.js"(exports2, module2) {
+    "use strict";
+    var LABELS = {
+      english: ["Search settings", "No matching settings"],
+      chinese: ["\u641C\u7D22\u8BBE\u7F6E", "\u672A\u627E\u5230\u5339\u914D\u7684\u8BBE\u7F6E"],
+      german: ["Einstellungen durchsuchen", "Keine passenden Einstellungen"],
+      french: ["Rechercher un r\xE9glage", "Aucun r\xE9glage trouv\xE9"],
+      russian: ["\u041F\u043E\u0438\u0441\u043A \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u044B"],
+      korean: ["\uC124\uC815 \uAC80\uC0C9", "\uC77C\uCE58\uD558\uB294 \uC124\uC815\uC774 \uC5C6\uC2B5\uB2C8\uB2E4"],
+      japanese: ["\u8A2D\u5B9A\u3092\u691C\u7D22", "\u4E00\u81F4\u3059\u308B\u8A2D\u5B9A\u306F\u3042\u308A\u307E\u305B\u3093"],
+      spanish: ["Buscar ajustes", "No se encontraron ajustes"],
+      italian: ["Cerca impostazioni", "Nessuna impostazione trovata"],
+      portuguese: ["Pesquisar configura\xE7\xF5es", "Nenhuma configura\xE7\xE3o encontrada"]
+    };
+    var sequence = 0;
+    var normalize = (text) => String(text || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+    function installSettingsSearch(tabs, language, sections, setIcon2) {
+      const doc = tabs.ownerDocument;
+      if (!doc) return;
+      const [label, empty] = LABELS[language] || LABELS.english;
+      const id = "cozy-settings-search-" + ++sequence;
+      const box = doc.createElement("div");
+      box.className = "cozy-settings-search";
+      const icon = doc.createElement("span");
+      icon.setAttribute("aria-hidden", "true");
+      setIcon2?.(icon, "search");
+      const input = doc.createElement("input");
+      input.type = "search";
+      input.placeholder = label;
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      input.maxLength = 128;
+      input.setAttribute("role", "combobox");
+      input.setAttribute("aria-label", label);
+      input.setAttribute("aria-autocomplete", "list");
+      input.setAttribute("aria-controls", id);
+      const results = doc.createElement("div");
+      results.id = id;
+      results.className = "cozy-setting-results";
+      results.setAttribute("role", "listbox");
+      results.setAttribute("aria-label", label);
+      const none = doc.createElement("div");
+      none.className = "cozy-setting-empty";
+      none.setAttribute("aria-live", "polite");
+      none.textContent = empty;
+      box.append(icon, input, results, none);
+      tabs.before(box);
+      let active = 0;
+      function clear() {
+        results.replaceChildren();
+        results.hidden = none.hidden = true;
+        input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+      }
+      function select(index, scroll = true) {
+        const choices = results.children;
+        if (!choices.length) return;
+        choices[active]?.setAttribute("aria-selected", "false");
+        active = (index + choices.length) % choices.length;
+        choices[active].setAttribute("aria-selected", "true");
+        input.setAttribute("aria-activedescendant", choices[active].id);
+        if (scroll) choices[active].scrollIntoView?.({ block: "nearest" });
+      }
+      function search() {
+        clear();
+        const query = normalize(input.value.slice(0, 128));
+        if (!query) return;
+        const words = query.replace(/自动(跟随|滚动)/g, "\u8DDF\u968F").replace(/auto[- ]follow/g, "follow").replace(/迷你目录(?=[^ ])/g, "\u8FF7\u4F60\u76EE\u5F55 ").replace(/跳过(公式|表格)/g, "$1").split(" "), matches = [];
+        for (const [button, page] of sections()) {
+          const category = button.textContent;
+          let groupName = "";
+          for (const row of page.querySelectorAll("h3, .setting-item, .reader-setup-preview, details:not(.cozy-help) > summary")) {
+            const hidden = row.closest("[hidden]");
+            if (hidden && hidden !== page) continue;
+            if (row.tagName === "H3") {
+              groupName = row.textContent;
+              continue;
+            }
+            const preview = row.classList.contains("reader-setup-preview");
+            const summary = row.tagName === "SUMMARY";
+            const name = (summary ? row : row.querySelector(preview ? ".reader-setup-actions button" : ".setting-item-name"))?.textContent?.trim();
+            if (!name) continue;
+            const description = row.querySelector(".setting-item-description")?.textContent || "";
+            const title = normalize(name);
+            const haystack = normalize([
+              name,
+              category,
+              groupName,
+              description,
+              row.dataset.keywords,
+              preview ? "\u8BED\u97F3\u8BD5\u542C \u8BD5\u97F3 test voice preview" : ""
+            ].join(" "));
+            if (!words.every((word) => haystack.includes(word))) continue;
+            const score = title === query ? 0 : title.includes(query) ? 1 : words.every((w) => title.includes(w)) ? 2 : 3;
+            matches.push({ name, category, button, row, score });
+          }
+        }
+        none.hidden = !!matches.length;
+        if (!matches.length) return;
+        for (const { name, category, button, row } of matches.sort((a, b) => a.score - b.score)) {
+          const choice = doc.createElement("button");
+          choice.type = "button";
+          choice.tabIndex = -1;
+          choice.id = id + "-" + results.childElementCount;
+          choice.setAttribute("role", "option");
+          choice.setAttribute("aria-label", name + " \xB7 " + category);
+          const group = doc.createElement("span");
+          group.textContent = category;
+          choice.append(name, group);
+          choice.addEventListener("click", () => {
+            input.value = "";
+            clear();
+            button.click();
+            for (let parent = row.closest("details"); parent; parent = parent.parentElement?.closest("details")) parent.open = true;
+            const help = row.querySelector(".cozy-help");
+            if (help && words.some((word) => normalize(help.textContent).includes(word))) help.open = true;
+            if (row.tagName !== "SUMMARY") row.tabIndex = -1;
+            row.classList.add("cozy-setting-target");
+            row.addEventListener("blur", () => row.classList.remove("cozy-setting-target"), { once: true });
+            row.focus({ preventScroll: true });
+            row.scrollIntoView?.({ block: "center" });
+          });
+          results.append(choice);
+        }
+        results.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+        select(0, false);
+      }
+      clear();
+      tabs.addEventListener("click", () => {
+        input.value = "";
+        clear();
+      });
+      input.addEventListener("input", search);
+      input.addEventListener("keydown", (event) => {
+        if (event.isComposing || event.keyCode === 229) return;
+        if (event.key === "Escape" && input.value) {
+          input.value = "";
+          clear();
+        } else if (results.hidden) return;
+        else if (event.key === "ArrowDown" || event.key === "ArrowUp") select(active + (event.key === "ArrowDown" ? 1 : -1));
+        else if (event.key === "Enter") results.children[active]?.click();
+        else return;
+        event.preventDefault();
+        event.stopPropagation();
+      });
+    }
+    module2.exports = { installSettingsSearch };
+  }
+});
+
 // src/settings-pages.js
 var require_settings_pages = __commonJS({
   "src/settings-pages.js"(exports2, module2) {
@@ -972,7 +1125,7 @@ var require_settings_pages = __commonJS({
       return header;
     }
     function createSettingsPages2(root, language, selected = "engine", onSelect = () => {
-    }) {
+    }, setIcon2) {
       const doc = root.ownerDocument, prefix = `note-reader-settings-${++sequence}`;
       const nav = doc.createElement("div");
       nav.className = "note-reader-settings-tabs";
@@ -1019,6 +1172,12 @@ var require_settings_pages = __commonJS({
         root.append(panel);
       }
       activate(selected, false);
+      require_settings_search().installSettingsSearch(
+        nav,
+        language,
+        () => Array.from(buttons, ([id, button]) => [button, pages[id]]),
+        setIcon2
+      );
       return pages;
     }
     module2.exports = { PAGES: PAGES2, createSettingsPages: createSettingsPages2, createSettingsHeader: createSettingsHeader2 };
@@ -1087,7 +1246,9 @@ var require_settings_reset = __commonJS({
         "pdfReadingFollow",
         "copilotChatEnabled",
         "copilotChatScope",
-        "copilotIncludeQuestions"
+        "copilotIncludeQuestions",
+        "naturalPauses",
+        "resumeRewindSeconds"
       ],
       academic: [
         "readingProfile",
@@ -1255,6 +1416,11 @@ var require_engine_setup = __commonJS({
       details.createEl("summary", { text: title });
       return details;
     }
+    function addTechnicalHelp2(row, language, text) {
+      const details = row.descEl.createEl("details", { cls: "cozy-help" });
+      details.createEl("summary", { text: language === "chinese" ? "\u4E86\u89E3\u66F4\u591A" : "Learn more" });
+      details.createEl("div", { text });
+    }
     function renderEngineChoice2(parent, tab, Setting, mobile, labels) {
       const plugin = tab.plugin, engine = plugin.settings.speechEngine;
       const t = (en, zh) => plugin.settings.settingsLanguage === "chinese" ? zh : en;
@@ -1280,18 +1446,24 @@ var require_engine_setup = __commonJS({
         await plugin.saveSettings();
         tab.display();
       };
-      const settings = plugin.settings;
-      const onlineReady = mobile ? Boolean(engine === "byok" ? settings.byokProfile?.consent : settings[engine + "Consent"] && settings[engine + "SecretName"]) : Boolean({
-        "mimo-tts": settings.mimoConsent && (settings.mimoSecretName || settings.mimoKeyPath),
-        "openrouter-tts": settings.openRouterConsent && (settings.openRouterSecretName || settings.openRouterKeyPath),
-        "azure-speech": settings.azureSpeechConsent && (settings.azureSpeechSecretName || settings.azureSpeechKeyPath),
-        "edge-tts": settings.edgeTtsConsent,
-        "byok-tts": settings.byokProfiles?.find((p) => p.id === settings.byokActiveProfileId)?.consent
-      }[engine]);
-      const localReady = mobile ? settings.remoteConsent && settings.remoteEndpoint : labels.localReady;
-      const systemReady = mobile ? Boolean(globalThis.speechSynthesis?.getVoices?.().length) : Boolean(plugin.systemVoicesReady && plugin.systemVoices?.length);
+      const overview = parent.createDiv({ cls: "cozy-engine-overview" });
+      const icon = overview.createSpan();
+      labels.setIcon(icon, "audio-lines");
+      const summary = overview.createSpan({ cls: "cozy-engine-name" });
+      const state = overview.createSpan({ cls: "cozy-engine-state" });
+      const refresh = () => {
+        const { voice, issue, readyLabel } = labels.describe();
+        const name = Object.values(groups).flat().find(([key]) => key === engine)?.[1] || t("No service selected", "\u672A\u9009\u62E9\u8BED\u97F3\u670D\u52A1");
+        summary.textContent = [name, voice].filter(Boolean).join(" \xB7 ");
+        state.textContent = issue || readyLabel || t("Settings filled", "\u914D\u7F6E\u5DF2\u586B");
+        state.setAttribute("data-ready", String(!issue));
+        return !issue;
+      };
+      tab.refreshOverview = () => {
+        if (overview.isConnected && plugin.settings.speechEngine === engine) refresh();
+      };
       const systemAvailable = labels.systemAvailable !== false;
-      const ready = method === "system" ? systemReady : method === "local" ? localReady : onlineReady;
+      const ready = refresh();
       const start = disclosure2(parent, t("Quick start", "\u5FEB\u901F\u5F00\u59CB"), !tab.setupCompleted && !ready);
       tab.quickStart = start;
       const systemHelp = new Setting(start).setName(t("System speech", "\u7CFB\u7EDF\u8BED\u97F3"));
@@ -1402,7 +1574,225 @@ var require_engine_setup = __commonJS({
       });
       return box;
     }
-    module2.exports = { methodFor, disclosure: disclosure2, renderEngineChoice: renderEngineChoice2, renderPreview: renderPreview2, previewError };
+    module2.exports = { methodFor, disclosure: disclosure2, renderEngineChoice: renderEngineChoice2, renderPreview: renderPreview2, previewError, addTechnicalHelp: addTechnicalHelp2 };
+  }
+});
+
+// src/speech-options.js
+var require_speech_options = __commonJS({
+  "src/speech-options.js"(exports2, module2) {
+    "use strict";
+    function parseTerms(value) {
+      const text = typeof value === "string" ? value : "";
+      if (text.length > 2e4) return { rules: [], error: "Maximum 20,000 characters. / \u6700\u591A 20,000 \u5B57\u7B26\u3002" };
+      const rules = [], seen = /* @__PURE__ */ new Set();
+      for (const [index, line] of text.split(/\r?\n/).entries()) {
+        if (!line.trim()) continue;
+        const separator = line.indexOf("=");
+        const from = line.slice(0, separator).trim(), to = line.slice(separator + 1).trim();
+        if (separator < 1 || !from || !to || from.length > 80 || to.length > 120 || /[\x00-\x1f]/.test(from + to) || seen.has(from) || rules.length >= 100) {
+          return { rules: [], error: `Invalid rule on line ${index + 1}. / \u7B2C ${index + 1} \u884C\u89C4\u5219\u65E0\u6548\u3002` };
+        }
+        seen.add(from);
+        rules.push({ from, to });
+      }
+      rules.sort((a, b) => b.from.length - a.from.length);
+      return { rules, error: "" };
+    }
+    function normalizedTerms2(value) {
+      return parseTerms(value).error ? "" : typeof value === "string" ? value : "";
+    }
+    function termTokens(text, settings = {}) {
+      const rules = settings.speechTermsEnabled === true ? parseTerms(settings.speechTerms).rules : [];
+      const source = String(text || ""), tokens = [];
+      const word = (value) => /[\p{L}\p{N}_]/u.test(value || "") && !/\p{Script=Han}/u.test(value);
+      for (let i = 0; i < source.length; ) {
+        const before = Array.from(source.slice(Math.max(0, i - 2), i)).at(-1);
+        const rule = rules.find(({ from }) => source.startsWith(from, i) && !(/^[A-Za-z0-9_]/.test(from) && word(before)) && !(/[A-Za-z0-9_]$/.test(from) && word(String.fromCodePoint(source.codePointAt(i + from.length) || 0))));
+        const original = rule ? rule.from : String.fromCodePoint(source.codePointAt(i));
+        tokens.push({ source: original, text: rule ? rule.to : original });
+        i += original.length;
+      }
+      return tokens;
+    }
+    function applyTerms2(text, settings) {
+      return termTokens(text, settings).map((token) => token.text).join("");
+    }
+    function fitSpeechParts2(text, settings, limit = 800) {
+      const maximum = Math.max(120, Number(limit) || 800), parts = [];
+      let source = "", speech = "";
+      for (const token of termTokens(text, settings)) {
+        if (source && speech.length + token.text.length > maximum) {
+          parts.push({ source, text: speech });
+          source = "";
+          speech = "";
+        }
+        source += token.source;
+        speech += token.text;
+      }
+      if (source) parts.push({ source, text: speech });
+      return parts;
+    }
+    var CONTEXT_MODELS = /* @__PURE__ */ new Set([
+      "elevenlabs/eleven-multilingual-v2",
+      "elevenlabs/eleven-flash-v2.5",
+      "elevenlabs/eleven-v4",
+      "elevenlabs/eleven-v4-turbo"
+    ]);
+    function supportsSpeechContext(model) {
+      return CONTEXT_MODELS.has(model);
+    }
+    function contextOptions2(settings = {}, context = {}) {
+      if (settings.openRouterContext !== true || !supportsSpeechContext(settings.openRouterModel)) return {};
+      const adjacent = (value, previous2) => {
+        const sentences = String(value || "").trim().match(/[^。！？.!?\n]+[。！？.!?]?/gu) || [];
+        const sentence = previous2 ? sentences.at(-1) : sentences[0];
+        const chars = Array.from(applyTerms2(sentence || "", settings).trim());
+        return (previous2 ? chars.slice(-160) : chars.slice(0, 160)).join("");
+      };
+      const previous = adjacent(context.previous, true), next = adjacent(context.next, false);
+      const options = { ...previous ? { previous_text: previous } : {}, ...next ? { next_text: next } : {} };
+      return Object.keys(options).length ? { options: { elevenlabs: options } } : {};
+    }
+    function adjacentContext2(parts, index, previous = "", next = "") {
+      return {
+        previous: parts.slice(0, index).join("") || previous,
+        next: parts.slice(index + 1).join("") || next
+      };
+    }
+    module2.exports = { parseTerms, normalizedTerms: normalizedTerms2, applyTerms: applyTerms2, fitSpeechParts: fitSpeechParts2, supportsSpeechContext, contextOptions: contextOptions2, adjacentContext: adjacentContext2 };
+  }
+});
+
+// src/pronunciation.js
+var require_pronunciation = __commonJS({
+  "src/pronunciation.js"(exports2, module2) {
+    "use strict";
+    var { parseTerms } = require_speech_options();
+    function selectedTerm(value) {
+      const term = String(value || "").trim();
+      if (!term || term.length > 80 || /[=\x00-\x1f\u2028\u2029]/.test(term)) return "";
+      if (/^(?:https?:\/\/|sk-|gh[pousr]_|github_pat_|bearer\s)/i.test(term)) return "";
+      return term;
+    }
+    function mergeTerm(source, term, pronunciation) {
+      const text = String(source || "");
+      const to = String(pronunciation || "").trim();
+      if (!selectedTerm(term) || term !== term.trim() || !to || /[\x00-\x1f\u2028\u2029]/.test(to)) return null;
+      if (parseTerms(text).error) return null;
+      const lines = text ? text.split(/\r?\n/) : [];
+      const at = lines.findIndex((line) => line.split("=", 1)[0].trim() === term);
+      lines[at < 0 ? lines.length : at] = term + " = " + to;
+      const next = lines.join("\n");
+      return parseTerms(next).error ? null : next;
+    }
+    function menuTerm(menu, plugin, text, valid, notify) {
+      const term = selectedTerm(text);
+      if (!term || !plugin.editPronunciation) return;
+      const zh = plugin.settings.settingsLanguage === "chinese";
+      menu.addItem((item) => {
+        item.setSection?.("selection");
+        item.setTitle(zh ? "\u8BBE\u7F6E\u9009\u4E2D\u6587\u5B57\u7684\u8BFB\u97F3\u2026" : "Set pronunciation\u2026").setIcon("book-a").onClick(() => {
+          if (plugin.settings.readingContextMenu === false) return;
+          if (!valid()) {
+            notify(zh ? "\u539F\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002" : "Source changed. Select the term again.");
+            return;
+          }
+          plugin.editPronunciation(term);
+        });
+      });
+    }
+    function registerPronunciation(plugin, Modal2, Notice2) {
+      plugin.editPronunciation = (value) => {
+        const t = (en, zh) => plugin.settings.settingsLanguage === "chinese" ? zh : en;
+        const view = plugin.app.workspace.activeLeaf?.view;
+        let raw = value;
+        if (raw == null) {
+          const doc = view?.contentEl?.ownerDocument;
+          const selection = doc?.getSelection?.();
+          if (selection?.anchorNode && view.contentEl.contains(selection.anchorNode) && view.contentEl.contains(selection.focusNode) && !selection.isCollapsed) raw = selection.toString();
+          else if (view?.editor && view.getMode?.() !== "preview") raw = view.editor.getSelection?.();
+          if (!raw) raw = plugin.getSelectedText?.();
+        }
+        const term = selectedTerm(raw);
+        if (!term) {
+          new Notice2(t("Select a single term of up to 80 characters without an equals sign.", "\u8BF7\u9009\u62E9\u4E0D\u542B\u7B49\u53F7\u7684\u5355\u884C\u672F\u8BED\uFF0C\u6700\u591A 80 \u5B57\u7B26\u3002"));
+          return;
+        }
+        const existing = () => parseTerms(plugin.settings.speechTerms).rules.find((r) => r.from === term)?.to || "";
+        const original = existing();
+        class TermModal extends Modal2 {
+          onOpen() {
+            const root = this.contentEl;
+            root.createEl("h2", { text: t("Set pronunciation", "\u8BBE\u7F6E\u8BFB\u97F3") });
+            root.createEl("p", { text: term, cls: "cozy-rule-name" });
+            const label = t("Pronunciation", "\u8BFB\u4F5C");
+            const input = root.createEl("input", { cls: "cozy-rule-editor" });
+            input.type = "text";
+            input.maxLength = 120;
+            input.value = original;
+            input.placeholder = label;
+            input.setAttribute("aria-label", label);
+            input.autocomplete = "off";
+            input.spellcheck = false;
+            root.createEl("p", { cls: "setting-item-description", text: t(
+              "Saved in plugin settings. Enables all dictionary rules for future readings. Online services receive the substituted text. The original document stays unchanged.",
+              "\u4FDD\u5B58\u5728\u63D2\u4EF6\u8BBE\u7F6E\u4E2D\uFF0C\u4E0B\u6B21\u6717\u8BFB\u8D77\u542F\u7528\u5168\u90E8\u8BCD\u5178\u89C4\u5219\u3002\u5728\u7EBF\u8BED\u97F3\u670D\u52A1\u4F1A\u6536\u5230\u66FF\u6362\u540E\u7684\u6587\u672C\uFF0C\u4E0D\u4FEE\u6539\u539F\u6587\u3002"
+            ) });
+            const error = root.createEl("div", { cls: "mod-warning" });
+            error.setAttribute("role", "alert");
+            const actions = root.createDiv({ cls: "modal-button-container" });
+            const cancel = actions.createEl("button", { text: t("Cancel", "\u53D6\u6D88") });
+            cancel.addEventListener("click", () => this.close());
+            const save = actions.createEl("button", { cls: "mod-cta", text: plugin.settings.speechTermsEnabled ? t(original ? "Update" : "Save", original ? "\u66F4\u65B0\u8BFB\u97F3" : "\u4FDD\u5B58\u8BFB\u97F3") : t("Save and enable dictionary", "\u4FDD\u5B58\u5E76\u542F\u7528\u8BCD\u5178") });
+            const submit = async () => {
+              if (save.disabled) return;
+              const before = plugin.settings.speechTerms, enabled = plugin.settings.speechTermsEnabled;
+              if (existing() !== original) {
+                error.textContent = t("This rule changed. Reopen it to edit.", "\u8FD9\u6761\u89C4\u5219\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u3002");
+                return;
+              }
+              const next = mergeTerm(before, term, input.value);
+              if (next === null) {
+                error.textContent = t("Check the pronunciation or dictionary limits (120 characters, 100 rules).", "\u8BF7\u68C0\u67E5\u8BFB\u97F3\u6216\u8BCD\u5178\u4E0A\u9650\uFF1A\u8BFB\u97F3\u6700\u591A 120 \u5B57\u7B26\uFF0C\u8BCD\u5178\u6700\u591A 100 \u6761\u3002");
+                return;
+              }
+              save.disabled = true;
+              plugin.settings.speechTerms = next;
+              plugin.settings.speechTermsEnabled = true;
+              try {
+                await plugin.saveSettings();
+              } catch {
+                if (plugin.settings.speechTerms === next) {
+                  plugin.settings.speechTerms = before;
+                  plugin.settings.speechTermsEnabled = enabled;
+                }
+                error.textContent = t("Could not save the dictionary.", "\u8BCD\u5178\u4FDD\u5B58\u5931\u8D25\u3002");
+                save.disabled = false;
+                return;
+              }
+              this.close();
+              new Notice2(t("Pronunciation saved for the next reading.", "\u8BFB\u97F3\u5DF2\u4FDD\u5B58\uFF0C\u4E0B\u6B21\u6717\u8BFB\u751F\u6548\u3002"));
+            };
+            save.addEventListener("click", submit);
+            input.addEventListener("keydown", (event) => {
+              if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
+                event.preventDefault();
+                void submit();
+              }
+            });
+            input.focus();
+            input.select();
+          }
+          onClose() {
+            this.contentEl.empty();
+          }
+        }
+        new TermModal(plugin.app).open();
+      };
+      plugin.addCommand({ id: "set-selection-pronunciation", name: plugin.settings.settingsLanguage === "chinese" ? "\u8BBE\u7F6E\u9009\u4E2D\u6587\u5B57\u7684\u8BFB\u97F3" : "Set pronunciation for selection", callback: () => plugin.editPronunciation() });
+    }
+    module2.exports = { selectedTerm, mergeTerm, registerPronunciation, menuTerm };
   }
 });
 
@@ -1889,7 +2279,16 @@ var require_reading_menu = __commonJS({
           return read({ file, sourceText, start, text: sourceText.slice(start, selection ? end : void 0), selection });
         }));
         if (sourceText.slice(start).trim()) add(false);
-        if (sourceText.slice(start, end).trim()) add(true);
+        if (sourceText.slice(start, end).trim()) {
+          add(true);
+          require_pronunciation().menuTerm(
+            menu,
+            plugin,
+            sourceText.slice(start, end),
+            () => view.file === file && editor.getValue() === sourceText,
+            notify
+          );
+        }
       }));
     }
     async function syncEditingToolbar2(plugin) {
@@ -2108,6 +2507,13 @@ var require_pdf_reading_menu = __commonJS({
               });
             });
           }
+          if (snapshot.selection) require_pronunciation().menuTerm(
+            this,
+            plugin,
+            snapshot.context.selectedText,
+            () => active && snapshot.view.file === snapshot.file && snapshot.file.path === snapshot.path && (snapshot.file.stat?.mtime || 0) === snapshot.mtime && plugin.app.workspace.getLeavesOfType("pdf").some((leaf) => leaf.view === snapshot.view),
+            notify
+          );
         }
         return original.call(this, event, ...args);
       }
@@ -4679,92 +5085,6 @@ var require_ocr_entry = __commonJS({
       }));
     }
     module2.exports = { OCR_DEFAULTS: OCR_DEFAULTS2, registerOcr: registerOcr2, addOcrSettings: addOcrSettings2, openOcr: openOcr2, ocrInstallLinks };
-  }
-});
-
-// src/speech-options.js
-var require_speech_options = __commonJS({
-  "src/speech-options.js"(exports2, module2) {
-    "use strict";
-    function parseTerms(value) {
-      const text = typeof value === "string" ? value : "";
-      if (text.length > 2e4) return { rules: [], error: "Maximum 20,000 characters. / \u6700\u591A 20,000 \u5B57\u7B26\u3002" };
-      const rules = [], seen = /* @__PURE__ */ new Set();
-      for (const [index, line] of text.split(/\r?\n/).entries()) {
-        if (!line.trim()) continue;
-        const separator = line.indexOf("=");
-        const from = line.slice(0, separator).trim(), to = line.slice(separator + 1).trim();
-        if (separator < 1 || !from || !to || from.length > 80 || to.length > 120 || /[\x00-\x1f]/.test(from + to) || seen.has(from) || rules.length >= 100) {
-          return { rules: [], error: `Invalid rule on line ${index + 1}. / \u7B2C ${index + 1} \u884C\u89C4\u5219\u65E0\u6548\u3002` };
-        }
-        seen.add(from);
-        rules.push({ from, to });
-      }
-      rules.sort((a, b) => b.from.length - a.from.length);
-      return { rules, error: "" };
-    }
-    function normalizedTerms2(value) {
-      return parseTerms(value).error ? "" : typeof value === "string" ? value : "";
-    }
-    function termTokens(text, settings = {}) {
-      const rules = settings.speechTermsEnabled === true ? parseTerms(settings.speechTerms).rules : [];
-      const source = String(text || ""), tokens = [];
-      const word = (value) => /[\p{L}\p{N}_]/u.test(value || "");
-      for (let i = 0; i < source.length; ) {
-        const before = Array.from(source.slice(Math.max(0, i - 2), i)).at(-1);
-        const rule = rules.find(({ from }) => source.startsWith(from, i) && !(/^[A-Za-z0-9_]/.test(from) && word(before)) && !(/[A-Za-z0-9_]$/.test(from) && word(String.fromCodePoint(source.codePointAt(i + from.length) || 0))));
-        const original = rule ? rule.from : String.fromCodePoint(source.codePointAt(i));
-        tokens.push({ source: original, text: rule ? rule.to : original });
-        i += original.length;
-      }
-      return tokens;
-    }
-    function applyTerms2(text, settings) {
-      return termTokens(text, settings).map((token) => token.text).join("");
-    }
-    function fitSpeechParts2(text, settings, limit = 800) {
-      const maximum = Math.max(120, Number(limit) || 800), parts = [];
-      let source = "", speech = "";
-      for (const token of termTokens(text, settings)) {
-        if (source && speech.length + token.text.length > maximum) {
-          parts.push({ source, text: speech });
-          source = "";
-          speech = "";
-        }
-        source += token.source;
-        speech += token.text;
-      }
-      if (source) parts.push({ source, text: speech });
-      return parts;
-    }
-    var CONTEXT_MODELS = /* @__PURE__ */ new Set([
-      "elevenlabs/eleven-multilingual-v2",
-      "elevenlabs/eleven-flash-v2.5",
-      "elevenlabs/eleven-v4",
-      "elevenlabs/eleven-v4-turbo"
-    ]);
-    function supportsSpeechContext(model) {
-      return CONTEXT_MODELS.has(model);
-    }
-    function contextOptions2(settings = {}, context = {}) {
-      if (settings.openRouterContext !== true || !supportsSpeechContext(settings.openRouterModel)) return {};
-      const adjacent = (value, previous2) => {
-        const sentences = String(value || "").trim().match(/[^。！？.!?\n]+[。！？.!?]?/gu) || [];
-        const sentence = previous2 ? sentences.at(-1) : sentences[0];
-        const chars = Array.from(applyTerms2(sentence || "", settings).trim());
-        return (previous2 ? chars.slice(-160) : chars.slice(0, 160)).join("");
-      };
-      const previous = adjacent(context.previous, true), next = adjacent(context.next, false);
-      const options = { ...previous ? { previous_text: previous } : {}, ...next ? { next_text: next } : {} };
-      return Object.keys(options).length ? { options: { elevenlabs: options } } : {};
-    }
-    function adjacentContext2(parts, index, previous = "", next = "") {
-      return {
-        previous: parts.slice(0, index).join("") || previous,
-        next: parts.slice(index + 1).join("") || next
-      };
-    }
-    module2.exports = { parseTerms, normalizedTerms: normalizedTerms2, applyTerms: applyTerms2, fitSpeechParts: fitSpeechParts2, supportsSpeechContext, contextOptions: contextOptions2, adjacentContext: adjacentContext2 };
   }
 });
 
@@ -13040,7 +13360,7 @@ var require_playback_estimate = __commonJS({
       const cached = estimates.get(session);
       if (cached) cached.dirty = Math.min(cached.dirty, index);
     }
-    function estimatePlayback2(session, index, time, speed = 1, playbackSpeed = 1) {
+    function timeline2(session, speed = session?.synthesisSpeed || 1) {
       var _a;
       if (!Array.isArray(session?.chunks) || !session.chunks.length || session.kind === "audio-export") return null;
       let cache = estimates.get(session);
@@ -13056,11 +13376,34 @@ var require_playback_estimate = __commonJS({
       for (let i = Math.min(cache.dirty, prefix.length - 1); i < length; i++) {
         const measured = cache.measured?.[i];
         const synthRate = Number(cache.speeds?.[i] || speed);
-        const seconds = measured > 0 && Number.isFinite(measured) ? measured : ((_a = cache.base)[i] ?? (_a[i] = estimateTextSeconds(session.chunks[i]))) / (synthRate > 0 ? synthRate : 1);
+        const seconds = measured > 0 && Number.isFinite(measured) ? measured : Math.max(0.1, ((_a = cache.base)[i] ?? (_a[i] = estimateTextSeconds(session.chunks[i]))) / (synthRate > 0 ? synthRate : 1));
         prefix[i + 1] = prefix[i] + seconds;
       }
       prefix.length = length + 1;
       cache.dirty = length;
+      return prefix;
+    }
+    function progressAt2(session, index, fraction, total) {
+      const prefix = timeline2(session);
+      const part = Math.min(1, Math.max(0, fraction || 0));
+      if (!prefix || index < 0 || index + 1 >= prefix.length) return (index + part) / Math.max(1, total || 0);
+      return (prefix[index] + (prefix[index + 1] - prefix[index]) * part) / prefix.at(-1);
+    }
+    function targetAt2(prefix, progress) {
+      if (!prefix || prefix.length < 2 || !Number.isFinite(progress)) return null;
+      const time = Math.max(0, Math.min(1, progress)) * prefix.at(-1);
+      let lo = 0, hi = prefix.length - 1;
+      while (lo + 1 < hi) {
+        const mid = lo + hi >>> 1;
+        if (prefix[mid] <= time) lo = mid;
+        else hi = mid;
+      }
+      return { index: lo, fraction: (time - prefix[lo]) / (prefix[lo + 1] - prefix[lo]), time };
+    }
+    function estimatePlayback2(session, index, time, speed = session?.synthesisSpeed || 1, playbackSpeed = 1) {
+      const prefix = timeline2(session, speed);
+      if (!prefix) return null;
+      const length = prefix.length - 1;
       index = Math.max(0, Math.min(length - 1, Math.floor(Number(index) || 0)));
       const rate = Number.isFinite(playbackSpeed) && playbackSpeed > 0 ? playbackSpeed : 1;
       return {
@@ -13076,7 +13419,7 @@ var require_playback_estimate = __commonJS({
       const tail = String(n % 60).padStart(2, "0");
       return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${tail}` : `${minutes}:${tail}`;
     }
-    module2.exports = { estimateTextSeconds, estimatePlayback: estimatePlayback2, invalidateEstimate: invalidateEstimate2, formatDuration: formatDuration2 };
+    module2.exports = { estimateTextSeconds, estimatePlayback: estimatePlayback2, invalidateEstimate: invalidateEstimate2, formatDuration: formatDuration2, timeline: timeline2, progressAt: progressAt2, targetAt: targetAt2 };
   }
 });
 
@@ -13895,6 +14238,24 @@ var require_reading_highlights = __commonJS({
       if (!Number.isFinite(time) || time < 0) return null;
       return cues?.find((cue) => time >= cue.time && time < cue.until) || null;
     }
+    function pacedSentenceCues2(source, spoken, words, duration) {
+      if (!Array.isArray(words) || !words.length) return [];
+      const offsets = [0];
+      let at = 0;
+      for (let i = 0; i < spoken.length; i++) {
+        if (spoken[i] === source[at]) at++;
+        else if (!/[.;。；\n]/.test(spoken[i])) return [];
+        offsets.push(at);
+      }
+      if (at !== source.length) return [];
+      const mapped = [];
+      for (const word of words) {
+        if (!Number.isInteger(word.start) || !Number.isInteger(word.length) || word.length < 1 || word.start < 0 || word.start + word.length > spoken.length) return [];
+        const start = offsets[word.start], end = offsets[word.start + word.length];
+        if (end > start) mapped.push({ start, length: end - start, time: word.time });
+      }
+      return buildSentenceCues2(source, mapped, duration);
+    }
     function speechPartOffset2(text, parts, part) {
       let cursor = 0;
       for (let i = 0; i <= part; i++) {
@@ -13905,7 +14266,7 @@ var require_reading_highlights = __commonJS({
       }
       return null;
     }
-    module2.exports = { normalizeReadingHighlight: normalizeReadingHighlight2, sentenceRanges, buildSentenceCues: buildSentenceCues2, sentenceAtTime: sentenceAtTime2, speechPartOffset: speechPartOffset2 };
+    module2.exports = { normalizeReadingHighlight: normalizeReadingHighlight2, sentenceRanges, buildSentenceCues: buildSentenceCues2, pacedSentenceCues: pacedSentenceCues2, sentenceAtTime: sentenceAtTime2, speechPartOffset: speechPartOffset2 };
   }
 });
 
@@ -14136,10 +14497,14 @@ var require_markdown_source = __commonJS({
         return { from: block.from, to: block.to, sentence: false };
       });
     }
+    function currentPlaybackRanges(plugin, session) {
+      const highlight = plugin.getCurrentReadingHighlight?.() || { index: session.currentChunkIndex };
+      return currentSourceRanges(session.markdownSource, markdownReadingHighlight(session, highlight, plugin.settings));
+    }
     function readingMarkdown(text) {
       return String(text || "").replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "").replace(/!\[\[[^\]]*\]\]/g, "").replace(/!\[([^\]]*)\]\([^\n]*?\)/g, "$1").replace(/!\[([^\]]*)\](?:\[[^\]]*\])?/g, "$1").replace(/<[^>]*>/g, "").replace(/^(`{3,}|~{3,})([^\r\n]*)$/gm, (line, fence, language) => language.trim() ? `${fence}text` : line);
     }
-    module2.exports = { compact: compact2, sourceBlocks, buildMarkdownSource: buildMarkdownSource2, currentSourceRanges, readingMarkdown, sourceLineStarts, markdownReadingHighlight };
+    module2.exports = { compact: compact2, sourceBlocks, buildMarkdownSource: buildMarkdownSource2, currentSourceRanges, currentPlaybackRanges, readingMarkdown, sourceLineStarts, markdownReadingHighlight };
   }
 });
 
@@ -14642,8 +15007,13 @@ var require_reading_follow = __commonJS({
       plugin.renderReaderViews?.();
       if (!state.paused) await plugin.saveSettings();
     }
-    function updateFollowButton2(button, plugin, kind) {
+    function updateFollowButton2(button, plugin, kind, setIcon2) {
       const state = followState2(plugin, kind), zh = plugin.settings.settingsLanguage === "chinese";
+      const icon = state.paused ? "circle-pause" : "move-vertical";
+      if (setIcon2 && button.getAttribute?.("data-follow-icon") !== icon) {
+        setIcon2(button, icon);
+        button.setAttribute("data-follow-icon", icon);
+      }
       button.disabled = !state.supported || plugin.activeSession?.kind === "audio-export";
       button.setAttribute("aria-pressed", String(state.enabled && !state.paused));
       button.classList.toggle("is-active", state.enabled && !state.paused);
@@ -15189,53 +15559,226 @@ var require_playback_keyboard = __commonJS({
   }
 });
 
+// src/timeline-ui.js
+var require_timeline_ui = __commonJS({
+  "src/timeline-ui.js"(exports2, module2) {
+    "use strict";
+    var { timeline: timeline2, targetAt: targetAt2, progressAt: progressAt2, formatDuration: formatDuration2, estimateTextSeconds } = require_playback_estimate();
+    function bufferedEnd(session, index, part, ready) {
+      if (!session?.chunks?.length || !ready || !Number.isInteger(index)) return 0;
+      let end = 0;
+      for (let i = index; i < session.chunks.length; i++) {
+        const parts = session.audioParts?.[i];
+        if (!parts?.length) break;
+        const durations = parts.map((text, p) => session.partDurations?.[i + ":" + p] || Math.max(0.1, estimateTextSeconds(text, session.synthesisSpeeds?.[i] || session.synthesisSpeed)));
+        let covered = 0;
+        for (let p = 0; p < parts.length; p++) {
+          if ((i !== index || p >= part) && !ready(i, p)) {
+            return p ? progressAt2(session, i, covered / durations.reduce((a, b) => a + b, 0)) : end;
+          }
+          covered += durations[p];
+        }
+        end = progressAt2(session, i, 1);
+      }
+      return end;
+    }
+    function paintBuffer(track, end) {
+      const played = (Number(track.value || 0) / 10).toFixed(2) + "%";
+      if (played !== track.cozyPlayed) {
+        track.cozyPlayed = played;
+        track.style?.setProperty?.("--cozy-played", played);
+      }
+      const width = Math.max(0, Math.min(100, end * 100)).toFixed(2) + "%";
+      if (track.cozyBuffered === width) return;
+      track.cozyBuffered = width;
+      track.style?.setProperty?.("--cozy-buffered", width);
+    }
+    function chapterAt(session, index, fraction) {
+      const source = session.markdownSource, range = source?.ranges?.[index];
+      if (range && (source.mappingValid || source.partialMapping)) {
+        const offset = range.start + (range.end - range.start) * fraction;
+        const headings = source.previewHeadings || (source.previewHeadings = source.blocks.filter((b) => b.kind === "heading" && (source.mappingValid || b.verified)));
+        const heading = headings.findLast((h) => h.start <= offset);
+        if (heading) return heading.text.replace(/^\s*#+\s*/, "").trim();
+      }
+      const page = session.chunkPageNumbers?.[index];
+      if (page && session.pdfOutline?.entries) {
+        const { entries, pages } = session.pdfOutline;
+        const text = pages?.find((p) => (p.number || p.pageNumber) === page)?.text;
+        const sample = session.chunks[index].trim().slice(0, 80);
+        const at = text?.indexOf(sample) ?? -1;
+        const known = sample.length >= 12 && at >= 0 && text.indexOf(sample, at + 1) < 0;
+        if (known || !entries.some((e) => e.page === page)) {
+          return entries.findLast((e) => e.page < page || e.page === page && e.offset <= at)?.title || "";
+        }
+      }
+      return "";
+    }
+    function previewText2(session, prefix, ratio, rate, zh) {
+      const target = targetAt2(prefix, ratio);
+      if (!target) return null;
+      const { index } = target;
+      const fraction = session.segmentOnly ? 0 : target.fraction;
+      const time = session.segmentOnly ? prefix[index] : target.time;
+      const page = session.chunkPageNumbers?.[index];
+      const section = chapterAt(session, index, fraction);
+      const label = [
+        formatDuration2(time / (rate || 1)),
+        session.segmentOnly ? zh ? "\u6BB5\u9996" : "Segment start" : "",
+        page ? zh ? "\u7B2C " + page + " \u9875" : "Page " + page : "",
+        section || (zh ? "\u7B2C " + (index + 1) + " \u6BB5" : "Segment " + (index + 1))
+      ].filter(Boolean).join(" \xB7 ");
+      const text = Array.from((session.chunks[index] || "").replace(/\s+/g, " ").trim());
+      let at = Math.max(0, Math.min(text.length - 56, Math.floor(text.length * fraction) - 10));
+      const word = (c) => /[a-z0-9]/i.test(c || "");
+      const earliest = Math.max(0, at - 12);
+      while (at > earliest && word(text[at]) && word(text[at - 1])) at--;
+      let end = Math.min(text.length, at + 56);
+      while (end > at + 40 && word(text[end]) && word(text[end - 1])) end--;
+      const excerpt = (at ? "\u2026" : "") + text.slice(at, end).join("").trim() + (end < text.length ? "\u2026" : "");
+      return { label, excerpt };
+    }
+    function bindScrub(slider, { session, rate, chinese, commit, release, preview }) {
+      let editing = false, owner, prefix, value, cancelled = false, tip, tipOwner;
+      const hide = () => {
+        if (tip) {
+          const doc = tip.ownerDocument;
+          doc.defaultView?.removeEventListener("blur", hide);
+          doc.removeEventListener("visibilitychange", hide);
+          doc.removeEventListener("scroll", hide, true);
+          tip.remove();
+        }
+        tip = tipOwner = null;
+      };
+      function show(position) {
+        const source = session(), doc = slider.ownerDocument;
+        if (!source || slider.disabled || !doc?.body || editing && source !== owner) {
+          hide();
+          return;
+        }
+        const content = previewText2(source, prefix || timeline2(source), position, rate(), chinese());
+        if (!content) return;
+        if (!tip) {
+          tip = doc.createElement("div");
+          tip.className = "cozy-timeline-preview";
+          tip.setAttribute("aria-hidden", "true");
+          tip.append(doc.createElement("strong"), doc.createElement("span"));
+          doc.body.append(tip);
+          doc.defaultView?.addEventListener("blur", hide);
+          doc.addEventListener("visibilitychange", hide);
+          doc.addEventListener("scroll", hide, true);
+        }
+        tipOwner = source;
+        tip.firstChild.textContent = content.label;
+        tip.lastChild.textContent = content.excerpt;
+        const rect = slider.getBoundingClientRect(), win = doc.defaultView;
+        const x = rect.left + position * rect.width;
+        const left = Math.max(6, Math.min(x - tip.offsetWidth / 2, win.innerWidth - tip.offsetWidth - 6));
+        const top = rect.top - tip.offsetHeight - 10;
+        tip.style.left = left + "px";
+        tip.style.top = Math.max(4, Math.min(top > 4 ? top : rect.bottom + 10, win.innerHeight - tip.offsetHeight - 4)) + "px";
+      }
+      const begin = () => {
+        if (slider.disabled) return;
+        editing = true;
+        owner = session();
+        value = null;
+        cancelled = false;
+        prefix = timeline2(owner)?.slice();
+      };
+      const reset = () => {
+        editing = false;
+        owner = prefix = value = null;
+        hide();
+      };
+      slider.addEventListener("pointerdown", (event) => {
+        if (event.button != null && event.button !== 0) return;
+        begin();
+      });
+      slider.addEventListener("pointermove", (event) => {
+        if (editing || event.pointerType === "touch") return;
+        const box = slider.getBoundingClientRect();
+        if (box.width > 0) show(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)));
+      });
+      slider.addEventListener("pointerleave", () => {
+        if (!editing) hide();
+      });
+      slider.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") hide();
+      });
+      slider.addEventListener("input", () => {
+        if (slider.disabled || cancelled) return;
+        if (!editing) begin();
+        value = Number(slider.value) / 1e3;
+        preview?.(value);
+        show(value);
+      });
+      slider.addEventListener("pointerup", () => {
+        if (value === null) {
+          reset();
+          release();
+        }
+      });
+      slider.addEventListener("keydown", () => {
+        cancelled = false;
+      });
+      slider.addEventListener("change", () => {
+        const previous = editing ? owner : session(), target = value ?? Number(slider.value) / 1e3, snapshot = prefix;
+        reset();
+        if (!cancelled && !slider.disabled && previous && previous === session()) commit(target, snapshot);
+        release();
+      });
+      for (const event of ["blur", "pointercancel"]) slider.addEventListener(event, () => {
+        hide();
+        if (editing) {
+          cancelled = true;
+          reset();
+          release();
+        }
+      });
+      const dragging = () => {
+        if (editing && (owner !== session() || slider.disabled)) {
+          reset();
+          cancelled = true;
+        }
+        if (tip && (slider.disabled || tipOwner !== session() || !slider.isConnected || !slider.getClientRects().length)) hide();
+        return editing;
+      };
+      dragging.dispose = reset;
+      return dragging;
+    }
+    module2.exports = { bufferedEnd, paintBuffer, previewText: previewText2, bindScrub };
+  }
+});
+
 // src/overall-seek.js
 var require_overall_seek = __commonJS({
   "src/overall-seek.js"(exports2, module2) {
     "use strict";
     var { bindTimelineKeys: bindTimelineKeys2 } = require_playback_keyboard();
-    function bindOverallSeek2(slider, plugin, onRelease, preview = () => {
-    }) {
+    var { bindScrub, bufferedEnd, paintBuffer } = require_timeline_ui();
+    function bindOverallSeek2(slider, plugin, onRelease, preview) {
       bindTimelineKeys2(slider, plugin);
-      let editing = false, owner = null, value = null, cancelled = false;
-      const begin = () => {
-        editing = true;
-        owner = plugin.activeSession;
-        value = null;
-        cancelled = false;
-      };
-      const reset = () => {
-        editing = false;
-        owner = null;
-        value = null;
-      };
-      slider.addEventListener("pointerdown", begin);
-      slider.addEventListener("input", () => {
-        if (!editing) begin();
-        value = Number(slider.value) / 1e3;
-        preview(value);
+      return bindScrub(slider, {
+        session: () => plugin.activeSession,
+        rate: () => plugin.settings.playbackSpeed,
+        chinese: () => plugin.settings.settingsLanguage === "chinese",
+        commit: (target, snapshot) => plugin.seekToProgress(target, snapshot),
+        release: onRelease,
+        preview
       });
-      slider.addEventListener("pointerup", () => {
-        if (value === null) {
-          reset();
-          onRelease();
-        }
-      });
-      slider.addEventListener("change", () => {
-        const session = editing ? owner : plugin.activeSession, target = value ?? Number(slider.value) / 1e3;
-        reset();
-        if (!cancelled && !slider.disabled && session && session === plugin.activeSession) plugin.seekToProgress(target);
-        onRelease();
-      });
-      for (const event of ["blur", "pointercancel"]) slider.addEventListener(event, () => {
-        if (!editing) return;
-        cancelled = true;
-        reset();
-        onRelease();
-      });
-      return () => editing;
     }
-    module2.exports = { bindOverallSeek: bindOverallSeek2 };
+    function paintPrepared2(track, plugin) {
+      const s = plugin.activeSession;
+      const end = s?.preparationPool && !Number.isInteger(s.requestedChunkIndex) ? bufferedEnd(
+        s,
+        s.currentChunkIndex,
+        s.currentPartIndex || 0,
+        (i, p) => s.preparationPool.state(i + ":" + p) === "ready"
+      ) : 0;
+      paintBuffer(track, end);
+    }
+    module2.exports = { bindOverallSeek: bindOverallSeek2, paintPrepared: paintPrepared2 };
   }
 });
 
@@ -15433,6 +15976,52 @@ var require_reading_wait_ui = __commonJS({
   }
 });
 
+// src/playback-speeds.js
+var require_playback_speeds = __commonJS({
+  "src/playback-speeds.js"(exports2, module2) {
+    "use strict";
+    var QUICK_SPEEDS2 = [1, 1.25, 1.5, 1.75, 2];
+    var ALL_SPEEDS = [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.3, 1.4, 1.5, 1.75, 2];
+    function addSpeedOptions(select) {
+      for (const rate of ALL_SPEEDS) {
+        const option = select.createEl("option", { text: rate + "x" });
+        option.value = String(rate);
+      }
+    }
+    function showSpeed(select, speed) {
+      const value = String(speed);
+      if (select.value === value) return;
+      if (!ALL_SPEEDS.includes(speed)) {
+        let custom = select.querySelector?.("[data-current-speed]");
+        if (!custom) {
+          custom = select.createEl("option");
+          custom.setAttribute("data-current-speed", "");
+        }
+        custom.textContent = value + "x";
+        custom.value = value;
+      }
+      select.value = value;
+    }
+    function createSpeedMenu2(parent, label, setIcon2, onChange) {
+      const wrap = parent.createDiv({ cls: "cozy-speed-menu" });
+      const value = wrap.createSpan();
+      const icon = wrap.createSpan();
+      setIcon2(icon, "chevron-down");
+      const select = wrap.createEl("select");
+      select.setAttribute("aria-label", label);
+      addSpeedOptions(select);
+      select.addEventListener("change", () => onChange(Number(select.value)));
+      return (speed) => {
+        const custom = !QUICK_SPEEDS2.includes(speed);
+        wrap.setAttribute("data-custom", String(custom));
+        value.textContent = custom ? speed + "x" : "";
+        showSpeed(select, speed);
+      };
+    }
+    module2.exports = { QUICK_SPEEDS: QUICK_SPEEDS2, ALL_SPEEDS, addSpeedOptions, showSpeed, createSpeedMenu: createSpeedMenu2 };
+  }
+});
+
 // src/native-toolbar.js
 var require_native_toolbar = __commonJS({
   "src/native-toolbar.js"(exports2, module2) {
@@ -15440,17 +16029,28 @@ var require_native_toolbar = __commonJS({
     var { setIcon: setIcon2, Notice: Notice2 } = require("obsidian");
     var { translate } = require_i18n();
     var { outlineSections } = require_reader_selection();
-    var { currentSourceRanges } = require_markdown_source();
+    var { currentPlaybackRanges } = require_markdown_source();
     var { estimatePlayback: estimatePlayback2, formatDuration: formatDuration2 } = require_playback_estimate();
     var { isElevenLabsModel: isElevenLabsModel2 } = require_openrouter_elevenlabs();
     var { getHtmlReaderDocument: getHtmlReaderDocument2 } = require_html_text();
     var { captureHtmlOutline, htmlSectionText } = require_html_outline();
     var { playbackStatusText: playbackStatusText2 } = require_preparation_status();
-    var { bindOverallSeek: bindOverallSeek2 } = require_overall_seek();
+    var { bindOverallSeek: bindOverallSeek2, paintPrepared: paintPrepared2 } = require_overall_seek();
     var { bindPdfPlaybackKeys, plainPlaybackKey: plainPlaybackKey2 } = require_playback_keyboard();
     var { renderBufferingHint: renderBufferingHint2 } = require_buffering_hint();
     var { renderReadingWait: renderReadingWait2 } = require_reading_wait_ui();
     var { kindFor: kindFor2, toggleFollowing: toggleFollowing2, updateFollowButton: updateFollowButton2 } = require_reading_follow();
+    var { ALL_SPEEDS } = require_playback_speeds();
+    function readingStatus(label, source, heading) {
+      const key = (text) => String(text || "").trim().replace(/\.md$/i, "").replace(/\s+/g, " ").toLowerCase();
+      return [label, source, key(source) !== key(heading) && heading].filter(Boolean).join(" \xB7 ");
+    }
+    function visiblePlaybackStatus2(plugin) {
+      const visible = (el) => el?.isConnected && !el.hidden && !el.ownerDocument.hidden && el.getClientRects().length > 0;
+      for (const toolbar of plugin.nativeToolbars?.toolbars?.values() || []) if (visible(toolbar.status)) return true;
+      for (const view of plugin.readerViews || []) if (visible(view.panel?.status)) return true;
+      return false;
+    }
     function node(parent, tag, className = "") {
       const element = parent.ownerDocument.createElement(tag);
       element.className = className;
@@ -15503,6 +16103,7 @@ var require_native_toolbar = __commonJS({
         this.back = this.button(this.seekGroup, "rotate-ccw", ["Back 5 seconds (Left Arrow)", "\u540E\u9000 5 \u79D2\uFF08\u5DE6\u65B9\u5411\u952E\uFF09"], () => plugin.seekCurrentAudioBySeconds(-5), true);
         this.forward = this.button(this.seekGroup, "rotate-cw", ["Forward 5 seconds (Right Arrow)", "\u524D\u8FDB 5 \u79D2\uFF08\u53F3\u65B9\u5411\u952E\uFF09"], () => plugin.seekCurrentAudioBySeconds(5), true);
         this.next = this.button(controls, "skip-forward", ["Next segment", "\u4E0B\u4E00\u6BB5"], () => plugin.jumpToAdjacentChunk(1), true);
+        this.status = node(controls, "div", "note-reader-native-status");
         this.back.setAttribute("aria-keyshortcuts", "ArrowLeft");
         this.forward.setAttribute("aria-keyshortcuts", "ArrowRight");
         const progress = this.timeline = node(controls, "div", "note-reader-native-progress");
@@ -15514,13 +16115,13 @@ var require_native_toolbar = __commonJS({
         this.isScrubbing = bindOverallSeek2(this.progress, plugin, () => this.render());
         this.time = node(progress, "span", "note-reader-native-time");
         this.speed = node(controls, "select", "note-reader-native-speed");
-        for (const value of [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.3, 1.4, 1.5, 1.75, 2, 2.5, 3]) {
+        for (const value of ALL_SPEEDS) {
           const option = node(this.speed, "option");
           option.value = String(value);
           option.textContent = `${value}x`;
         }
         this.speed.addEventListener("change", () => this.action(() => plugin.setPlaybackSpeed(Number(this.speed.value))));
-        this.locate = this.button(controls, "locate-fixed", ["Locate current reading", "\u5B9A\u4F4D\u6B63\u5728\u6717\u8BFB\u7684\u4F4D\u7F6E"], () => plugin.locateCurrentReading(view));
+        this.locate = this.button(controls, "corner-up-left", ["Locate current reading", "\u5B9A\u4F4D\u6B63\u5728\u6717\u8BFB\u7684\u4F4D\u7F6E"], () => plugin.locateCurrentReading(view));
         this.follow = this.button(controls, "move-vertical", ["Auto-follow", "\u81EA\u52A8\u8DDF\u968F"], () => toggleFollowing2(plugin, kindFor2(plugin, view)));
         this.outlineButton = this.button(controls, "list-tree", ["Outline", "\u5927\u7EB2"], () => {
           if (plugin.miniOutline && !this.isWeb) return plugin.miniOutline.toggle(view);
@@ -15569,6 +16170,8 @@ var require_native_toolbar = __commonJS({
         }
         this.readScope = this.button(this.more, "play", ["Read selected scope", "\u6717\u8BFB\u6240\u9009\u8303\u56F4"], () => this.read(this.scope.value));
         this.overflowSeek = node(this.more, "div", "note-reader-native-seek");
+        this.replay = this.button(this.more, "repeat-1", ["Replay current sentence", "\u91CD\u542C\u672C\u53E5"], () => plugin.replayReading());
+        this.previousSentence = this.button(this.more, "step-back", ["Replay previous sentence", "\u91CD\u542C\u4E0A\u4E00\u53E5"], () => plugin.replayReading(true));
         this.more.appendChild(this.chatButton);
         this.volume = node(this.more, "input");
         this.volume.type = "range";
@@ -15591,7 +16194,6 @@ var require_native_toolbar = __commonJS({
           await plugin.app.workspace.revealLeaf(view.leaf);
           await plugin.exportCurrentFileAudio({ insertAfterExport: false });
         });
-        this.status = node(this.root, "div", "note-reader-native-status");
         const Observer = this.root.ownerDocument.defaultView?.ResizeObserver;
         if (Observer) {
           this.sizeObserver = new Observer(([entry]) => this.fitWidth(entry.contentRect.width));
@@ -15602,11 +16204,21 @@ var require_native_toolbar = __commonJS({
       }
       fitWidth(width) {
         if (!(width > 0)) return;
-        const dest = width < 640 ? this.overflowSeek : this.seekHome;
-        if (this.seekGroup.parentElement === dest) return;
+        const row = this.seekHome.parentElement;
         const focus = this.root.ownerDocument.activeElement;
-        dest.appendChild(this.seekGroup);
-        if (this.seekGroup.contains(focus)) (dest === this.overflowSeek && this.more.hidden ? this.moreButton : focus).focus({ preventScroll: true });
+        const move = (control, parent, before = null) => {
+          if (control.parentElement === parent) return;
+          parent.insertBefore(control, before);
+          if (control.contains(focus)) {
+            const hidden = this.more.contains(control) && this.more.hidden;
+            (hidden ? this.moreButton : focus).focus({ preventScroll: true });
+          }
+        };
+        move(this.seekGroup, width < 640 ? this.overflowSeek : this.seekHome);
+        const compact2 = width < 362;
+        move(this.previous, compact2 ? this.overflowSeek : row, compact2 ? this.seekGroup : this.seekHome);
+        move(this.next, compact2 ? this.overflowSeek : row, compact2 ? null : this.status);
+        move(this.speed, width < 300 ? this.more : row, width < 300 ? this.volume : this.locate);
       }
       t(en, zh) {
         return translate(this.plugin.settings.settingsLanguage, en, zh);
@@ -15764,16 +16376,21 @@ var require_native_toolbar = __commonJS({
         else this.play.removeAttribute("aria-keyshortcuts");
         this.play.disabled = Boolean(exporting || session && !state.canPause);
         this.stop.disabled = !state.canStop || exporting;
+        const replay = this.plugin.replayTarget?.();
+        this.replay.hidden = !replay;
+        this.previousSentence.hidden = !this.plugin.replayTarget?.(true);
+        if (replay && !replay.sentence) this.replay.setAttribute("aria-label", this.t("Replay current audio part", "\u91CD\u542C\u5F53\u524D\u5C0F\u6BB5"));
         this.locate.disabled = !session || exporting;
-        updateFollowButton2(this.follow, this.plugin, kindFor2(this.plugin, this.view));
+        updateFollowButton2(this.follow, this.plugin, kindFor2(this.plugin, this.view), setIcon2);
         this.previous.disabled = !state.canPreviousChunk || exporting;
         this.next.disabled = !state.canNextChunk || exporting;
         this.back.disabled = this.forward.disabled = !state.canSeek && !session?.seekTarget || exporting;
         this.progress.disabled = !(state.canSeek || state.canNextChunk || state.canPreviousChunk) || exporting;
         if (!this.isScrubbing()) this.progress.value = String(Math.round((state.progress || 0) * 1e3));
+        paintPrepared2(this.progress, this.plugin);
         const progressHint = this.t(
-          "Within the current segment: seek to the selected position. Across segments: jump to the target segment start. Unprepared audio requires synthesis.",
-          "\u5F53\u524D\u6BB5\u5185\uFF1A\u8DF3\u5230\u6240\u9009\u4F4D\u7F6E\uFF1B\u8DE8\u6BB5\uFF1A\u8DF3\u5230\u76EE\u6807\u6BB5\u5F00\u5934\u3002\u672A\u5408\u6210\u7684\u97F3\u9891\u9700\u8981\u7B49\u5F85\u5408\u6210\u3002"
+          "Seek by playback time. Across segments: unprepared audio uses estimated timing and may require synthesis.",
+          "\u6309\u64AD\u653E\u65F6\u95F4\u8DF3\u8F6C\uFF1B\u8DE8\u6BB5\u65F6\u672A\u5408\u6210\u90E8\u5206\u6309\u4F30\u7B97\u65F6\u95F4\u5B9A\u4F4D\uFF0C\u53EF\u80FD\u9700\u8981\u7B49\u5F85\u5408\u6210\u3002"
         );
         this.progress.setAttribute("aria-description", progressHint);
         this.progress.removeAttribute("title");
@@ -15814,10 +16431,15 @@ var require_native_toolbar = __commonJS({
           this.plugin.settings.playbackSpeed
         );
         this.time.textContent = estimate ? `${this.t("Remaining ~", "\u5269\u4F59\u7EA6 ")}${formatDuration2(estimate.remaining)}` : session ? `${state.currentChunk || 0} / ${state.totalChunks || 0}` : "";
-        const source = session?.markdownSource, ranges = source && source.filePath === this.view.file?.path ? currentSourceRanges(source, { index: session.currentChunkIndex }) : [];
+        const source = session?.markdownSource, ranges = source && source.filePath === this.view.file?.path ? currentPlaybackRanges(this.plugin, session) : [];
         const current = ranges.length ? [...this.entries || []].reverse().find((heading) => heading.from <= ranges[0].from) : null;
-        this.status.textContent = state.error || (session ? [playbackStatusText2(state, this.plugin.settings.settingsLanguage, exporting), session.sourceLabel, current?.title].filter(Boolean).join(" \xB7 ") : "");
-        this.status.hidden = !this.status.textContent;
+        const status = state.error || (session ? readingStatus(playbackStatusText2(state, this.plugin.settings.settingsLanguage, exporting), session.sourceLabel, current?.title) : "");
+        if (this.status.textContent !== status) {
+          this.status.textContent = status;
+          this.status.title = status;
+        }
+        this.status.classList.toggle("is-error", Boolean(state.error));
+        this.status.hidden = !status;
         this.bufferingHintEl = renderBufferingHint2(this.plugin, this.root, this.bufferingHintEl, setIcon2);
         this.updateReadingWait(session?.readingWait?.view());
       }
@@ -15826,6 +16448,7 @@ var require_native_toolbar = __commonJS({
         if (this.bufferingHintEl) this.bufferingHintEl.hidden = !!model;
       }
       destroy() {
+        this.isScrubbing.dispose();
         this.sizeObserver?.disconnect();
         this.view.contentEl.removeEventListener("pointerdown", this.clearAnchor, true);
         this.view.contentEl.removeEventListener("keydown", this.clearAnchor, true);
@@ -15910,7 +16533,7 @@ var require_native_toolbar = __commonJS({
         this.actions.clear();
       }
     };
-    module2.exports = { NativeReaderToolbar, NativeToolbarManager: NativeToolbarManager2 };
+    module2.exports = { NativeReaderToolbar, NativeToolbarManager: NativeToolbarManager2, visiblePlaybackStatus: visiblePlaybackStatus2, readingStatus };
   }
 });
 
@@ -16466,11 +17089,43 @@ var require_semantic_chunker2 = __commonJS({
   }
 });
 
+// src/adaptive-audio.js
+var require_adaptive_audio = __commonJS({
+  "src/adaptive-audio.js"(exports2, module2) {
+    "use strict";
+    function recordPreparation2(samples, elapsedMs, characters) {
+      if (!Number.isFinite(elapsedMs) || elapsedMs <= 0 || !(characters >= 16)) return;
+      samples.push(elapsedMs / (characters + 24));
+      if (samples.length > 12) samples.shift();
+    }
+    function transitionLimit(samples, rate, secondsLeft) {
+      if (!(rate >= 1.5) || !(secondsLeft >= 0) || !samples || samples.length < 2) return 0;
+      const sorted = [...samples].sort((a, b) => a - b);
+      const cost = sorted[Math.floor(sorted.length / 2)];
+      const affordable = Math.floor(Math.max(0, secondsLeft - 0.35) * 1e3 / cost) - 24;
+      if (!Number.isFinite(affordable) || affordable >= 200) return 0;
+      return Math.max(132, Math.floor(affordable / 10) * 10);
+    }
+    function splitBridge(value, limit) {
+      if (!limit || value.length <= limit || typeof Intl.Segmenter !== "function") return [value];
+      let end = 0;
+      for (const { segment, index } of new Intl.Segmenter(void 0, { granularity: "sentence" }).segment(value)) {
+        const cut = index + segment.trimEnd().length;
+        if (cut > limit) break;
+        if (cut >= 80 && /[。！？!?.][”’"')）]*$/.test(segment.trimEnd()) && !/\b(?:Dr|Mr|Mrs|Prof|Fig|Eq|No|vs|etc)\.$/i.test(segment.trimEnd())) end = cut;
+      }
+      return end && value.length - end >= 36 ? [value.slice(0, end), value.slice(end).trimStart()] : [value];
+    }
+    module2.exports = { recordPreparation: recordPreparation2, transitionLimit, splitBridge };
+  }
+});
+
 // src/listening-buffer.js
 var require_listening_buffer = __commonJS({
   "src/listening-buffer.js"(exports2, module2) {
     "use strict";
     var { estimateTextSeconds } = require_playback_estimate();
+    var { transitionLimit } = require_adaptive_audio();
     var MAX_FUTURE_PARTS = 3;
     var MAX_FUTURE_CHARS = 900;
     function listeningMode2(settings = {}) {
@@ -16528,6 +17183,13 @@ var require_listening_buffer = __commonJS({
         if (i > 0 && coverage >= target) break;
         cursor = adjacent(session, cursor.index, cursor.part, 1);
         if (!cursor) break;
+        if (cursor.part === 0 && cursor.index > session.prefetchBaseIndex && !session.plannedAudioParts?.has(cursor.index) && !session.bridgeLimits?.[cursor.index]) {
+          const limit = transitionLimit(session.preparationCosts, rate, coverage);
+          if (limit && session.chunks[cursor.index].length > limit) {
+            (session.bridgeLimits || (session.bridgeLimits = {}))[cursor.index] = limit;
+            if (session.audioParts) delete session.audioParts[cursor.index];
+          }
+        }
         const text = parts(session, cursor.index)[cursor.part] || "";
         const speech = session.audioSpeechParts?.[cursor.index]?.[cursor.part] || text;
         if (chars + speech.length > MAX_FUTURE_CHARS) break;
@@ -16548,6 +17210,108 @@ var require_listening_buffer = __commonJS({
   }
 });
 
+// src/listening-comfort.js
+var require_listening_comfort = __commonJS({
+  "src/listening-comfort.js"(exports2, module2) {
+    "use strict";
+    var pauseTimes = /* @__PURE__ */ new WeakMap();
+    function markPaused2(audio, now = Date.now()) {
+      if (audio && !pauseTimes.has(audio)) pauseTimes.set(audio, { at: now, time: audio.currentTime });
+    }
+    function cancelRewind2(audio) {
+      if (audio) pauseTimes.delete(audio);
+    }
+    function resumeWithContext2(audio, seconds, now = Date.now()) {
+      const stamp = pauseTimes.get(audio);
+      cancelRewind2(audio);
+      if (![1, 2].includes(seconds) || !stamp || now - stamp.at < 3e4 || audio.ended || !Number.isFinite(stamp.time) || !(stamp.time > 0) || audio.seeking || Math.abs(audio.currentTime - stamp.time) > 0.1) return;
+      try {
+        audio.currentTime = Math.max(0, stamp.time - seconds);
+      } catch {
+      }
+    }
+    function normalizeComfort2(settings) {
+      settings.resumeRewindSeconds = [1, 2].includes(settings.resumeRewindSeconds) ? settings.resumeRewindSeconds : 0;
+      settings.naturalPauses = settings.naturalPauses === true;
+    }
+    function addComfortSettings2(parent, plugin, Setting) {
+      const zh = plugin.settings.settingsLanguage === "chinese";
+      new Setting(parent).setName(zh ? "\u957F\u6682\u505C\u540E\u56DE\u542C" : "Rewind after a long pause").setDesc(zh ? "\u6682\u505C\u81F3\u5C11 30 \u79D2\u540E\u7EE7\u7EED\uFF0C\u56DE\u9000\u540C\u4E00\u4EFD\u53EF\u5B9A\u4F4D\u97F3\u9891\u4E2D\u7684\u51E0\u79D2\u3002\u624B\u52A8\u8DF3\u8F6C\u540E\u4E0D\u56DE\u9000\u3002" : "On resume after 30 seconds, rewind within the same seekable audio part. Skipped after manual seeking.").addDropdown((d) => d.addOption("0", zh ? "\u5173\u95ED" : "Off").addOption("1", zh ? "1 \u79D2" : "1 second").addOption("2", zh ? "2 \u79D2" : "2 seconds").setValue(String(plugin.settings.resumeRewindSeconds || 0)).onChange(async (v) => {
+        plugin.settings.resumeRewindSeconds = [1, 2].includes(Number(v)) ? Number(v) : 0;
+        await plugin.saveSettings();
+      }));
+      new Setting(parent).setName(zh ? "\u81EA\u7136\u505C\u987F" : "Natural pauses").setDesc(zh ? "\u5728\u53EF\u8BC6\u522B\u7684\u6807\u9898\u3001\u6BB5\u843D\u3001\u5217\u8868\u548C\u516C\u5F0F\u540E\u8C03\u6574\u505C\u987F\u3002\u97F3\u9891\u5185\u7528\u6807\u70B9\u63D0\u793A\uFF0C\u6548\u679C\u56E0\u97F3\u8272\u800C\u5F02\u3002\u4E0B\u6B21\u6717\u8BFB\u751F\u6548\uFF0C\u4E0D\u5F71\u54CD\u5BFC\u51FA\u3002" : "Pace recognized headings, paragraphs, list items and formulas. Pauses within audio use punctuation and vary by voice. Applies next session, not to exports.").addToggle((t) => t.setValue(plugin.settings.naturalPauses === true).onChange(async (value) => {
+        plugin.settings.naturalPauses = value;
+        await plugin.saveSettings();
+      }));
+    }
+    var compact2 = (value) => value.replace(/\s/g, "");
+    var formula = /(?:公式[。！？]?|\bformula[.!?]?)$/i;
+    function blockKind(block) {
+      if (block.kind === "heading" || /^\s*#{1,6}\s/.test(block.text)) return "heading";
+      if (block.kind === "list" || /^\s*(?:[-*+]|\d+[.)])\s/.test(block.text)) return "list";
+      return formula.test(block.text.trimEnd()) || /^\s*\$\$/.test(block.text) ? "formula" : "paragraph";
+    }
+    function buildRhythm2(chunks, blocks, start = 0) {
+      if (!blocks?.length) return null;
+      const speech = chunks.map(compact2);
+      const source = blocks.map((b) => b.speech).join("");
+      if (source.slice(start) !== speech.join("")) return null;
+      const ends = /* @__PURE__ */ new Map();
+      let offset = -start;
+      for (const block of blocks) {
+        offset += block.speech.length;
+        if (block.speech && offset > 0) ends.set(offset, blockKind(block));
+      }
+      offset = 0;
+      return speech.map((text) => {
+        const cues = /* @__PURE__ */ new Map();
+        for (let i = 1; i <= text.length; i++) if (ends.has(offset + i)) cues.set(i, ends.get(offset + i));
+        offset += text.length;
+        return cues;
+      });
+    }
+    function paceParts(parts, cues, limit) {
+      let offset = 0;
+      for (const part of parts) {
+        const raw = part.source;
+        const base = offset;
+        offset += compact2(raw).length;
+        const kind = cues?.get(offset) || (formula.test(raw.trimEnd()) ? "formula" : "");
+        part.gap = { heading: 340, paragraph: 180, list: 110, formula: 230 }[kind] || 0;
+        if (raw !== part.text || !raw.includes("\n")) continue;
+        let at = base, last = 0;
+        const spoken = raw.replace(/\s*\n\s*/g, (separator, index) => {
+          const line = raw.slice(last, index);
+          last = index + separator.length;
+          at += compact2(line).length;
+          const type = cues?.get(at) || (formula.test(line) ? "formula" : separator.includes("\n\n") ? "paragraph" : "");
+          if (!type || !line || last >= raw.length) return separator;
+          const cn = /[\u3400-\u9fff]/.test(line);
+          const punct = /[。！？.!?;；,:，：、][”’"')）]*$/.test(line) ? "" : type === "list" ? cn ? "\uFF1B" : ";" : cn ? "\u3002" : ".";
+          return punct + (type === "heading" || type === "formula" ? "\n\n" : separator);
+        });
+        if (spoken.length <= limit) part.text = spoken;
+      }
+      return parts;
+    }
+    function waitForGap2(owner, gapUntil) {
+      const remaining = Math.min(340, gapUntil - Date.now());
+      if (!(remaining > 0)) return null;
+      return new Promise((resolve) => {
+        const end = () => {
+          clearTimeout(timer);
+          if (owner.cancelGap === end) owner.cancelGap = null;
+          resolve();
+        };
+        const timer = setTimeout(end, remaining);
+        owner.cancelGap = end;
+      });
+    }
+    module2.exports = { markPaused: markPaused2, cancelRewind: cancelRewind2, resumeWithContext: resumeWithContext2, normalizeComfort: normalizeComfort2, addComfortSettings: addComfortSettings2, buildRhythm: buildRhythm2, paceParts, waitForGap: waitForGap2 };
+  }
+});
+
 // src/speech-parts.js
 var require_speech_parts = __commonJS({
   "src/speech-parts.js"(exports2, module2) {
@@ -16556,12 +17320,28 @@ var require_speech_parts = __commonJS({
     var { estimateTextSeconds } = require_playback_estimate();
     var { applyTerms: applyTerms2, fitSpeechParts: fitSpeechParts2 } = require_speech_options();
     var { splitContinuousParts } = require_listening_buffer();
+    var { splitBridge } = require_adaptive_audio();
+    var { paceParts } = require_listening_comfort();
     function makeParts(session, index, quick) {
       const text = session.chunks[index], settings = session.synthesisSettings || {};
       const changed = applyTerms2(text, settings) !== text;
       const opening = quick && !changed ? splitOpeningAudioParts(text, session.rapidQuickStart === true) : [text];
-      const grouped = session.bufferMode === "continuous" && session.kind !== "audio-export" ? opening.flatMap((value) => splitContinuousParts(value)) : opening;
+      const continuous = session.bufferMode === "continuous" && session.kind !== "audio-export";
+      let grouped = continuous ? opening.flatMap((value) => splitContinuousParts(value)) : opening;
+      const limit = session.bridgeLimits?.[index];
+      if (continuous && limit && !quick && !changed) {
+        const [first, rest] = splitBridge(text, limit);
+        if (rest && first.length < grouped[0].length) {
+          const short = [first, ...splitContinuousParts(rest, limit)];
+          const next = short.length <= grouped.length + 1 ? short : [first, ...splitContinuousParts(rest)];
+          if (next.length <= grouped.length + 1) grouped = next;
+        }
+      }
       const parts = grouped.flatMap((value) => fitSpeechParts2(value, settings, session.speechPartLimit || 1e5));
+      if (settings.naturalPauses && session.kind !== "audio-export" && !session.settingsPreview) {
+        paceParts(parts, session.rhythm?.[index], session.speechPartLimit || 1e5);
+        (session.partGaps || (session.partGaps = {}))[index] = parts.map((p) => p.gap);
+      }
       session.audioSpeechParts || (session.audioSpeechParts = {});
       session.audioSpeechParts[index] = parts.map((part) => part.text);
       return parts.map((part) => part.source);
@@ -17884,7 +18664,7 @@ var require_sidebar_outline = __commonJS({
     var { outlineSections } = require_reader_selection();
     var { captureHtmlOutline, htmlSectionText } = require_html_outline();
     var { getHtmlReaderDocument: getHtmlReaderDocument2 } = require_html_text();
-    var { currentSourceRanges } = require_markdown_source();
+    var { currentPlaybackRanges } = require_markdown_source();
     var { scanPdfOutline, sectionRange } = require_pdf_outline();
     var { PdfOutlineCache } = require_pdf_outline_cache();
     var { htmlReadingTarget } = require_html_highlights();
@@ -17915,7 +18695,7 @@ var require_sidebar_outline = __commonJS({
         });
         this.expand = this.button(header, "unfold-vertical", () => this.setExpanded(true));
         this.collapse = this.button(header, "fold-vertical", () => this.setExpanded(false));
-        this.follow = this.button(header, "locate-fixed", () => {
+        this.follow = this.button(header, "move-vertical", () => {
           if (!this.state) return;
           if (!this.state.manual || !this.state.follow) this.state.follow = !this.state.follow;
           this.state.manual = false;
@@ -17962,6 +18742,12 @@ var require_sidebar_outline = __commonJS({
         const enabled = this.state?.follow === true;
         const manual = enabled && this.state.manual;
         const searching = enabled && Boolean(this.search.value);
+        const paused = !!(manual || searching);
+        if (this.followPaused !== paused) {
+          this.followPaused = paused;
+          setIcon2(this.follow, paused ? "circle-pause" : "move-vertical");
+          this.follow.classList.toggle("is-paused", paused);
+        }
         this.follow.setAttribute("aria-pressed", String(enabled && !manual && !searching));
         this.label(this.follow, !enabled ? this.t("\u5927\u7EB2\u81EA\u52A8\u8DDF\u968F\uFF1A\u5DF2\u5173\u95ED", "Outline auto-follow: off") : searching && manual ? this.t("\u5927\u7EB2\u8DDF\u968F\u5DF2\u6682\u505C\uFF1A\u6E05\u7A7A\u641C\u7D22\u5E76\u70B9\u51FB\u6062\u590D", "Outline following paused: clear search and click to resume") : searching ? this.t("\u5927\u7EB2\u8DDF\u968F\u5DF2\u6682\u505C\uFF1A\u6E05\u7A7A\u641C\u7D22\u540E\u6062\u590D", "Outline following paused: clear search to resume") : manual ? this.t("\u5927\u7EB2\u8DDF\u968F\u5DF2\u6682\u505C\uFF1A\u70B9\u51FB\u6062\u590D", "Outline following paused: click to resume") : this.t("\u5927\u7EB2\u81EA\u52A8\u8DDF\u968F\uFF1A\u5DF2\u5F00\u542F", "Outline auto-follow: on"));
         this.follow.setAttribute("aria-description", this.t(
@@ -18148,7 +18934,7 @@ var require_sidebar_outline = __commonJS({
         let current = -1;
         if (session && this.path && session.filePath === this.path && session.kind !== "audio-export" && (session.fileMtime == null || session.fileMtime === this.mtime)) {
           const source = session.markdownSource;
-          const ranges = source?.text !== void 0 && source.text !== this.text ? [] : currentSourceRanges(source, { index: session.currentChunkIndex });
+          const ranges = source?.text !== void 0 && source.text !== this.text ? [] : currentPlaybackRanges(this.plugin, session);
           if (ranges.length) this.entries.forEach((entry, i) => {
             if (entry.from <= ranges[0].from) current = i;
           });
@@ -18662,6 +19448,7 @@ var require_mini_outline = __commonJS({
           this.barObserver?.disconnect();
           this.resizeObserver?.observe(this.header);
           this.resizeObserver?.observe(this.sectionTools);
+          this.resizeObserver?.observe(this.panel);
           headers.forEach((el) => {
             this.resizeObserver?.observe(el);
             this.barObserver?.observe(el, { attributes: true, attributeFilter: ["class", "style", "hidden"] });
@@ -18787,13 +19574,25 @@ var require_mini_outline = __commonJS({
         if (compact2 && this.sectionCommands.contains(focused)) this.sectionMenuToggle.focus({ preventScroll: true });
         else if (!compact2 && focused === this.sectionMenuToggle) this.sectionButtons.find((button) => !button.disabled)?.focus({ preventScroll: true });
       }
+      coversReadingColumn(left, width, top, height) {
+        const content = this.view.contentEl || this.view.containerEl;
+        const column = this.view.getMode?.() === "preview" ? content.querySelector(".markdown-preview-sizer") : content.querySelector(".cm-content, .pdfViewer .page, .page[data-page-number], iframe");
+        if (!column || !width || !height) return false;
+        const box = column.getBoundingClientRect();
+        if (!box.width || !box.height || box.bottom <= top || box.top >= top + height) return false;
+        const style = this.doc.defaultView.getComputedStyle(column);
+        const start = box.left + (parseFloat(style.paddingLeft) || 0);
+        const end = box.right - (parseFloat(style.paddingRight) || 0);
+        return start < left + width && end > left;
+      }
       layout() {
         if (this.destroyed || !this.doc.defaultView || this.doc.defaultView.closed) return;
         const host = this.view.containerEl.getBoundingClientRect(), win = this.doc.defaultView;
         const viewport = win.visualViewport, bottom = Math.min(host.bottom, (viewport?.offsetTop || 0) + (viewport?.height || win.innerHeight));
         let top = Math.max(host.top + 44, (viewport?.offsetTop || 0) + 12);
         const entryHeight = this.launcher.hidden ? 0 : this.launcher.getBoundingClientRect().height;
-        const width = this.opened ? this.panel.getBoundingClientRect().width : this.launcher.getBoundingClientRect().width || 32;
+        const panelRect = this.opened && this.panel.getBoundingClientRect();
+        const width = panelRect ? panelRect.width : this.launcher.getBoundingClientRect().width || 32;
         this.layoutControls();
         const left = this.settings().miniOutlineSide === "left" ? host.left + 10 : host.right - 10 - width;
         const bars = (this.observedHeaders || []).map((el) => {
@@ -18805,6 +19604,8 @@ var require_mini_outline = __commonJS({
         }
         this.root.style.setProperty("--cozy-mini-top", `${Math.max(8, top - host.top)}px`);
         this.root.style.setProperty("--cozy-mini-height", `${Math.max(80, bottom - top - entryHeight - 100)}px`);
+        this.panel.classList.toggle("overlaps-text", !!panelRect && this.root.dataset.background === "transparent" && !this.touchInput() && this.coversReadingColumn(left, width, top, panelRect.height));
+        this.root.classList.toggle("tight-gutter", !this.launcher.hidden && this.coversReadingColumn(left, width, top, entryHeight));
         const railLimit = host.height > 0 ? Math.max(3, Math.min(24, Math.floor((bottom - top - 116) / 7))) : 24;
         if (railLimit !== this.railLimit) {
           this.railLimit = railLimit;
@@ -19453,7 +20254,7 @@ var require_mini_outline = __commonJS({
       new Setting(advanced).setName(t("\u64AD\u653E\u6309\u94AE\u663E\u793A\u65B9\u5F0F", "Playback button visibility")).setDesc(t("\u9ED8\u8BA4\u968F\u9876\u680F\u81EA\u52A8\u9690\u85CF\uFF1A\u9F20\u6807\u8FDB\u5165\u76EE\u5F55\u6216\u4F7F\u7528\u952E\u76D8\u64CD\u4F5C\u65F6\u663E\u793A\uFF0C\u79FB\u51FA\u540E\u4EC5\u4FDD\u7559\u56FA\u5B9A\u63D0\u793A\u3002\u4E5F\u53EF\u9009\u62E9\u6709\u6717\u8BFB\u4F1A\u8BDD\u65F6\u5E38\u663E\u3002\u89E6\u5C4F\u59CB\u7EC8\u53EF\u89C1\uFF1B\u4E0D\u5F71\u54CD\u64AD\u653E\u6216\u72EC\u7ACB\u60AC\u6D6E\u6309\u94AE\u3002", "By default, follow the header: show on hover or keyboard interaction, leaving only the pinned indicator otherwise. Alternatively, keep the button visible during a reading session. Always visible on touch screens; does not affect playback or the separate floating button.")).addDropdown((d) => options(d, { toolbar: t("\u968F\u9876\u680F\u81EA\u52A8\u9690\u85CF\uFF08\u9ED8\u8BA4\uFF09", "Follow header (default)"), session: t("\u6717\u8BFB\u65F6\u5E38\u663E", "Visible during reading") }).setValue(normalizeMiniSettings2(plugin.settings).miniOutlinePlaybackDisplay).onChange((v) => save("miniOutlinePlaybackDisplay", v)));
       new Setting(advanced).setName(t("\u76EE\u5F55\u4F4D\u7F6E", "Outline side")).addDropdown((d) => options(d, { left: t("\u5DE6\u4FA7", "Left"), right: t("\u53F3\u4FA7", "Right") }).setValue(normalizeMiniSettings2(plugin.settings).miniOutlineSide).onChange((v) => save("miniOutlineSide", v)));
       new Setting(advanced).setName(t("\u9ED8\u8BA4\u5C55\u5F00\u5C42\u7EA7", "Default expanded levels")).addDropdown((d) => options(d, { 1: "1", 2: "2", 3: "3", 6: t("\u5168\u90E8", "All") }).setValue(String(normalizeMiniSettings2(plugin.settings).miniOutlineDepth)).onChange((v) => save("miniOutlineDepth", Number(v))));
-      new Setting(advanced).setName(t("\u900F\u660E\u80CC\u666F", "Transparent background")).setDesc(t("\u9002\u5408\u684C\u9762\u7AEF\u6587\u6863\u7559\u767D\u8F83\u5BBD\u65F6\u4F7F\u7528\u3002\u64CD\u4F5C\u76EE\u5F55\u65F6\u589E\u5F3A\u5E95\u8272\uFF1B\u624B\u673A\u548C\u5E73\u677F\u4ECD\u4FDD\u7559\u5B9E\u8272\u80CC\u666F\uFF0C\u4E0D\u964D\u4F4E\u6587\u5B57\u548C\u56FE\u6807\u7684\u6E05\u6670\u5EA6\u3002", "For wider document margins on desktop. The background becomes more opaque while interacting. Phones and tablets retain a solid background; text and icons stay fully opaque.")).addToggle((tg) => tg.setValue(plugin.settings.miniOutlineTransparent === true).onChange((v) => save("miniOutlineTransparent", v)));
+      new Setting(advanced).setName(t("\u900F\u660E\u80CC\u666F", "Transparent background")).setDesc(t("\u684C\u9762\u7AEF\u5728\u9875\u8FB9\u7559\u767D\u5904\u4FDD\u6301\u900F\u660E\uFF0C\u8986\u76D6\u6B63\u6587\u6216\u64CD\u4F5C\u76EE\u5F55\u65F6\u81EA\u52A8\u589E\u5F3A\u5E95\u8272\u3002\u624B\u673A\u548C\u5E73\u677F\u4FDD\u7559\u5B9E\u8272\u80CC\u666F\u3002", "Transparent in desktop margins. The background becomes more opaque over text or during interaction. Phones and tablets retain a solid background.")).addToggle((tg) => tg.setValue(plugin.settings.miniOutlineTransparent === true).onChange((v) => save("miniOutlineTransparent", v)));
       new Setting(advanced).setName(t("\u53CC\u51FB\u6807\u9898\u5F00\u59CB\u6717\u8BFB", "Double-click heading to read")).setDesc(t("\u9ED8\u8BA4\u5173\u95ED\uFF0C\u4EC5\u9F20\u6807\u64CD\u4F5C\u751F\u6548\u3002\u5F00\u542F\u540E\uFF0C\u5355\u51FB\u76EE\u5F55\u6807\u9898\u53EA\u5B9A\u4F4D\u5E76\u4FDD\u7559\u76EE\u5F55\uFF0C\u53CC\u51FB\u4ECE\u8BE5\u8282\u7EE7\u7EED\u6717\u8BFB\uFF1B\u70B9\u51FB\u76EE\u5F55\u5916\u53EF\u6536\u8D77\u672A\u56FA\u5B9A\u7684\u76EE\u5F55\u3002\u89E6\u5C4F\u8BF7\u4F7F\u7528\u9876\u90E8\u76EE\u5F55\u9009\u9879\u4E2D\u7684\u7AE0\u8282\u64CD\u4F5C\u3002", "Off by default; mouse only. When enabled, a single click navigates and keeps the outline open; a double-click starts reading from that section onward. Click outside to dismiss an unpinned outline. On touch screens use the section actions in Outline options.")).addToggle((tg) => tg.setValue(plugin.settings.miniOutlineDoubleClick === true).onChange((v) => save("miniOutlineDoubleClick", v)));
       new Setting(advanced).setName(t("\u9F20\u6807\u60AC\u505C\u5C55\u5F00\u76EE\u5F55\u56FE\u6807", "Open outline icon on hover")).setDesc(t("\u56FE\u6807\u5165\u53E3\u9ED8\u8BA4\u4EC5\u70B9\u51FB\u5C55\u5F00\uFF1B\u5F00\u542F\u540E\u4E5F\u53EF\u60AC\u505C\u5C55\u5F00\u3002\u7AE0\u8282\u77ED\u7EBF\u59CB\u7EC8\u652F\u6301\u9F20\u6807\u505C\u7559\u540E\u5C55\u5F00\u3002\u53D6\u6D88\u56FA\u5B9A\u540E\uFF0C\u9F20\u6807\u79FB\u51FA\u76EE\u5F55\u4F1A\u81EA\u52A8\u6536\u8D77\uFF1B\u89E6\u5C4F\u59CB\u7EC8\u901A\u8FC7\u70B9\u51FB\u64CD\u4F5C\u3002", "The icon opens by click unless enabled here. Chapter lines always expand after a short mouse hover. Unpinned outlines collapse after the pointer leaves; touch devices always use tap.")).addToggle((tg) => tg.setValue(plugin.settings.miniOutlineHover === true).onChange((v) => save("miniOutlineHover", v)));
     }
@@ -19549,7 +20350,7 @@ var require_mini_outline_adapter = __commonJS({
     var { outlineSections } = require_reader_selection();
     var { getHtmlReaderDocument: getHtmlReaderDocument2 } = require_html_text();
     var { captureHtmlOutline, htmlSectionText } = require_html_outline();
-    var { currentSourceRanges } = require_markdown_source();
+    var { currentPlaybackRanges } = require_markdown_source();
     var { pauseFollowing, kindFor: kindFor2 } = require_reading_follow();
     var { browsingIndex, elementHeading, pdfViewer, scrollDocumentEdge } = require_mini_outline_position();
     var { htmlReadingTarget } = require_html_highlights();
@@ -19702,7 +20503,7 @@ var require_mini_outline_adapter = __commonJS({
           const session = plugin.activeSession;
           if (session?.kind !== "audio-export" && session?.filePath === data.file.path && (data.kind === "markdown" || session.fileMtime == null || session.fileMtime === data.mtime)) {
             if (data.kind === "markdown" && (session.markdownSource?.text === void 0 || session.markdownSource.text === data.text)) {
-              const ranges = currentSourceRanges(session.markdownSource, { index: session.currentChunkIndex });
+              const ranges = currentPlaybackRanges(plugin, session);
               reading = headingAt(data.entries, ranges[0]?.from);
             } else if (data.kind === "html" && data.doc) {
               const target = htmlReadingTarget(session, plugin.getCurrentReadingHighlight?.() || { index: session.currentChunkIndex }, plugin.settings);
@@ -43696,14 +44497,22 @@ var require_reading_position2 = __commonJS({
     var MAX_CHECKPOINT_CHARS = 8192;
     function normalizeCachedAudio(value) {
       if (!validAudioId2(value?.audioId) || typeof value.digest !== "string" || !/^[a-f0-9]{64}$/.test(value.digest) || !Number.isSafeInteger(value.length) || value.length < 1 || value.length > MAX_CHECKPOINT_CHARS || !Number.isSafeInteger(value.offset) || value.offset < 0 || value.offset >= value.length) return null;
-      return { audioId: value.audioId, digest: value.digest, length: value.length, offset: value.offset, opening: value.opening === true };
+      const bridge = Number.isInteger(value.bridge) && value.bridge >= 132 && value.bridge <= 200 ? value.bridge : null;
+      return {
+        audioId: value.audioId,
+        digest: value.digest,
+        length: value.length,
+        offset: value.offset,
+        opening: value.opening === true,
+        ...bridge ? { bridge } : {}
+      };
     }
     function chunkDigest(text) {
       return require("crypto").createHash("sha256").update(text, "utf16le").digest("hex");
     }
-    function cachedAudioCheckpoint2(text, audioId, offset, opening) {
+    function cachedAudioCheckpoint2(text, audioId, offset, opening, bridge) {
       if (!validAudioId2(audioId) || !text || text.length > MAX_CHECKPOINT_CHARS || offset === null) return null;
-      return normalizeCachedAudio({ audioId, length: text.length, digest: chunkDigest(text), offset, opening });
+      return normalizeCachedAudio({ audioId, length: text.length, digest: chunkDigest(text), offset, opening, bridge });
     }
     function sameCheckpointChunk2(text, checkpoint) {
       return Boolean(checkpoint && typeof text === "string" && text.length === checkpoint.length && chunkDigest(text) === checkpoint.digest);
@@ -44234,12 +45043,13 @@ var require_reading_profile_setting = __commonJS({
     function addReadingProfileSetting(container, plugin, Setting, refresh) {
       const zh = plugin.settings.settingsLanguage === "chinese";
       const current = storedReadingPreferences2(plugin.settings).readingProfile;
-      new Setting(container).setName(zh ? "\u6717\u8BFB\u65B9\u5F0F" : "Reading style").setDesc(zh ? "\u65E5\u5E38\u6717\u8BFB\u7CBE\u7B80\u516C\u5F0F\u548C\u8868\u5934\uFF1B\u5B66\u672F\u7CBE\u8BFB\u660E\u786E\u516C\u5F0F\u7ED3\u6784\u5E76\u9010\u884C\u62A5\u5217\u540D\u3002\u5207\u56DE\u81EA\u5B9A\u4E49\u53EF\u7EE7\u7EED\u4F7F\u7528\u539F\u6709\u9009\u9879\u3002" : "Everyday keeps formulas and table headers brief. Academic detail speaks structure and labels each row. Custom retains your individual choices.").addDropdown((d) => d.addOption("everyday", zh ? "\u65E5\u5E38\u6717\u8BFB" : "Everyday").addOption("study", zh ? "\u5B66\u672F\u7CBE\u8BFB" : "Academic detail").addOption("custom", zh ? "\u81EA\u5B9A\u4E49" : "Custom").setValue(current).onChange(async (value) => {
+      const profile = new Setting(container).setName(zh ? "\u6717\u8BFB\u65B9\u5F0F" : "Reading style").setDesc(zh ? "\u65E5\u5E38\u6717\u8BFB\u7CBE\u7B80\u516C\u5F0F\u548C\u8868\u5934\uFF1B\u5B66\u672F\u7CBE\u8BFB\u660E\u786E\u516C\u5F0F\u7ED3\u6784\u5E76\u9010\u884C\u62A5\u5217\u540D\u3002\u5207\u56DE\u81EA\u5B9A\u4E49\u53EF\u7EE7\u7EED\u4F7F\u7528\u539F\u6709\u9009\u9879\u3002" : "Everyday keeps formulas and table headers brief. Academic detail speaks structure and labels each row. Custom retains your individual choices.").addDropdown((d) => d.addOption("everyday", zh ? "\u65E5\u5E38\u6717\u8BFB" : "Everyday").addOption("study", zh ? "\u5B66\u672F\u7CBE\u8BFB" : "Academic detail").addOption("custom", zh ? "\u81EA\u5B9A\u4E49" : "Custom").setValue(current).onChange(async (value) => {
         if (!["everyday", "study", "custom"].includes(value) || value === current) return;
         plugin.settings.readingProfile = value;
         await plugin.saveSettings();
         refresh();
       }));
+      profile.settingEl?.setAttribute?.("data-keywords", current === "custom" ? "\u5B66\u672F\u6A21\u5F0F academic mode" : "\u5B66\u672F\u6A21\u5F0F academic mode \u516C\u5F0F\u8BFB\u6CD5 \u533A\u95F4\u8BFB\u6CD5 \u7B80\u5355\u51FD\u6570\u8BFB\u6CD5 \u8868\u683C\u6717\u8BFB \u6BCF\u884C\u91CD\u590D\u8868\u5934 \u8DF3\u8FC7\u590D\u6742\u516C\u5F0F interval formula style simple function table headers");
       return current === "custom";
     }
     module2.exports = { addReadingProfileSetting };
@@ -44283,7 +45093,7 @@ var { PAGES, createSettingsPages, createSettingsHeader } = require_settings_page
 var { resetPageSettings } = require_settings_reset();
 var { ELEVENLABS_MODELS, ELEVENLABS_VOICES, isElevenLabsModel } = require_openrouter_elevenlabs();
 var { getOpenRouterPricing } = require_openrouter_pricing();
-var { disclosure, renderEngineChoice, renderPreview } = require_engine_setup();
+var { disclosure, renderEngineChoice, renderPreview, addTechnicalHelp } = require_engine_setup();
 var { registerReadingMenu, syncEditingToolbar, addReadingMenuSettings } = require_reading_menu();
 var { registerPdfReadingMenu, pdfSentenceStart } = require_pdf_reading_menu();
 var { OCR_DEFAULTS, registerOcr, addOcrSettings, openOcr } = require_ocr_entry();
@@ -44310,15 +45120,16 @@ var { capturePdfSelectionLayout, preparePdfSelection, normalizePdfSpeechText, ne
 var { MAX_HTML_BYTES, captureHtmlSelection, extractHtmlText, getHtmlReaderDocument, isHtmlFile } = require_html_text();
 var { WEB_VIEW_TYPE, captureWebPage, getWebPageUrl, isWebPageView } = require_web_page();
 var { createViewObservation } = require_view_observation();
-var { estimatePlayback, invalidateEstimate, formatDuration } = require_playback_estimate();
+var { estimatePlayback, invalidateEstimate, formatDuration, timeline, progressAt, targetAt } = require_playback_estimate();
 var { getSystemVoiceKey, listSystemVoices, normalizeSystemVoice, synthesizeSystemSpeech, systemSpeechError } = require_system_tts();
 var { edgeTtsError } = require_edge_errors();
 var { safeRemoteErrorDetail, MAX_ERROR_BYTES } = require_remote_error_detail();
 var { AccessibleReaderView, DOCUMENT_VIEW_TYPE } = require_accessible_reader();
-var { normalizeReadingHighlight, buildSentenceCues, sentenceAtTime, speechPartOffset } = require_reading_highlights();
+var { normalizeReadingHighlight, buildSentenceCues, pacedSentenceCues, sentenceAtTime, speechPartOffset } = require_reading_highlights();
 var { buildMarkdownSource, compact } = require_markdown_source();
 var { installNoteHighlights } = require_note_highlights();
-var { NativeToolbarManager } = require_native_toolbar();
+var { NativeToolbarManager, visiblePlaybackStatus } = require_native_toolbar();
+var { QUICK_SPEEDS, createSpeedMenu } = require_playback_speeds();
 var { PdfReadingHighlights } = require_pdf_highlights();
 var { HtmlReadingHighlights } = require_html_highlights();
 var { COPILOT_DEFAULTS, normalizeCopilotSettings } = require_copilot_chat();
@@ -44336,9 +45147,11 @@ var { getSpeechParts, planSpeechParts, adjacentSpeechPart, getSpeechPartTiming }
 var { preparationStatusText, playbackStatusText } = require_preparation_status();
 var { ReadingWait, MANUAL_RETRY, supportedEngine: supportsReadingWait } = require_reading_wait();
 var { renderReadingWait } = require_reading_wait_ui();
-var { bindOverallSeek } = require_overall_seek();
+var { bindOverallSeek, paintPrepared } = require_overall_seek();
 var { bindTimelineKeys, getKeyboardSeekDeltaSeconds, isSpaceKeyEvent, KEYBOARD_SEEK_SECONDS, plainPlaybackKey } = require_playback_keyboard();
 var { listeningMode, planListeningBuffer } = require_listening_buffer();
+var { recordPreparation } = require_adaptive_audio();
+var { markPaused, cancelRewind, resumeWithContext, normalizeComfort, addComfortSettings, buildRhythm, waitForGap } = require_listening_comfort();
 var { BufferingHint, renderBufferingHint } = require_buffering_hint();
 var { kindFor, followState, resetFollowPause, toggleFollowing, updateFollowButton } = require_reading_follow();
 var { locateReading } = require_locate_reading();
@@ -44390,7 +45203,6 @@ var DEFAULT_OPENROUTER_TTS_VOICE = "7fe3682ee0e44dc88d1b12000cc15268";
 var AZURE_SPEECH_OUTPUT_FORMAT = "audio-24khz-48kbitrate-mono-mp3";
 var OPENROUTER_TTS_ENDPOINT = "https://openrouter.ai/api/v1/audio/speech";
 var RECOMMENDED_SCRIPT_PATH = "%LOCALAPPDATA%\\note-reader-cosyvoice\\cosyvoice-wrapper.ps1";
-var SPEED_PRESETS = [1, 1.25, 1.5, 2, 1.1, 1.2, 1.3, 1.4];
 var MATH_READING_LANGUAGES = ["english", "chinese", "skip"];
 var SETTINGS_LANGUAGES = Object.keys(LANGUAGES);
 var AUDIO_EXPORT_LOCATIONS = ["obsidian-attachment", "note-folder", "custom-folder"];
@@ -45716,7 +46528,7 @@ function getSpeechEngineLabel(settings = {}) {
   return "CosyVoice";
 }
 function getSpeedPresets() {
-  return SPEED_PRESETS.slice();
+  return QUICK_SPEEDS.slice();
 }
 function formatSpeedLabel(speed) {
   return `${normalizeSpeed(speed).toString()}x`;
@@ -45781,6 +46593,8 @@ function createDefaultSettings() {
     readingHistoryMode: "session",
     smartQuickStart: true,
     rapidQuickStart: false,
+    resumeRewindSeconds: 0,
+    naturalPauses: false,
     rememberReadingPosition: DEFAULT_SETTINGS.rememberReadingPosition,
     diagnosticLogging: DEFAULT_SETTINGS.diagnosticLogging,
     edgeTtsConsent: DEFAULT_SETTINGS.edgeTtsConsent,
@@ -46416,6 +47230,7 @@ var CosyVoiceReaderPlugin = class extends Plugin {
     this.onPreferenceConflict = (message) => new Notice(message, 9e3);
     await this.loadSettings();
     registerOcr(this);
+    require_pronunciation().registerPronunciation(this, Modal, Notice);
     startDeviceCacheMaintenance(this);
     registerReadingMenu(this, (snapshot) => this.runUserAction("Read context", () => this.startReading(
       snapshot.text,
@@ -46556,11 +47371,18 @@ var CosyVoiceReaderPlugin = class extends Plugin {
     });
     this.addCommand({
       id: "replay-current-sentence",
-      name: translateInterface(this.settings.settingsLanguage, "Replay current sentence", "\u91CD\u542C\u672C\u53E5"),
+      name: translateInterface(this.settings.settingsLanguage, "Replay sentence or current audio part", "\u91CD\u542C\u672C\u53E5\u6216\u5F53\u524D\u5C0F\u6BB5"),
       checkCallback: (checking) => {
-        const time = this.getCurrentSentenceStart();
-        if (time === null) return false;
-        return checking || this.seekCurrentAudioToTime(time);
+        if (!this.replayTarget()) return false;
+        return checking || this.replayReading();
+      }
+    });
+    this.addCommand({
+      id: "replay-previous-sentence",
+      name: translateInterface(this.settings.settingsLanguage, "Replay previous sentence", "\u91CD\u542C\u4E0A\u4E00\u53E5"),
+      checkCallback: (checking) => {
+        if (!this.replayTarget(true)) return false;
+        return checking || this.replayReading(true);
       }
     });
     this.addCommand({
@@ -46825,6 +47647,7 @@ var CosyVoiceReaderPlugin = class extends Plugin {
     const hadAzureCredentialSource = Object.prototype.hasOwnProperty.call(source, "azureSpeechCredentialSource");
     const hadOpenRouterCredentialSource = Object.prototype.hasOwnProperty.call(source, "openRouterCredentialSource");
     this.settings = selectKnownSettings(defaults, source);
+    normalizeComfort(this.settings);
     Object.assign(this.settings, storedReadingPreferences(source));
     Object.assign(this.settings, normalizeMiniSettings(this.settings));
     this.settings.ocrEnabled = this.settings.ocrEnabled === true;
@@ -46890,6 +47713,7 @@ var CosyVoiceReaderPlugin = class extends Plugin {
     }
   }
   async saveSettings() {
+    normalizeComfort(this.settings);
     if (this.deviceAudioCache && !this.settings.persistentAudioCache) await this.deviceAudioCache.clear().catch(() => {
     });
     applyAppearance(this);
@@ -46944,6 +47768,7 @@ var CosyVoiceReaderPlugin = class extends Plugin {
     this.settings.readingPositions = normalizeReadingPositions(this.settings.readingPositions);
     this.settings.rememberReadingPosition = this.settings.rememberReadingPosition === true;
     await savePreferences(this, settingsForStorage(this.settings));
+    this.readerSettingsTab?.refreshOverview?.();
     await syncEditingToolbar(this);
   }
   async resetSettingsToDefaults(page = "all") {
@@ -47226,6 +48051,32 @@ var CosyVoiceReaderPlugin = class extends Plugin {
     if (!audio || audio.ended || audio.noteReaderFinished || !this.readerState?.canSeek || !this.isActive(session) || audio.noteReaderPartIndex !== (session.currentPartIndex || 0)) return null;
     const time = this.getCurrentReadingHighlight()?.sentence?.time;
     return Number.isFinite(audio.duration) && Number.isFinite(time) && time >= 0 && time < audio.duration ? time : null;
+  }
+  replayTarget(previous = false) {
+    const s = this.activeSession, a = this.currentAudio;
+    if (!a || !this.isActive(s) || s.kind === "audio-export" || !this.readerState.canSeek || a.ended || a.noteReaderFinished || a.noteReaderSessionId !== s.id || a.noteReaderChunkIndex !== s.currentChunkIndex || a.noteReaderPartIndex !== s.currentPartIndex || s.seekTarget || Number.isInteger(s.requestedChunkIndex)) return null;
+    const time = this.getCurrentSentenceStart();
+    if (!previous) return { time: time ?? 0, sentence: time !== null };
+    if (time === null) return null;
+    const cues = a.noteReaderSentenceCues, at = cues.findIndex((cue) => cue.time === time);
+    if (at > 0) return { time: cues[at - 1].time, sentence: true };
+    const before = adjacentSpeechPart(s, s.currentChunkIndex, s.currentPartIndex, -1);
+    if (!before) return null;
+    const key = before.index + ":" + before.part;
+    const last = s.lastSentenceTimes?.get(key);
+    return Number.isFinite(last) && s.preparationPool?.state(key) === "ready" ? { ...before, time: last, sentence: true } : null;
+  }
+  replayReading(previous = false) {
+    const target = this.replayTarget(previous);
+    if (!target) return false;
+    if (target.index === void 0) return this.seekCurrentAudioToTime(target.time);
+    const session = this.activeSession;
+    session.seekTarget = target;
+    session.requestedChunkIndex = target.index;
+    session.requestedPartIndex = target.part;
+    this.notifySessionNavigation(session);
+    this.currentAudio?.noteReaderCancel?.();
+    return true;
   }
   async activateDocumentView(options = {}) {
     if (this.activeSession?.kind === "audio-export") {
@@ -48717,7 +49568,8 @@ ${embed}
       chunk,
       audio.noteReaderAudioId,
       speechPartOffset(chunk, getSpeechParts(session, chunkIndex), partIndex),
-      session.openingChunks?.has(chunkIndex)
+      session.openingChunks?.has(chunkIndex),
+      session.bridgeLimits?.[chunkIndex]
     ) : null;
     this.settings.readingPositions = upsertReadingPosition(this.settings.readingPositions, {
       anchor,
@@ -48863,6 +49715,7 @@ ${embed}
       sourceKind: options.sourceKind || "",
       markdownSource: options.markdownSource || null,
       speechEngine: configuration.speechEngine,
+      synthesisSpeed: effectiveSynthesisSpeed({ ...this.settings, speechEngine: configuration.speechEngine }),
       smartQuickStart: this.settings.smartQuickStart !== false,
       rapidQuickStart: this.settings.rapidQuickStart === true,
       synthesisSettings: { ...this.settings, byokProfiles: configuration.byokProfile ? [{ ...configuration.byokProfile }] : (this.settings.byokProfiles || []).map((profile) => ({ ...profile })), readingPositions: {} },
@@ -48899,6 +49752,8 @@ ${embed}
   }
   notifySessionNavigation(session) {
     if (Number.isInteger(session?.requestedChunkIndex)) {
+      session.gapUntil = 0;
+      session.cancelGap?.();
       session.readingWait?.end(session.readingWait.target, false);
       session.readingWait?.wake();
       this.playbackTimings?.begin("jumpToPlaying");
@@ -48947,7 +49802,10 @@ ${embed}
     const currentChunk = this.readerState.currentChunk;
     this.setReaderState({
       ...getChunkNavigationState(currentChunk, session.totalChunks),
-      totalChunks: session.totalChunks
+      totalChunks: session.totalChunks,
+      ...currentChunk > 0 && session.kind !== "audio-export" ? {
+        progress: progressAt(session, currentChunk - 1, this.getSegmentTiming().fraction, session.totalChunks)
+      } : {}
     });
     this.notifySessionChunkWaiters(session);
     if (typeof session.prepareAvailableChunks === "function") {
@@ -49034,6 +49892,7 @@ ${embed}
       sourceKind: "pdf"
     });
     session.pdfOutlineRange = outlineRange;
+    session.pdfOutline = this.pdfOutlineCache?.get(file)?.model;
     session.preparationStarted = preparationStarted;
     session.resumingPosition = Boolean(resumePosition);
     session.resumePosition = this.settings.persistentAudioCache && resumePosition?.cachedAudio ? resumePosition : null;
@@ -49068,10 +49927,9 @@ ${embed}
       this.failSessionChunks(session, error);
     });
     const prefetchNotice = session.bufferMode === "continuous" ? "Continuous listening may prepare up to 3 future audio parts / 900 speech characters." : configuration.prefetchChunks > 0 ? "Up to one next chunk may be prepared early." : "Audio is synthesized only as needed.";
-    new Notice(
-      `${configuration.engineLabel}: progressively reading ${readingSourceLabel}. ${prefetchNotice}`,
-      6e3
-    );
+    if (!visiblePlaybackStatus(this)) {
+      new Notice(`${configuration.engineLabel}: progressively reading ${readingSourceLabel}. ${prefetchNotice}`, 6e3);
+    }
     const playback = this.runSpeechSession(session);
     options.onStarted?.();
     await playback;
@@ -49522,9 +50380,13 @@ ${embed}
     });
     session.preparationStarted = preparationStarted;
     session.resumePosition = resumePosition;
+    if (this.settings.naturalPauses && markdownSource?.mappingValid && !options.settingsPreview) {
+      session.rhythm = buildRhythm(chunks, markdownSource.blocks, markdownSource.ranges[0]?.start);
+    }
     session.webContext = options.webContext;
     if (selectedPages?.length) {
       session.chunkPageNumbers = selectionPageNumbers;
+      if (options.file) session.pdfOutline = this.pdfOutlineCache?.get(options.file)?.model;
       session.pdfHighlightPages = new Map(selectedPages.map((page, index) => {
         const layout = extractPdfTextLayout(page.items, { viewport: page.viewport, singleColumn: page.singleColumn });
         return [page.pageNumber || options.pdfSelection.pageNumber + index, {
@@ -49567,7 +50429,13 @@ ${embed}
       source: sourceLabel,
       textLength: text.length
     });
-    new Notice(`${configuration.engineLabel}: reading ${sourceLabel}. First synthesis may take a while.`, 6e3);
+    if (!options.settingsPreview && !visiblePlaybackStatus(this)) {
+      new Notice(translateInterface(
+        this.settings.settingsLanguage,
+        `${configuration.engineLabel}: reading ${sourceLabel}. First synthesis may take a while.`,
+        `${configuration.engineLabel}\uFF1A\u6B63\u5728\u6717\u8BFB ${sourceLabel}\uFF0C\u9996\u6B21\u5408\u6210\u53EF\u80FD\u9700\u8981\u4E00\u70B9\u65F6\u95F4\u3002`
+      ), 6e3);
+    }
     this.playbackTimings.record("textPreparation", this.playbackTimings.now() - preparationStarted);
     const playback = this.runSpeechSession(session);
     options.onStarted?.();
@@ -49579,6 +50447,7 @@ ${embed}
     const wait = supportsReadingWait(session.speechEngine) && !session.settingsPreview && !["audio-export", "voice-preview"].includes(session.kind) ? session.readingWait = new ReadingWait(this, session, timings) : null;
     timings.begin("sessionToPlaying", session.preparationStarted);
     session.preparationLatencies = [];
+    session.preparationCosts = [];
     const pool = session.preparationPool = new PreparationPool({
       concurrency: isOnlineSpeechEngine(session.speechEngine) && session.speechEngine !== "edge-tts" ? 2 : 1,
       maxEntries: 256,
@@ -49591,8 +50460,12 @@ ${embed}
       return pool.get(key, async () => {
         const started = timings.now();
         const prepared = restored || await this.queuePrepareChunk(getSpeechParts(session, index)[part], index, session, part);
-        session.preparationLatencies.push(timings.now() - started);
-        if (session.preparationLatencies.length > 16) session.preparationLatencies.shift();
+        if (!restored && !prepared?.fromDeviceCache) {
+          const elapsed = timings.now() - started;
+          session.preparationLatencies.push(elapsed);
+          if (session.preparationLatencies.length > 16) session.preparationLatencies.shift();
+          recordPreparation(session.preparationCosts, elapsed, session.audioSpeechParts?.[index]?.[part]?.length);
+        }
         return prepared;
       }, {
         background: !foreground,
@@ -49669,6 +50542,7 @@ ${embed}
           if (Number.isInteger(session.requestedChunkIndex)) continue;
           if (restored) {
             part = position.partIndex;
+            if (position.cachedAudio.bridge) session.bridgeLimits = { 0: position.cachedAudio.bridge };
             planSpeechParts(session, index, false, position.cachedAudio.opening);
             session.seekTarget = { index, part, time: position.audioTime, exactResume: true };
           }
@@ -49694,7 +50568,7 @@ ${embed}
           canPause: true,
           canStop: true,
           canSeek: false,
-          progress: session.totalChunks ? (index + this.getSegmentTiming(session, index, part, 0).fraction) / session.totalChunks : 0
+          progress: progressAt(session, index, session.pendingJump?.fraction ?? this.getSegmentTiming(session, index, part, 0).fraction, session.totalChunks)
         });
         this.bufferingHint || (this.bufferingHint = new BufferingHint(this));
         this.bufferingHint.start(session);
@@ -49714,7 +50588,17 @@ ${embed}
           continue;
         }
         timings.record("foregroundWait", timings.now() - waitStarted);
+        const gap = waitForGap(session, session.gapUntil);
+        session.gapUntil = 0;
+        if (gap) {
+          await gap;
+          if (!this.isActive(session) || Number.isInteger(session.requestedChunkIndex)) continue;
+        }
         session.requestedChunkIndex = null;
+        if (session.pendingJump?.index === index && session.pendingJump.part === part) {
+          session.seekTarget = session.pendingJump;
+          session.pendingJump = null;
+        }
         await this.playPreparedAudio(prepared, session, index, session.totalChunks, part);
         this.bufferingHint.stop(session);
         if (Number.isInteger(session.requestedChunkIndex)) {
@@ -49844,7 +50728,8 @@ ${embed}
       outputPath,
       url: getAudioUrlForFile(this.app.vault.adapter, this.vaultBasePath, outputPath),
       sentenceCues: cached.sentenceCues || [],
-      audioId: cached.audioId
+      audioId: cached.audioId,
+      fromDeviceCache: true
     };
   }
   async prepareCachedResume(session, position) {
@@ -49858,7 +50743,9 @@ ${embed}
         kind: session.kind,
         bufferMode: session.bufferMode,
         rapidQuickStart: session.rapidQuickStart,
-        speechPartLimit: session.speechPartLimit
+        speechPartLimit: session.speechPartLimit,
+        bridgeLimits: checkpoint.bridge ? { 0: checkpoint.bridge } : void 0,
+        rhythm: session.rhythm
       };
       const parts = planSpeechParts(plan, 0, false, checkpoint.opening);
       if (!parts[part] || speechPartOffset(chunk, parts, part) !== checkpoint.offset) return null;
@@ -49907,7 +50794,7 @@ ${embed}
         currentText: previewText(session.chunks?.[index] || chunkText),
         isPaused: false,
         phase: "synthesizing",
-        progress: session.totalChunks ? (index + this.getSegmentTiming(session, index, part, 0).fraction) / session.totalChunks : 0,
+        progress: progressAt(session, index, session.pendingJump?.fraction ?? this.getSegmentTiming(session, index, part, 0).fraction, session.totalChunks),
         status: "running",
         totalChunks: session.totalChunks || 0
       });
@@ -49939,11 +50826,13 @@ ${embed}
       outputBytes: outputStat.size,
       urlScheme: String(url).split(":")[0]
     });
-    return {
-      outputPath,
-      url,
-      sentenceCues: alignment && speechText === chunkText ? buildSentenceCues(chunkText, alignment.boundaries, alignment.duration) : []
-    };
+    let sentenceCues = [];
+    if (alignment && speechText === chunkText) {
+      sentenceCues = buildSentenceCues(chunkText, alignment.boundaries, alignment.duration);
+    } else if (alignment && session.synthesisSettings?.naturalPauses && applyTerms(chunkText, session.synthesisSettings) === chunkText) {
+      sentenceCues = pacedSentenceCues(chunkText, speechText, alignment.boundaries, alignment.duration);
+    }
+    return { outputPath, url, sentenceCues };
   }
   queuePrepareChunk(chunkText, index, session, part = 0) {
     const promise = this.prepareChunk(chunkText, index, session, part);
@@ -50553,13 +51442,20 @@ ${embed}
   }
   getSegmentTiming(session = this.activeSession, index = Math.max(0, (this.readerState.currentChunk || 1) - 1), part = session?.currentPartIndex || 0, time = this.currentAudio?.currentTime || 0) {
     const timing = session?.chunks?.[index] !== void 0 ? getSpeechPartTiming(session, index, part, time, effectiveSynthesisSpeed({ ...session.synthesisSettings || this.settings, speechEngine: session.speechEngine })) : { duration: Number(this.currentAudio?.duration) || 0, current: time, offset: 0 };
+    const pending = session?.pendingJump || session?.seekTarget;
+    if (arguments.length === 0 && pending?.index === index && Number.isFinite(pending.fraction)) {
+      timing.current = timing.duration * pending.fraction;
+    }
     return { ...timing, fraction: timing.duration > 0 ? Math.min(1, timing.current / timing.duration) : 0 };
   }
   async playPreparedAudio(prepared, session, index, total, part = 0) {
     if (!this.isActive(session)) {
       return;
     }
-    if (!session.seekTarget) await this.waitWhilePaused(session);
+    if (!session.seekTarget) {
+      await this.waitWhilePaused(session);
+      if (Number.isInteger(session.requestedChunkIndex)) return;
+    }
     if (!this.isActive(session) || Number.isInteger(session.requestedChunkIndex) && (session.requestedChunkIndex !== index || (session.requestedPartIndex || 0) !== part)) {
       return;
     }
@@ -50657,6 +51553,16 @@ ${embed}
           session.requestedPartIndex = 0;
           finish(resolve);
         };
+        const startPlayback = async () => {
+          const action = this.playbackControlRevision;
+          try {
+            await audio.play();
+          } catch (error) {
+            if (settled || !this.isActive(session) || this.currentAudio !== audio) return;
+            if (error?.name === "AbortError" && (this.pauseRequested || action !== this.playbackControlRevision)) return;
+            finish(reject, error);
+          }
+        };
         audio.onloadedmetadata = () => {
           if (seekMetadataTimer) clearTimeout(seekMetadataTimer);
           applyPlaybackSpeed();
@@ -50677,6 +51583,10 @@ ${embed}
           if (!Number.isFinite(duration) || duration <= 0) {
             finish(reject, new Error("Cannot seek across segments: audio duration is unavailable."));
             return;
+          }
+          if (Number.isFinite(target.partFraction)) {
+            target.time = Math.min(duration - 1e-3, target.partFraction * duration) + (target.time || 0);
+            delete target.partFraction;
           }
           if (target.fromEnd) {
             target.time += duration;
@@ -50705,9 +51615,9 @@ ${embed}
               isPaused: Boolean(this.pauseRequested),
               phase: this.pauseRequested ? "paused" : "playing",
               status: this.pauseRequested ? "paused" : "running",
-              progress: (index + this.getSegmentTiming(session, index, part, audio.currentTime).fraction) / getPlaybackTotal()
+              progress: progressAt(session, index, this.getSegmentTiming(session, index, part, audio.currentTime).fraction, getPlaybackTotal())
             });
-            if (!this.pauseRequested) Promise.resolve(audio.play()).catch((error) => finish(reject, error));
+            if (!this.pauseRequested) void startPlayback();
             return;
           }
           session.requestedChunkIndex = target.index;
@@ -50734,6 +51644,7 @@ ${embed}
         audio.onpause = () => {
           if (settled || !audio.paused || !this.isActive(session) || this.currentAudio !== audio || audio.ended || Number.isInteger(session.requestedChunkIndex)) return;
           this.pauseRequested = true;
+          markPaused(audio);
           session.preparationPool?.pause(true);
           this.playbackTimings?.suspend();
           this.updateStatus("CosyVoice paused", {
@@ -50757,7 +51668,7 @@ ${embed}
           isPaused: Boolean(this.pauseRequested),
           phase: this.pauseRequested ? "paused" : "playing",
           preparationStatus: "",
-          progress: (index + this.getSegmentTiming(session, index, part, 0).fraction) / playbackTotal,
+          progress: progressAt(session, index, session.seekTarget?.fraction ?? this.getSegmentTiming(session, index, part, 0).fraction, playbackTotal),
           status: this.pauseRequested ? "paused" : "running",
           totalChunks: playbackTotal
         });
@@ -50779,14 +51690,26 @@ ${embed}
           const chunkProgress = duration ? this.getSegmentTiming(session, index, part, audio.currentTime).fraction : 0;
           const currentTotal = getPlaybackTotal();
           this.setReaderState({
-            progress: (index + chunkProgress) / currentTotal,
+            progress: progressAt(session, index, chunkProgress, currentTotal),
             totalChunks: currentTotal
           });
         };
         audio.onended = () => {
           if (settled) return;
+          if (Number.isInteger(session.requestedChunkIndex)) {
+            finish(resolve);
+            return;
+          }
           if (measuredPlaying && !Number.isInteger(session.requestedChunkIndex)) {
             this.playbackTimings?.ended();
+            const gap = session.partGaps?.[index]?.[part];
+            if (gap) session.gapUntil = Date.now() + gap;
+            const cue = audio.noteReaderSentenceCues?.at(-1);
+            if (cue && cue.time >= 0 && cue.time < audio.duration) {
+              const times = session.lastSentenceTimes || (session.lastSentenceTimes = /* @__PURE__ */ new Map());
+              times.set(index + ":" + part, cue.time);
+              if (times.size > 16) times.delete(times.keys().next().value);
+            }
           }
           const currentTotal = getPlaybackTotal();
           this.setReaderState({
@@ -50794,7 +51717,7 @@ ${embed}
             ...getChunkNavigationState(index + 1, currentTotal),
             canSeek: false,
             isPaused: false,
-            progress: (index + this.getSegmentTiming(session, index, part, audio.duration || 0).fraction) / currentTotal,
+            progress: progressAt(session, index, this.getSegmentTiming(session, index, part, audio.duration || 0).fraction, currentTotal),
             totalChunks: currentTotal
           });
           finish(resolve);
@@ -50816,10 +51739,7 @@ ${embed}
         if (session.seekTarget) {
           audio.load();
         } else if (!this.pauseRequested) {
-          Promise.resolve(audio.play()).catch((error) => {
-            if (settled || !this.isActive(session) || error?.name === "AbortError" && this.pauseRequested) return;
-            finish(reject, error);
-          });
+          void startPlayback();
         }
       } catch (error) {
         if (audio) {
@@ -50832,7 +51752,7 @@ ${embed}
     });
   }
   async waitWhilePaused(session) {
-    while (this.isActive(session) && this.pauseRequested) {
+    while (this.isActive(session) && this.pauseRequested && !Number.isInteger(session.requestedChunkIndex)) {
       this.updateStatus("CosyVoice paused", {
         canPause: true,
         ...getChunkNavigationState(this.readerState.currentChunk, this.readerState.totalChunks),
@@ -50874,14 +51794,18 @@ ${embed}
     });
     return true;
   }
-  seekToProgress(progress) {
+  seekToProgress(progress, snapshot) {
     const session = this.activeSession;
     if (session && session.kind === "audio-export") return false;
     const total = session && Array.isArray(session.chunks) ? session.chunks.length : 0;
     if (this.isActive(session) && total > 0) {
-      const target = Math.min(total - 1, Math.floor(clampProgress(progress) * total));
+      const target = targetAt(snapshot || timeline(session), progress);
+      if (!target || target.index >= total) return false;
       const current = Math.max(0, (this.readerState.currentChunk || 1) - 1);
-      if (target !== current) return this.jumpToAdjacentChunk(target - current);
+      if (target.index !== current || !this.currentAudio || session.seekTarget || Number.isInteger(session.requestedChunkIndex)) {
+        return this.jumpToAdjacentChunk(target.index - current, target.fraction);
+      }
+      return this.seekCurrentSegmentToTime(target.fraction * this.getSegmentTiming().duration);
     }
     const audio = this.currentAudio;
     if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) {
@@ -50967,6 +51891,7 @@ ${embed}
       return false;
     }
     const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+    cancelRewind(audio);
     try {
       audio.currentTime = duration ? Math.min(duration, Math.max(0, requestedTime)) : Math.max(0, requestedTime);
     } catch (error) {
@@ -50978,7 +51903,7 @@ ${embed}
     const chunkIndex = Math.max(0, (this.readerState.currentChunk || 1) - 1);
     const chunkProgress = duration ? this.getSegmentTiming().fraction : 0;
     this.setReaderState({
-      progress: this.readerState.totalChunks ? (chunkIndex + chunkProgress) / this.readerState.totalChunks : 0
+      progress: progressAt(this.activeSession, chunkIndex, chunkProgress, this.readerState.totalChunks)
     });
     return true;
   }
@@ -51005,23 +51930,34 @@ ${embed}
     this.setReaderState({ canSeek: false, canPause: true, isPaused: this.pauseRequested });
     return true;
   }
-  jumpToAdjacentChunk(deltaChunks) {
+  jumpToAdjacentChunk(deltaChunks, fraction) {
     const session = this.activeSession;
     const total = Math.max(0, Math.floor(Number(this.readerState.totalChunks) || 0));
     const currentChunk = Math.max(0, Math.floor(Number(this.readerState.currentChunk) || 0));
     const delta = Math.trunc(Number(deltaChunks) || 0);
-    if (!this.isActive(session) || !total || !currentChunk || !delta) {
+    const scrub = Number.isFinite(fraction);
+    if (!this.isActive(session) || session.kind === "audio-export" || !total || !currentChunk || !delta && !scrub) {
       return false;
     }
     const currentIndex = Math.max(0, Math.min(total - 1, currentChunk - 1));
     const targetIndex = Math.max(0, Math.min(total - 1, currentIndex + delta));
-    if (targetIndex === currentIndex) {
+    if (targetIndex === currentIndex && !scrub) {
       return false;
     }
+    const paused = !!(this.pauseRequested || this.readerState.isPaused);
+    this.pauseRequested = paused;
+    let part = 0, partFraction = 0;
+    if (scrub) {
+      planSpeechParts(session, targetIndex, true);
+      const timing = this.getSegmentTiming(session, targetIndex, 0, 0);
+      let time = fraction * timing.duration;
+      while (part + 1 < timing.durations.length && time >= timing.durations[part]) time -= timing.durations[part++];
+      partFraction = Math.max(0, Math.min(1, time / timing.durations[part]));
+    }
     session.requestedChunkIndex = targetIndex;
-    session.requestedPartIndex = 0;
+    session.requestedPartIndex = part;
     session.seekTarget = null;
-    this.pauseRequested = false;
+    session.pendingJump = scrub || paused ? { index: targetIndex, part, time: 0, fraction: fraction || 0, partFraction } : null;
     this.notifySessionNavigation(session);
     const audio = this.currentAudio;
     if (audio && typeof audio.pause === "function") {
@@ -51037,11 +51973,11 @@ ${embed}
       canStop: true,
       currentChunk: targetIndex + 1,
       currentText: previewText(session.chunks?.[targetIndex] || ""),
-      isPaused: false,
-      phase: "queued",
+      isPaused: paused,
+      phase: paused ? "paused" : "queued",
       preparationStatus: "",
-      progress: total ? targetIndex / total : 0,
-      status: "running",
+      progress: progressAt(session, targetIndex, fraction || 0, total),
+      status: paused ? "paused" : "running",
       totalChunks: total
     });
     return true;
@@ -51088,6 +52024,7 @@ ${embed}
     }
     if (audio.paused || this.pauseRequested) {
       this.pauseRequested = false;
+      resumeWithContext(audio, this.settings.resumeRewindSeconds);
       this.activeSession?.preparationPool?.pause(false);
       this.activeSession?.readingWait?.pause(false);
       try {
@@ -51115,6 +52052,7 @@ ${embed}
       });
     } else {
       this.pauseRequested = true;
+      markPaused(audio);
       this.activeSession?.preparationPool?.pause(true);
       this.activeSession?.readingWait?.pause(true);
       this.playbackTimings?.suspend();
@@ -51133,6 +52071,7 @@ ${embed}
   }
   async cancelSessionOperations(session, options = {}) {
     if (session) {
+      session.cancelGap?.();
       session.stopped = true;
       session.readingWait?.dispose();
       session.preparationPool?.clear();
@@ -51328,6 +52267,7 @@ var CosyVoiceReaderView = class extends ItemView {
   }
   async onClose() {
     clearTimeout(this.outlineTimer);
+    this.panel?.scrubbing?.dispose();
     this.sidebarOutline?.destroy();
     this.sidebarOutline = null;
     this.panel = null;
@@ -51353,6 +52293,7 @@ var CosyVoiceReaderView = class extends ItemView {
       this.updatePanel(state, checkDocument);
       return;
     }
+    this.panel?.scrubbing?.dispose();
     const r = this.panel = { root, layout };
     this.chunkSeekEditing = this.volumeInteracting = false;
     this.sidebarOutline?.root.remove();
@@ -51364,12 +52305,10 @@ var CosyVoiceReaderView = class extends ItemView {
     root.setAttribute("aria-label", this.translate("Voice reader controls"));
     root.addEventListener("keydown", this.handlePanelKeydown);
     const header = root.createDiv({ cls: "note-reader-cosyvoice-panel-header" });
-    header.createEl("h3", { text: this.translate("Voice Reader") });
     r.header = header;
-    r.status = header.createDiv({ cls: "note-reader-cosyvoice-state" });
-    const progressWrap = root.createDiv({ cls: "note-reader-cosyvoice-progress-wrap" });
-    const progressHeading = progressWrap.createDiv({ cls: "note-reader-progress-heading" });
-    progressHeading.createDiv({ cls: "note-reader-cosyvoice-section-label", text: this.translate("Overall progress") });
+    const progressHeading = header.createDiv({ cls: "note-reader-progress-heading" });
+    r.title = progressHeading.createEl("h3", { text: this.translate("Voice Reader") });
+    r.status = progressHeading.createDiv({ cls: "note-reader-cosyvoice-state" });
     const followActions = progressHeading.createDiv({ cls: "note-reader-follow-actions" });
     r.follow = this.createIconButton(
       followActions,
@@ -51381,25 +52320,38 @@ var CosyVoiceReaderView = class extends ItemView {
     );
     r.locate = this.createIconButton(
       followActions,
-      "locate-fixed",
+      "corner-up-left",
       this.plugin.settings.settingsLanguage === "chinese" ? "\u5B9A\u4F4D\u6B63\u5728\u6717\u8BFB\u7684\u4F4D\u7F6E" : "Locate current reading",
       () => this.plugin.locateCurrentReading(this),
       !this.plugin.activeSession || this.plugin.activeSession.kind === "audio-export",
       { triggerOnPointerDown: true }
     );
-    const progressControls = progressWrap.createDiv({ cls: "note-reader-cosyvoice-progress-controls" });
-    r.previous = this.createIconButton(progressControls, "skip-back", "Previous chunk", () => {
-      this.plugin.jumpToAdjacentChunk(-1);
-    }, !state.canPreviousChunk, { triggerOnPointerDown: true });
+    r.stop = this.createIconButton(
+      followActions,
+      "square",
+      "Stop",
+      () => this.runPluginAction("Stop", () => this.plugin.stopReading()),
+      !state.canStop,
+      { triggerOnPointerDown: true }
+    );
+    const progressWrap = r.overall = root.createDiv({ cls: "note-reader-cosyvoice-progress-wrap" });
+    const meta = progressWrap.createDiv({ cls: "note-reader-cosyvoice-meta" });
+    r.segmentCount = meta.createSpan();
+    r.percent = meta.createSpan();
+    r.remaining = meta.createSpan({ cls: "note-reader-remaining" });
+    r.partial = progressWrap.createDiv({
+      cls: "note-reader-cosyvoice-meta",
+      text: language === "chinese" ? "\u4EC5\u8BA1\u5DF2\u89E3\u6790\u9875\u9762\uFF0C\u968F\u89E3\u6790\u66F4\u65B0" : "Parsed pages only; updates as parsing continues"
+    });
     const canNavigateProgress = state.canSeek || state.canNextChunk || state.canPreviousChunk;
-    const progressTrack = r.track = progressControls.createDiv({
+    const progressTrack = r.track = progressWrap.createDiv({
       cls: `note-reader-cosyvoice-progress-track${canNavigateProgress ? " is-seekable" : ""}`
     });
     r.fill = progressTrack.createDiv({ cls: "note-reader-cosyvoice-progress-fill" });
     const progressInput = r.progress = progressTrack.createEl("input", {
       cls: "note-reader-cosyvoice-progress-input",
       attr: {
-        "aria-label": `${this.translate("Reading progress")} - ${this.plugin.settings?.settingsLanguage === "chinese" ? "\u5F53\u524D\u6BB5\u5185\u6309\u4F4D\u7F6E\u8DF3\u8F6C\uFF1B\u8DE8\u6BB5\u8DF3\u5230\u76EE\u6807\u6BB5\u5F00\u5934\u3002" : "Seek within this segment; across segments, jump to the target segment start."}`,
+        "aria-label": `${this.translate("Reading progress")} - ${this.plugin.settings?.settingsLanguage === "chinese" ? "\u6309\u64AD\u653E\u65F6\u95F4\u8DF3\u8F6C\uFF0C\u672A\u5408\u6210\u90E8\u5206\u6309\u4F30\u7B97\u65F6\u95F4\u5B9A\u4F4D\u3002" : "Seek by playback time; unprepared audio uses estimated timing."}`,
         max: "1000",
         min: "0",
         step: "1",
@@ -51411,34 +52363,37 @@ var CosyVoiceReaderView = class extends ItemView {
     r.scrubbing = bindOverallSeek(progressInput, this.plugin, () => this.render(), (value) => {
       r.fill.style.width = Math.round(value * 100) + "%";
     });
-    r.next = this.createIconButton(progressControls, "skip-forward", "Next chunk", () => {
-      this.plugin.jumpToAdjacentChunk(1);
-    }, !state.canNextChunk, { triggerOnPointerDown: true });
-    const meta = progressWrap.createDiv({ cls: "note-reader-cosyvoice-meta" });
-    r.segmentCount = meta.createSpan();
-    r.percent = meta.createSpan();
-    r.timing = progressWrap.createDiv({ cls: "note-reader-cosyvoice-meta note-reader-panel-timing" });
-    r.total = r.timing.createSpan();
-    r.remaining = r.timing.createSpan();
-    r.partial = progressWrap.createDiv({
-      cls: "note-reader-cosyvoice-meta",
-      text: language === "chinese" ? "\u4EC5\u8BA1\u5DF2\u89E3\u6790\u9875\u9762\uFF0C\u968F\u89E3\u6790\u66F4\u65B0" : "Parsed pages only; updates as parsing continues"
-    });
-    r.timing.title = language === "chinese" ? "\u672A\u5408\u6210\u90E8\u5206\u6309\u6587\u672C\u4F30\u7B97\uFF1B\u4E0D\u542B\u7B49\u5F85\u548C\u6682\u505C\u65F6\u95F4\u3002" : "Estimate excludes waits and pauses.";
-    this.createChunkSeekPanel(root, state);
-    const seekControls = root.createDiv({ cls: "note-reader-cosyvoice-actions" });
+    const seekControls = r.transport = root.createDiv({ cls: "note-reader-transport" });
     const zhControls = this.plugin.settings?.settingsLanguage === "chinese";
-    r.back = this.createActionButton(seekControls, "rotate-ccw", zhControls ? "\u540E\u9000 5 \u79D2" : "Back 5s", () => {
+    r.previous = this.createIconButton(seekControls, "skip-back", "Previous chunk", () => {
+      this.plugin.jumpToAdjacentChunk(-1);
+    }, !state.canPreviousChunk, { triggerOnPointerDown: true });
+    r.back = this.createIconButton(seekControls, "rotate-ccw", zhControls ? "\u540E\u9000 5 \u79D2" : "Back 5s", () => {
       this.plugin.seekCurrentAudioBySeconds(-KEYBOARD_SEEK_SECONDS);
     }, !state.canSeek && !this.plugin.activeSession?.seekTarget, { triggerOnPointerDown: true });
-    r.forward = this.createActionButton(seekControls, "rotate-cw", zhControls ? "\u524D\u8FDB 5 \u79D2" : "Forward 5s", () => {
+    r.pause = this.createIconButton(
+      seekControls,
+      "pause",
+      "Pause",
+      () => this.runPluginAction("Pause", () => this.plugin.pauseOrResume()),
+      !state.canPause,
+      { triggerOnPointerDown: true }
+    );
+    r.pause.addClass("note-reader-transport-primary");
+    r.forward = this.createIconButton(seekControls, "rotate-cw", zhControls ? "\u524D\u8FDB 5 \u79D2" : "Forward 5s", () => {
       this.plugin.seekCurrentAudioBySeconds(KEYBOARD_SEEK_SECONDS);
     }, !state.canSeek && !this.plugin.activeSession?.seekTarget, { triggerOnPointerDown: true });
+    for (const button of [r.back, r.forward]) button.addClass("note-reader-transport-seek");
+    r.next = this.createIconButton(seekControls, "skip-forward", "Next chunk", () => {
+      this.plugin.jumpToAdjacentChunk(1);
+    }, !state.canNextChunk, { triggerOnPointerDown: true });
+    this.createChunkSeekPanel(root, state);
     const playbackOptions = root.createDiv({ cls: "note-reader-cosyvoice-playback-options" });
     this.createSpeedPanel(playbackOptions);
     this.createVolumePanel(playbackOptions);
-    const actions = root.createDiv({ cls: "note-reader-cosyvoice-actions" });
-    actions.addClass("note-reader-primary-actions");
+    r.actions = root.createEl("details", { cls: "note-reader-primary-actions" });
+    r.actions.createEl("summary", { text: zhControls ? "\u6717\u8BFB\u5176\u4ED6\u5185\u5BB9" : "Read something else" });
+    const actions = r.actions.createDiv({ cls: "note-reader-cosyvoice-actions" });
     const canExportFile = typeof this.plugin.canExportCurrentFile !== "function" || this.plugin.canExportCurrentFile();
     const canInsertExport = typeof this.plugin.canInsertAudioExportIntoCurrentNote !== "function" || this.plugin.canInsertAudioExportIntoCurrentNote();
     this.createActionButton(actions, "play", "Read selection", () => {
@@ -51462,6 +52417,18 @@ var CosyVoiceReaderView = class extends ItemView {
       this.extraOpen = extra.open;
     });
     const secondaryActions = extra.createDiv({ cls: "note-reader-cosyvoice-actions" });
+    r.replay = this.createActionButton(
+      secondaryActions,
+      "repeat-1",
+      zhControls ? "\u91CD\u542C\u672C\u53E5" : "Replay current sentence",
+      () => this.plugin.replayReading()
+    );
+    r.previousSentence = this.createActionButton(
+      secondaryActions,
+      "step-back",
+      zhControls ? "\u91CD\u542C\u4E0A\u4E00\u53E5" : "Replay previous sentence",
+      () => this.plugin.replayReading(true)
+    );
     this.createActionButton(secondaryActions, "audio-lines", "Reading toolbar", () => {
       this.runPluginAction("Reading toolbar", () => this.plugin.toggleReadingToolbar());
     }, false, { triggerOnPointerDown: true });
@@ -51498,34 +52465,16 @@ var CosyVoiceReaderView = class extends ItemView {
     r.resume = this.createActionButton(actions, "history", "Resume file", () => {
       this.runPluginAction("Resume file", () => this.plugin.resumeCurrentFile());
     }, !canResumeFile, { triggerOnPointerDown: true });
-    r.pause = this.createActionButton(
-      seekControls,
-      state.isPaused ? "play" : "pause",
-      state.isPaused ? "Resume" : "Pause",
-      () => {
-        void this.plugin.pauseOrResume();
-      },
-      !state.canPause,
-      {
-        title: state.isPaused ? "Resume reading (or press Space)" : "Pause reading (or press Space)",
-        triggerOnPointerDown: true
-      }
-    );
-    r.stop = this.createActionButton(
-      seekControls,
-      "square",
-      "Stop",
-      () => {
-        this.runPluginAction("Stop", () => this.plugin.stopReading());
-      },
-      !state.canStop,
-      { triggerOnPointerDown: true }
-    );
     const details = extra.createDiv({ cls: "note-reader-cosyvoice-details" });
     details.createDiv({ cls: "note-reader-cosyvoice-detail-label", text: this.translate("Phase") });
     r.phase = details.createDiv({ cls: "note-reader-cosyvoice-detail-value" });
     details.createDiv({ cls: "note-reader-cosyvoice-detail-label", text: this.translate("Source") });
     r.source = details.createDiv({ cls: "note-reader-cosyvoice-detail-value" });
+    r.totalTitle = details.createDiv({
+      cls: "note-reader-cosyvoice-detail-label",
+      text: zhControls ? "\u9884\u8BA1\u603B\u65F6\u957F" : "Estimated total"
+    });
+    r.total = details.createDiv({ cls: "note-reader-cosyvoice-detail-value" });
     r.error = root.createDiv({ cls: "note-reader-cosyvoice-error" });
     const preview = root.createDiv({ cls: "note-reader-cosyvoice-preview" });
     preview.createDiv({ cls: "note-reader-cosyvoice-detail-label", text: this.translate("Text") });
@@ -51558,18 +52507,30 @@ var CosyVoiceReaderView = class extends ItemView {
     text(r.preview, state.currentText || "-");
     this.bufferingHintEl = renderBufferingHint(plugin, r.header, this.bufferingHintEl, setIcon);
     this.updateReadingWait(session?.readingWait?.view());
-    updateFollowButton(r.follow, plugin, kindFor(plugin));
+    const active = !!session || !!state.canPause || !!state.canStop;
+    r.title.hidden = active;
+    r.status.hidden = !active && state.phase === "idle";
+    r.overall.hidden = !active;
+    r.transport.hidden = r.segmentPanel.hidden = !active || exporting;
+    r.stop.hidden = !active;
+    if (r.active !== active) {
+      r.active = active;
+      r.actions.open = !active;
+      r.actions.classList.toggle("is-idle", !active);
+    }
+    updateFollowButton(r.follow, plugin, kindFor(plugin), setIcon);
     r.locate.disabled = !session || exporting;
     r.previous.disabled = !state.canPreviousChunk || exporting;
     r.next.disabled = !state.canNextChunk || exporting;
     const canSeek = !exporting && (state.canSeek || state.canNextChunk || state.canPreviousChunk);
     r.progress.disabled = !canSeek;
     r.track.classList.toggle("is-seekable", !!canSeek);
+    paintPrepared(r.track, plugin);
     if (!r.scrubbing()) {
       r.progress.value = String(Math.round(state.progress * 1e3));
       r.fill.style.width = Math.round(state.progress * 100) + "%";
     }
-    text(r.segmentCount, formatProgressLabel(state));
+    text(r.segmentCount, this.translate("Overall progress") + " " + formatProgressLabel(state));
     text(r.percent, Math.round(state.progress * 100) + "%");
     const timing = plugin.getSegmentTiming(), speed = normalizeSpeed(settings.playbackSpeed);
     const estimate = estimatePlayback(
@@ -51579,14 +52540,14 @@ var CosyVoiceReaderView = class extends ItemView {
       effectiveSynthesisSpeed({ ...session?.synthesisSettings || settings, speechEngine: session?.speechEngine || settings.speechEngine }),
       speed
     );
-    r.timing.hidden = !estimate;
+    r.totalTitle.hidden = r.total.hidden = r.remaining.hidden = !estimate;
     r.partial.hidden = !estimate?.partial;
     if (estimate) {
-      text(r.total, (zh ? "\u9884\u8BA1\u603B\u65F6\u957F " : "Estimated total ") + formatDuration(estimate.total));
-      text(r.remaining, (zh ? "\u9884\u8BA1\u5269\u4F59 " : "Estimated remaining ") + formatDuration(estimate.remaining));
+      text(r.total, formatDuration(estimate.total));
+      text(r.remaining, (zh ? "\u5269\u4F59\u7EA6 " : "Remaining ~") + formatDuration(estimate.remaining));
+      r.remaining.title = (zh ? "\u9884\u8BA1\u603B\u65F6\u957F " : "Estimated total ") + formatDuration(estimate.total) + (zh ? "\uFF0C\u4E0D\u542B\u7B49\u5F85\u548C\u6682\u505C\u65F6\u95F4\u3002" : "; excludes waits and pauses.");
     }
     r.chunk.disabled = !(state.canSeek && timing.duration > 0 && !session?.seekTarget);
-    text(r.chunkTitle, this.translate("Current segment") + " " + (state.currentChunk || 0) + " / " + (state.totalChunks || 0));
     if (this.chunkSeekAudio !== plugin.currentAudio || r.chunk.disabled) this.chunkSeekEditing = false;
     if (!this.chunkSeekEditing) {
       r.chunk.value = String(timing.duration > 0 ? Math.round(timing.current / timing.duration * 1e3) : 0);
@@ -51595,17 +52556,25 @@ var CosyVoiceReaderView = class extends ItemView {
     r.back.disabled = r.forward.disabled = exporting || !state.canSeek && !session?.seekTarget;
     r.stop.disabled = !state.canStop;
     r.pause.disabled = !state.canPause;
+    const replay = plugin.replayTarget?.();
+    r.replay.hidden = !replay;
+    r.previousSentence.hidden = !plugin.replayTarget?.(true);
+    if (replay) {
+      const name = replay.sentence ? zh ? "\u91CD\u542C\u672C\u53E5" : "Replay current sentence" : zh ? "\u91CD\u542C\u5F53\u524D\u5C0F\u6BB5" : "Replay current audio part";
+      text(r.replay.children[1], name);
+      r.replay.setAttribute("aria-label", name);
+      r.replay.setAttribute("aria-description", name);
+    }
     if (r.paused !== !!state.isPaused) {
       r.paused = !!state.isPaused;
-      const caption = this.translate(r.paused ? "Resume" : "Pause");
       const hint = this.translate(r.paused ? "Resume reading (or press Space)" : "Pause reading (or press Space)");
-      setIcon(r.pause.children[0], r.paused ? "play" : "pause");
-      text(r.pause.children[1], caption);
+      setIcon(r.pause, r.paused ? "play" : "pause");
       r.pause.setAttribute("aria-label", hint);
       r.pause.setAttribute("aria-description", hint);
     }
     if (r.chat) r.chat.disabled = exporting;
     if (r.retry) r.retry.disabled = !!session;
+    const sentenceStart = plugin.getCurrentReadingHighlight?.()?.sentence?.start;
     if (checkDocument || r.lastSession !== session) {
       r.export.disabled = plugin.canExportCurrentFile?.() === false;
       r.insert.disabled = plugin.canInsertAudioExportIntoCurrentNote?.() === false;
@@ -51613,13 +52582,14 @@ var CosyVoiceReaderView = class extends ItemView {
       r.readingView.setAttribute("aria-pressed", String(!!plugin.documentViews?.size));
       r.readingView.setAttribute("aria-description", this.translate(plugin.documentViews?.size ? "Exit reading view" : "Open reading view"));
       this.sidebarOutline.refreshIfChanged();
-    } else if (r.lastChunk !== state.currentChunk || r.lastPart !== session?.currentPartIndex) this.sidebarOutline.updateCurrent();
+    } else if (r.lastChunk !== state.currentChunk || r.lastPart !== session?.currentPartIndex || r.lastSentence !== sentenceStart) this.sidebarOutline.updateCurrent();
+    r.lastSentence = sentenceStart;
     r.lastChunk = state.currentChunk;
     r.lastPart = session?.currentPartIndex;
     r.lastSession = session;
     if (r.speed !== speed) {
       r.speed = speed;
-      text(r.speedLabel, formatSpeedLabel(speed));
+      r.showRate(speed);
       for (const [value, button] of r.presets) {
         button.classList.toggle("is-active", value === speed);
         button.setAttribute("aria-pressed", String(value === speed));
@@ -51629,6 +52599,7 @@ var CosyVoiceReaderView = class extends ItemView {
       const volume = Math.round(normalizeVolume(settings.playbackVolume) * 100);
       r.volume.value = String(volume);
       text(r.volumeLabel, volume + "%");
+      this.paintVolumeIcon(volume);
     }
   }
   createChunkSeekPanel(parent, state) {
@@ -51636,11 +52607,9 @@ var CosyVoiceReaderView = class extends ItemView {
     const timing = this.plugin.getSegmentTiming();
     const duration = timing.duration;
     const enabled = Boolean(state.canSeek && duration > 0 && !this.plugin.activeSession?.seekTarget);
-    const panel = parent.createDiv({ cls: "note-reader-cosyvoice-chunk-seek" });
-    const header = panel.createDiv({ cls: "note-reader-cosyvoice-meta" });
-    r.chunkTitle = header.createSpan();
+    const panel = r.segmentPanel = parent.createDiv({ cls: "note-reader-cosyvoice-chunk-seek" });
+    panel.createSpan({ text: this.translate("Current segment") });
     const current = timing.current;
-    const timeLabel = r.chunkTime = header.createSpan({ text: enabled ? `${formatDuration(current)} / ${formatDuration(duration)}` : this.translate("Waiting for audio") });
     const slider = r.chunk = panel.createEl("input", { attr: {
       type: "range",
       min: "0",
@@ -51650,6 +52619,7 @@ var CosyVoiceReaderView = class extends ItemView {
       "aria-label": this.translate("Current segment progress")
     } });
     slider.disabled = !enabled;
+    const timeLabel = r.chunkTime = panel.createSpan({ text: enabled ? `${formatDuration(current)} / ${formatDuration(duration)}` : this.translate("Waiting for audio") });
     bindTimelineKeys(slider, this.plugin);
     const begin = () => {
       if (slider.disabled) return;
@@ -51693,13 +52663,18 @@ var CosyVoiceReaderView = class extends ItemView {
       this.render();
     });
   }
+  paintVolumeIcon(percent) {
+    const icon = percent === 0 ? "volume-x" : percent < 50 ? "volume-1" : "volume-2";
+    if (this.panel.volumeIconName !== icon) {
+      this.panel.volumeIconName = icon;
+      setIcon(this.panel.volumeIcon, icon);
+    }
+  }
   createVolumePanel(parent) {
     const zh = this.plugin.settings?.settingsLanguage === "chinese";
-    const panel = parent.createDiv({ cls: "note-reader-cosyvoice-speed-panel" });
-    const header = panel.createDiv({ cls: "note-reader-cosyvoice-speed-header" });
-    header.createSpan({ text: zh ? "\u97F3\u91CF" : "Volume" });
+    const panel = parent.createDiv({ cls: "cozy-volume-line" });
+    this.panel.volumeIcon = panel.createSpan({ attr: { "aria-hidden": "true" } });
     const volume = normalizeVolume(this.plugin.settings?.playbackVolume);
-    const label = this.panel.volumeLabel = header.createSpan({ text: `${Math.round(volume * 100)}%` });
     const slider = this.panel.volume = panel.createEl("input", { attr: {
       type: "range",
       min: "0",
@@ -51708,7 +52683,7 @@ var CosyVoiceReaderView = class extends ItemView {
       value: String(Math.round(volume * 100)),
       "aria-label": zh ? "\u64AD\u653E\u97F3\u91CF" : "Playback volume"
     } });
-    slider.style.width = "100%";
+    const label = this.panel.volumeLabel = panel.createSpan({ text: `${Math.round(volume * 100)}%` });
     slider.addEventListener("pointerdown", (event) => {
       if (Number.isFinite(event.button) && event.button !== 0) return;
       this.volumeInteracting = true;
@@ -51732,6 +52707,7 @@ var CosyVoiceReaderView = class extends ItemView {
     slider.addEventListener("input", () => {
       const next = this.plugin.setPlaybackVolume(Number(slider.value) / 100);
       label.textContent = `${Math.round(next * 100)}%`;
+      this.paintVolumeIcon(Math.round(next * 100));
     });
     slider.addEventListener("change", () => {
       this.runPluginAction("Save playback volume", () => this.plugin.saveSettings());
@@ -51739,13 +52715,10 @@ var CosyVoiceReaderView = class extends ItemView {
   }
   createSpeedPanel(parent) {
     const currentSpeed = normalizeSpeed(this.plugin.settings && this.plugin.settings.playbackSpeed);
-    const panel = parent.createDiv({ cls: "note-reader-cosyvoice-speed-panel" });
-    const header = panel.createDiv({ cls: "note-reader-cosyvoice-speed-header" });
-    header.createSpan({ cls: "note-reader-cosyvoice-detail-label", text: this.plugin.settings?.settingsLanguage === "chinese" ? "\u64AD\u653E\u500D\u901F" : "Playback speed" });
-    header.title = this.plugin.settings?.settingsLanguage === "chinese" ? "\u7ACB\u5373\u8C03\u8282\u64AD\u653E\u500D\u901F\uFF0C\u4E0D\u91CD\u65B0\u5408\u6210\u97F3\u9891\uFF0C\u4E0D\u6539\u53D8\u5BFC\u51FA\u6587\u4EF6\u3002" : "Immediate playback speed; no resynthesis or changes to exported files.";
-    this.panel.speedLabel = header.createSpan({ cls: "note-reader-cosyvoice-speed-current", text: formatSpeedLabel(currentSpeed) });
     this.panel.presets = [];
-    const options = panel.createDiv({ cls: "note-reader-cosyvoice-speed-options" });
+    const options = parent.createDiv({ cls: "cozy-rate-options" });
+    options.setAttribute("role", "group");
+    options.setAttribute("aria-label", this.plugin.settings.settingsLanguage === "chinese" ? "\u64AD\u653E\u500D\u901F" : "Playback speed");
     for (const speed of getSpeedPresets()) {
       const isActive = Math.abs(currentSpeed - speed) < 1e-3;
       const speedTitle = this.plugin.settings?.settingsLanguage === "chinese" ? `\u64AD\u653E\u500D\u901F\u8BBE\u4E3A ${formatSpeedLabel(speed)}` : `Set playback speed to ${formatSpeedLabel(speed)}`;
@@ -51762,6 +52735,12 @@ var CosyVoiceReaderView = class extends ItemView {
         this.runPluginAction("Set playback speed", () => this.plugin.setPlaybackSpeed(speed));
       }, { triggerOnPointerDown: true });
     }
+    this.panel.showRate = createSpeedMenu(
+      options,
+      this.plugin.settings.settingsLanguage === "chinese" ? "\u66F4\u591A\u500D\u901F" : "More speeds",
+      setIcon,
+      (speed) => this.runPluginAction("Set playback speed", () => this.plugin.setPlaybackSpeed(speed))
+    );
   }
   handlePanelKeydown(event) {
     this.plugin.handleReaderKeydown(event, { allowPause: true, focusPanel: event.currentTarget });
@@ -51848,6 +52827,40 @@ var CosyVoiceReaderSettingTab = class extends PluginSettingTab {
   }
   hide() {
     this.displaySequence = (this.displaySequence || 0) + 1;
+    this.refreshOverview = null;
+  }
+  describeEngine() {
+    const p = this.plugin, s = p.settings, engine = s.speechEngine, lang = s.settingsLanguage;
+    const t = (en, zh) => translateInterface(lang, en, zh);
+    const custom = t("Custom voice", "\u81EA\u5B9A\u4E49\u97F3\u8272");
+    const pending = t("Setup needed", "\u5F85\u914D\u7F6E");
+    const consent = t("Permission needed", "\u5F85\u6388\u6743");
+    if (engine === "unconfigured") return { issue: pending };
+    if (engine === "system-tts") {
+      const selected = s[getSystemVoiceKey()];
+      const installed = p.systemVoices?.find((v) => v.id === selected);
+      const voice2 = selected ? installed?.name : t("System default", "\u7CFB\u7EDF\u9ED8\u8BA4");
+      const issue2 = !systemSpeechAvailable() ? t("Unsupported system", "\u5F53\u524D\u7CFB\u7EDF\u4E0D\u652F\u6301") : p.systemVoicesError ? t("Refresh voices", "\u8BF7\u5237\u65B0\u97F3\u8272") : !p.systemVoicesReady ? t("Checking voices", "\u68C0\u6D4B\u97F3\u8272\u4E2D") : !p.systemVoices?.length || selected && !installed ? t("Voice unavailable", "\u97F3\u8272\u4E0D\u53EF\u7528") : "";
+      return { voice: voice2, issue: issue2, readyLabel: t("Installed", "\u5DF2\u5B89\u88C5") };
+    }
+    if (engine === "local-cosyvoice") return {
+      voice: t("Script default", "\u811A\u672C\u9ED8\u8BA4"),
+      issue: s.scriptPath && fs.existsSync(s.scriptPath) ? "" : t("Check script", "\u8BF7\u68C0\u67E5\u811A\u672C")
+    };
+    const credential = (source, name, file) => source === "key-file" ? file ? "" : t("Key path needed", "\u5F85\u586B\u5199\u5BC6\u94A5\u8DEF\u5F84") : name && hasObsidianSecretStorageUi(this.app) ? "" : t("Select API secret", "\u5F85\u9009\u62E9\u5BC6\u94A5");
+    if (engine === "byok-tts") {
+      const profile = getByokProfile(s);
+      const issue2 = getByokConfigurationError(profile, false) ? pending : credential(profile.credentialSource, profile.secretName, profile.keyPath) || (getByokConfigurationError(profile) ? consent : "");
+      return { voice: profile?.voice ? custom : "", issue: issue2 };
+    }
+    const prefix = { "edge-tts": "edgeTts", "azure-speech": "azureSpeech", "openrouter-tts": "openRouter", "mimo-tts": "mimo" }[engine];
+    const value = s[prefix + "Voice"];
+    let voice;
+    if (engine === "mimo-tts") voice = MIMO_VOICES.find(([id]) => id === value)?.[0];
+    else if (engine === "openrouter-tts") voice = getOpenRouterTtsVoicePresets(s.openRouterModel, lang).find(([, id]) => id === value)?.[2];
+    else voice = getMicrosoftVoicePresets(lang).find(([id]) => id === value)?.[1];
+    const issue = !s[prefix + "Consent"] ? consent : !value || engine === "azure-speech" && !normalizeAzureSpeechRegion(s.azureSpeechRegion) ? pending : engine === "edge-tts" ? "" : credential(s[prefix + "CredentialSource"], s[prefix + "SecretName"], s[prefix + "KeyPath"]);
+    return { voice: voice?.split(/[（(]/)[0].trim() || custom, issue };
   }
   displaySystemSpeechSettings(containerEl, language) {
     const Setting = localizedSetting(ObsidianSetting, language);
@@ -51936,7 +52949,7 @@ var CosyVoiceReaderSettingTab = class extends PluginSettingTab {
     });
     const pages = createSettingsPages(containerEl, settingsLanguage, this.settingsPage, (page) => {
       this.settingsPage = page;
-    });
+    }, setIcon);
     new Setting(pages.privacy).setName(translateInterface(settingsLanguage, "General privacy (all speech engines)", "\u901A\u7528\u9690\u79C1\u8BF4\u660E\uFF08\u9002\u7528\u4E8E\u6240\u6709\u8BED\u97F3\u6A21\u5F0F\uFF09")).setDesc(translateInterface(
       settingsLanguage,
       "The plugin provides no developer-operated relay for reading text or API keys and has no built-in usage telemetry. Online reading sends text to your selected speech service or configured endpoint. Local wrappers and third-party programs control their own network behavior.",
@@ -51954,7 +52967,8 @@ var CosyVoiceReaderSettingTab = class extends PluginSettingTab {
       local: ui.speechEngineLocal,
       edge: ui.speechEngineEdge,
       systemAvailable: systemSpeechAvailable(),
-      localReady: Boolean(this.plugin.settings.scriptPath && fs.existsSync(this.plugin.settings.scriptPath)),
+      setIcon,
+      describe: () => this.describeEngine(),
       byok: settingsLanguage === "chinese" ? "\u5176\u4ED6\u63A5\u53E3\uFF08BYOK\uFF09" : "Other APIs (BYOK)"
     });
     const advancedTitle = translateInterface(settingsLanguage, "Advanced options", "\u9AD8\u7EA7\u9009\u9879");
@@ -52282,15 +53296,21 @@ var CosyVoiceReaderSettingTab = class extends PluginSettingTab {
     addReadingMenuSettings(containerEl, this.plugin, Setting);
     addMiniOutlineSettings(this.plugin, containerEl, Setting);
     containerEl.createEl("h3", { cls: "cozy-reader-settings-heading", text: translateInterface(settingsLanguage, "Playback", "\u64AD\u653E") });
-    new Setting(containerEl).setName(translateInterface(settingsLanguage, "Smart quick start", "\u667A\u80FD\u5FEB\u901F\u8D77\u8BFB")).setDesc(translateInterface(
+    addComfortSettings(containerEl, this.plugin, Setting);
+    const quickStart = new Setting(containerEl).setName(translateInterface(settingsLanguage, "Smart quick start", "\u667A\u80FD\u5FEB\u901F\u8D77\u8BFB")).setDesc(translateInterface(
       settingsLanguage,
-      "Standard uses complete sentences at 20 then 40 characters. Rapid lets a complete first sentence of 5\u201319 non-whitespace characters play sooner, then uses 40; otherwise it follows Standard. No extra prefetch or splitting of existing requests. Exports are unchanged. Applies to the next reading session; latency varies by provider.",
-      "\u6807\u51C6\u6A21\u5F0F\u6309\u6574\u53E5\u7D2F\u52A0\u81F320\u5B57\uFF0C\u518D\u4ECE\u4F59\u6587\u7D2F\u52A040\u5B57\u3002\u6781\u901F\u6A21\u5F0F\u5141\u8BB85\uFF5E19\u5B57\u7684\u9996\u4E2A\u5B8C\u6574\u77ED\u53E5\u63D0\u524D\u64AD\u653E\uFF0C\u968F\u540E\u4ECD\u752840\u5B57\u95E8\u69DB\uFF1B\u4E0D\u7B26\u5408\u65F6\u6CBF\u7528\u6807\u51C6\u89C4\u5219\uFF08\u4E0D\u8BA1\u7A7A\u767D\uFF09\u3002\u4E0D\u589E\u52A0\u9884\u5408\u6210\u6570\u91CF\u3001\u4E0D\u62C6\u5206\u5DF2\u6709\u8BF7\u6C42\uFF0C\u5BFC\u51FA\u4E0D\u53D8\u3002\u4E0B\u6B21\u6717\u8BFB\u751F\u6548\uFF0C\u5B9E\u9645\u63D0\u901F\u53D6\u51B3\u4E8E\u670D\u52A1\u5546\u3002"
+      "Rapid can start sooner when the first sentence is short. Applies to the next reading, not exports.",
+      "\u9996\u53E5\u8F83\u77ED\u65F6\uFF0C\u6781\u901F\u6A21\u5F0F\u53EF\u66F4\u65E9\u5F00\u59CB\u64AD\u653E\u3002\u4E0B\u6B21\u6717\u8BFB\u751F\u6548\uFF0C\u4E0D\u5F71\u54CD\u5BFC\u51FA\u3002"
     )).addDropdown((dropdown) => dropdown.addOption("off", translateInterface(settingsLanguage, "Off", "\u5173\u95ED")).addOption("standard", translateInterface(settingsLanguage, "Standard quick start", "\u6807\u51C6\u8D77\u8BFB")).addOption("rapid", translateInterface(settingsLanguage, "Rapid quick start", "\u6781\u901F\u8D77\u8BFB")).setValue(this.plugin.settings.smartQuickStart === false ? "off" : this.plugin.settings.rapidQuickStart === true ? "rapid" : "standard").onChange(async (value) => {
       this.plugin.settings.smartQuickStart = value !== "off";
       this.plugin.settings.rapidQuickStart = value === "rapid";
       await this.plugin.saveSettings();
     }));
+    addTechnicalHelp(quickStart, settingsLanguage, translateInterface(
+      settingsLanguage,
+      "Standard groups whole sentences until it reaches 20 characters, then 40. Rapid can use a complete first sentence of 5\u201319 characters, then the 40-character threshold. Spaces do not count. No extra prefetch; latency varies by provider.",
+      "\u6807\u51C6\u6A21\u5F0F\u6309\u6574\u53E5\u7D2F\u52A0\u81F3 20 \u5B57\uFF0C\u518D\u4ECE\u4F59\u6587\u7D2F\u52A0\u81F3 40 \u5B57\u3002\u6781\u901F\u6A21\u5F0F\u5141\u8BB8\u9996\u4E2A 5\u201319 \u5B57\u7684\u5B8C\u6574\u77ED\u53E5\u5148\u64AD\u653E\uFF0C\u968F\u540E\u4ECD\u7528 40 \u5B57\u95E8\u69DB\uFF1B\u4E0D\u7B26\u5408\u65F6\u6CBF\u7528\u6807\u51C6\u89C4\u5219\u3002\u4E0D\u8BA1\u7A7A\u767D\uFF0C\u4E0D\u589E\u52A0\u9884\u5408\u6210\u6570\u91CF\uFF0C\u5B9E\u9645\u63D0\u901F\u53D6\u51B3\u4E8E\u670D\u52A1\u5546\u3002"
+    ));
     if (!usesNormalSynthesisSpeed(this.plugin.settings)) new Setting(containerEl).setName(ui.speedName).setDesc(ui.speedDesc).addSlider((slider) => {
       slider.setLimits(0.5, 2, 0.05).setValue(this.plugin.settings.speed).setDynamicTooltip().onChange(async (value) => {
         this.plugin.settings.speed = normalizeSpeed(value);
@@ -52333,8 +53353,8 @@ var CosyVoiceReaderSettingTab = class extends PluginSettingTab {
     ) });
     bufferDetails.createEl("p", { text: translateInterface(
       settingsLanguage,
-      "Continuous listening groups sentences around a soft 220-character target, not one sentence per request. It preserves visible segment numbers and adapts a 12-35-second buffer target to playback speed and recent synthesis times, capped at three future audio parts / 900 speech characters.",
-      "\u8FDE\u7EED\u6536\u542C\u4EE5\u7EA6 220 \u5B57\u7B26\u4E3A\u8F6F\u76EE\u6807\u7EC4\u5408\u53E5\u5B50\uFF0C\u4E0D\u662F\u4E00\u53E5\u8BDD\u4E00\u6B21\u8BF7\u6C42\uFF0C\u754C\u9762\u6BB5\u53F7\u4E0D\u53D8\u3002\u7ED3\u5408\u500D\u901F\u548C\u8FD1\u671F\u5408\u6210\u8017\u65F6\uFF0C\u4E89\u53D6 12\u201335 \u79D2\u7F13\u51B2\uFF0C\u6700\u591A\u63D0\u524D\u4E09\u4EFD\u97F3\u9891\u3001900 \u4E2A\u6717\u8BFB\u5B57\u7B26\u3002"
+      "Continuous listening normally groups sentences around 220 characters. At 1.5x or faster it may shorten an unsent transition when preparation is slow, which can add requests. Segment numbers stay unchanged. The 12-35-second buffer target is capped at three future audio parts / 900 speech characters.",
+      "\u8FDE\u7EED\u6536\u542C\u901A\u5E38\u6309\u6574\u53E5\u7EC4\u5408\u7EA6 220 \u5B57\u7B26\u30021.5 \u500D\u901F\u53CA\u4EE5\u4E0A\u5982\u9884\u8BA1\u6765\u4E0D\u53CA\u5408\u6210\uFF0C\u4F1A\u7F29\u77ED\u5C1A\u672A\u53D1\u9001\u7684\u8FC7\u6E21\u97F3\u9891\uFF0C\u53EF\u80FD\u589E\u52A0\u8BF7\u6C42\u6B21\u6570\u3002\u754C\u9762\u6BB5\u53F7\u4E0D\u53D8\uFF0C\u76EE\u6807\u7F13\u51B2 12\u201335 \u79D2\uFF0C\u6700\u591A\u63D0\u524D\u4E09\u4EFD\u97F3\u9891\u3001900 \u4E2A\u6717\u8BFB\u5B57\u7B26\u3002"
     ) });
     bufferDetails.createEl("p", { text: translateInterface(
       settingsLanguage,
@@ -52440,10 +53460,11 @@ var CosyVoiceReaderSettingTab = class extends PluginSettingTab {
       });
     });
     if (customProfile) {
-      new Setting(containerEl).setName(zhReading ? "\u516C\u5F0F\u6717\u8BFB\u7B56\u7565" : "Formula reading").setDesc(zhReading ? "\u667A\u80FD\u6A21\u5F0F\u8DF3\u8FC7\u590D\u6742\u516C\u5F0F\uFF0C\u5C3D\u91CF\u4FDD\u7559\u6B63\u6587\u4E2D\u7684\u77ED\u53D8\u91CF\u548C\u7B80\u5355\u5173\u7CFB\u3002PDF \u7ED3\u5408\u5B57\u5F62\u3001\u5B57\u4F53\u548C\u6392\u7248\u8BC6\u522B\uFF1B\u4E0D\u786E\u5B9A\u7684\u5185\u5BB9\u4FDD\u7559\u3002Markdown/HTML \u4E2D\u652F\u6301\u7684\u77ED\u516C\u5F0F\u5728\u672C\u5730\u8F6C\u6362\uFF0C\u9700\u5F00\u542F\u201C\u79FB\u9664 Markdown \u683C\u5F0F\u201D\u3002\u5B8C\u6574\u6A21\u5F0F\u4E5F\u4E0D\u4F1A\u731C\u8BFB\u65E0\u6CD5\u53EF\u9760\u89E3\u6790\u7684\u516C\u5F0F\u3002" : "Smart mode skips complex formulas while keeping short inline variables and simple relations. PDF detection uses glyphs, fonts and layout; uncertain content is retained. Supported Markdown/HTML formulas are converted locally with Strip Markdown enabled. Unsupported notation is never guessed.").addDropdown((dropdown) => dropdown.addOption("smart", zhReading ? "\u667A\u80FD\uFF1A\u8DF3\u8FC7\u590D\u6742\u516C\u5F0F" : "Smart: skip complex formulas").addOption("all", zhReading ? "\u6717\u8BFB\u652F\u6301\u7684\u516C\u5F0F" : "Read supported formulas").addOption("skip", zhReading ? "\u8DF3\u8FC7\u6240\u6709\u516C\u5F0F" : "Skip all formulas").setValue(academicOptions(this.plugin.settings).academicMathMode).onChange(async (value) => {
+      const mathMode = new Setting(containerEl).setName(zhReading ? "\u516C\u5F0F\u6717\u8BFB\u7B56\u7565" : "Formula reading").setDesc(zhReading ? "\u667A\u80FD\u6A21\u5F0F\u8DF3\u8FC7\u590D\u6742\u516C\u5F0F\uFF0C\u5C3D\u91CF\u4FDD\u7559\u77ED\u53D8\u91CF\u548C\u7B80\u5355\u5173\u7CFB\u3002\u8BF7\u5F00\u542F\u201C\u79FB\u9664 Markdown \u683C\u5F0F\u201D\u3002" : "Smart mode skips complex formulas but keeps short variables and simple relations. Enable Strip Markdown.").addDropdown((dropdown) => dropdown.addOption("smart", zhReading ? "\u667A\u80FD\uFF1A\u8DF3\u8FC7\u590D\u6742\u516C\u5F0F" : "Smart: skip complex formulas").addOption("all", zhReading ? "\u6717\u8BFB\u652F\u6301\u7684\u516C\u5F0F" : "Read supported formulas").addOption("skip", zhReading ? "\u8DF3\u8FC7\u6240\u6709\u516C\u5F0F" : "Skip all formulas").setValue(academicOptions(this.plugin.settings).academicMathMode).onChange(async (value) => {
         this.plugin.settings.academicMathMode = value;
         await saveAcademic();
       }));
+      addTechnicalHelp(mathMode, settingsLanguage, zhReading ? "PDF \u7ED3\u5408\u5B57\u5F62\u3001\u5B57\u4F53\u548C\u6392\u7248\u8BC6\u522B\uFF0C\u4E0D\u786E\u5B9A\u7684\u5185\u5BB9\u4FDD\u7559\u3002Markdown \u548C HTML \u4E2D\u652F\u6301\u7684\u77ED\u516C\u5F0F\u5728\u672C\u5730\u8F6C\u6362\u3002\u5B8C\u6574\u6A21\u5F0F\u4E5F\u4E0D\u4F1A\u731C\u8BFB\u65E0\u6CD5\u53EF\u9760\u89E3\u6790\u7684\u516C\u5F0F\u3002" : "PDF detection uses glyphs, fonts and layout; uncertain content is retained. Supported Markdown and HTML formulas are converted locally. Unsupported notation is never guessed.");
       new Setting(containerEl).setName(zhReading ? "\u516C\u5F0F\u8BFB\u6CD5" : "Formula style").setDesc(zhReading ? "\u7B80\u6D01\u6A21\u5F0F\u4F7F\u7528 sub\u3001bar \u7B49\u7B26\u53F7\u540D\uFF1Bbar \u8868\u793A\u4E0A\u5212\u7EBF\uFF0C\u4E0D\u4E00\u5B9A\u8868\u793A\u5E73\u5747\u503C\u3002" : "Short symbols use sub and bar; bar names the symbol, not necessarily a mean.").addDropdown((dropdown) => dropdown.addOption("concise", zhReading ? "\u7B80\u6D01\uFF08sub\u3001bar\uFF09" : "Concise (sub, bar)").addOption("verbose", zhReading ? "\u660E\u786E\uFF08\u4E0B\u6807\u3001subscript\uFF09" : "Explicit (subscript)").setValue(academicOptions(this.plugin.settings).academicMathStyle).onChange(async (value) => {
         this.plugin.settings.academicMathStyle = value;
         await saveAcademic();

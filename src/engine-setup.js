@@ -13,6 +13,11 @@ function disclosure(parent, title, open = false) {
   details.createEl('summary', { text: title });
   return details;
 }
+function addTechnicalHelp(row, language, text) {
+  const details = row.descEl.createEl('details', { cls: 'cozy-help' });
+  details.createEl('summary', { text: language === 'chinese' ? '了解更多' : 'Learn more' });
+  details.createEl('div', { text });
+}
 function renderEngineChoice(parent, tab, Setting, mobile, labels) {
   const plugin = tab.plugin, engine = plugin.settings.speechEngine;
   const t = (en, zh) => plugin.settings.settingsLanguage === 'chinese' ? zh : en;
@@ -40,18 +45,21 @@ function renderEngineChoice(parent, tab, Setting, mobile, labels) {
     await plugin.saveSettings();
     tab.display();
   };
-  const settings = plugin.settings;
-  const onlineReady = mobile
-    ? Boolean(engine === 'byok' ? settings.byokProfile?.consent : settings[engine + 'Consent'] && settings[engine + 'SecretName'])
-    : Boolean(({ 'mimo-tts': settings.mimoConsent && (settings.mimoSecretName || settings.mimoKeyPath),
-      'openrouter-tts': settings.openRouterConsent && (settings.openRouterSecretName || settings.openRouterKeyPath),
-      'azure-speech': settings.azureSpeechConsent && (settings.azureSpeechSecretName || settings.azureSpeechKeyPath),
-      'edge-tts': settings.edgeTtsConsent, 'byok-tts': settings.byokProfiles?.find(p => p.id === settings.byokActiveProfileId)?.consent })[engine]);
-  const localReady = mobile ? settings.remoteConsent && settings.remoteEndpoint : labels.localReady;
-  const systemReady = mobile ? Boolean(globalThis.speechSynthesis?.getVoices?.().length)
-    : Boolean(plugin.systemVoicesReady && plugin.systemVoices?.length);
+  const overview = parent.createDiv({ cls: 'cozy-engine-overview' });
+  const icon = overview.createSpan(); labels.setIcon(icon, 'audio-lines');
+  const summary = overview.createSpan({ cls: 'cozy-engine-name' });
+  const state = overview.createSpan({ cls: 'cozy-engine-state' });
+  const refresh = () => {
+    const { voice, issue, readyLabel } = labels.describe();
+    const name = Object.values(groups).flat().find(([key]) => key === engine)?.[1] || t('No service selected', '未选择语音服务');
+    summary.textContent = [name, voice].filter(Boolean).join(' · ');
+    state.textContent = issue || readyLabel || t('Settings filled', '配置已填');
+    state.setAttribute('data-ready', String(!issue));
+    return !issue;
+  };
+  tab.refreshOverview = () => { if (overview.isConnected && plugin.settings.speechEngine === engine) refresh(); };
   const systemAvailable = labels.systemAvailable !== false;
-  const ready = method === 'system' ? systemReady : (method === 'local' ? localReady : onlineReady);
+  const ready = refresh();
   const start = disclosure(parent, t('Quick start', '快速开始'), !tab.setupCompleted && !ready);
   tab.quickStart = start;
   const systemHelp = new Setting(start).setName(t('System speech', '系统语音'));
@@ -153,5 +161,5 @@ function renderPreview(parent, tab, setIcon) {
   });
   return box;
 }
-module.exports = { methodFor, disclosure, renderEngineChoice, renderPreview, previewError };
+module.exports = { methodFor, disclosure, renderEngineChoice, renderPreview, previewError, addTechnicalHelp };
 

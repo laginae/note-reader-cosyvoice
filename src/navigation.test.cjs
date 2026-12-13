@@ -234,6 +234,40 @@ test('a late playing event respects a pause made during audio startup', async ()
   } finally {global.Audio=OriginalAudio;}
 });
 
+test('pause while seek is starting does not turn an aborted play into a failed reading',async t=>{
+  for(const mode of ['pause','rapid resume','unrelated error']) await t.test(mode,async()=>{
+    const {plugin,session}=fixture(['Public sample.']);
+    session.seekTarget={index:0,part:0,time:3};
+    plugin.createPlayableAudioSource=async()=>({url:'public-test',release(){}});
+    const original=global.Audio,first=deferred();
+    let audio,plays=0;
+    global.Audio=class {
+      constructor(){audio=this;this.duration=10;this.paused=true;}
+      play(){this.paused=false;return ++plays===1 ? first.promise : Promise.resolve();}
+      pause(){this.paused=true;} load(){this.onloadedmetadata?.();} removeAttribute(){}
+    };
+    try {
+      const play=PluginClass.prototype.playPreparedAudio.call(plugin,{},session,0,1);
+      await tick();
+      assert.equal(audio.currentTime,3);
+      const failure=Object.assign(new Error('Interrupted'),{name:'AbortError'});
+      if(mode==='unrelated error'){
+        first.reject(failure);await assert.rejects(play,/Interrupted/);return;
+      }
+      await plugin.pauseOrResume();
+      if(mode==='rapid resume')await plugin.pauseOrResume();
+      first.reject(failure);
+      await tick();
+      assert.equal(plugin.currentAudio,audio);
+      assert.equal(audio.paused,mode==='pause');
+      if(mode==='pause')await plugin.pauseOrResume();
+      assert.equal(plays,2);
+      assert.equal(audio.currentTime,3);
+      audio.onended();await play;
+    }finally{global.Audio=original;}
+  });
+});
+
 test('pause during source loading survives completion and resumes the same audio once', async () => {
   const {plugin,session}=fixture(['Public sample.']);
   const source=deferred(); plugin.createPlayableAudioSource=()=>source.promise;
@@ -375,6 +409,61 @@ test('a paused five-second seek prepares its uncached target without resuming pr
   assert.equal(plugin.seekCurrentAudioBySeconds(5),true);await tick();
   assert.ok(requests.has('1:0'));assert.equal(requests.has('2:0'),false);
   requests.get('1:0').resolve({});await run;assert.equal(plugin.pauseRequested,true);
+});
+
+test('paused timeline and next/previous never request skipped targets before explicit resume', async()=>{
+  const {plugin:p,session:s,requests}=fixture(['One.', 'Two.', 'Three.']);
+  const played=[];
+  p.playPreparedAudio=async(_prepared,session,index)=>{
+    played.push(index);
+    if(index===0){
+      const first=deferred();
+      session.seekTarget=null;
+      p.currentAudio={paused:true,currentTime:4,duration:10,pause(){},onended(){p.currentAudio=null;first.resolve()}};
+      await first.promise;
+    }else session.stopped=true;
+  };
+  s.audioDurations={0:10,1:20,2:70};
+  const run=p.runSpeechSession(s);await tick();requests.get('0:0').resolve({});await tick();
+  p.pauseRequested=true;s.preparationPool.pause(true);p.readerState.isPaused=true;
+  p.jumpToAdjacentChunk(1);await tick();p.jumpToAdjacentChunk(-1);await tick();
+  p.seekToProgress(.5);await tick();
+  assert.equal(p.pauseRequested,true);assert.equal(p.readerState.currentChunk,3);
+  assert.ok(Math.abs(p.readerState.progress-.5)<.0001);
+  assert.equal(requests.size,1);assert.equal(s.preparationPool.paused,true);
+  await p.pauseOrResume();await tick();
+  assert.deepEqual([...requests.keys()],['0:0','2:0']);
+  requests.get('2:0').resolve({});await run;
+  assert.deepEqual(played,[0,0,2]);
+  assert.ok(Math.abs(s.seekTarget.partFraction - 20/70)<.001);
+});
+
+test('navigation interrupts a prepared part waiting for resume, including a new seek inside that part',async()=>{
+  const {plugin:p,session:s}=fixture();
+  p.pauseRequested=true;
+  p.createPlayableAudioSource=()=>assert.fail('Do not open audio from the old target');
+  const pending=PluginClass.prototype.playPreparedAudio.call(p,{},s,0,4,0);
+  s.requestedChunkIndex=0;
+  const guard=setTimeout(()=>{s.stopped=true},1500);
+  try {
+    await pending;
+    assert.ok(!s.stopped);
+    assert.equal(p.pauseRequested,true);
+  } finally { clearTimeout(guard); }
+});
+
+test('replay uses exact sentence times, then audio-part start without a seek into uncached audio',()=>{
+  const {plugin:p,session:s,requests}=fixture();
+  s.currentPartIndex=0;s.currentChunkIndex=1;
+  Object.assign(p.readerState,{currentChunk:2,totalChunks:4,phase:'paused',canSeek:true,isPaused:true});
+  const a=p.currentAudio={paused:true,duration:12,currentTime:8,noteReaderSessionId:s.id,noteReaderChunkIndex:1,noteReaderPartIndex:0,
+    noteReaderSentenceCues:[{time:1,until:7},{time:7,until:12}]};
+  assert.ok(p.replayReading());assert.equal(a.currentTime,7);
+  assert.ok(p.replayReading(true));assert.equal(a.currentTime,1);
+  assert.equal(p.replayReading(true),false);
+  a.noteReaderSentenceCues=[]; assert.equal(p.replayTarget().sentence,false);
+  assert.ok(p.replayReading());assert.equal(a.currentTime,0);assert.ok(a.paused);
+  assert.equal(requests.size,0);
 });
 
 test('Stop releases a pending synthesis wait even when the service does not respond', async () => {

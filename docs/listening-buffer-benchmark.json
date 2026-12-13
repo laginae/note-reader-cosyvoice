@@ -127,8 +127,8 @@
       "startupMs": 4720,
       "jumpMs": null,
       "gapCount": 1,
-      "gapMs": 7714,
-      "requests": 10,
+      "gapMs": 674,
+      "requests": 11,
       "characters": 1408,
       "maxConcurrentRequests": 2
     },
@@ -152,9 +152,9 @@
       "jump": false,
       "startupMs": 4720,
       "jumpMs": null,
-      "gapCount": 1,
-      "gapMs": 9440,
-      "requests": 10,
+      "gapCount": 2,
+      "gapMs": 2720,
+      "requests": 11,
       "characters": 1408,
       "maxConcurrentRequests": 2
     },

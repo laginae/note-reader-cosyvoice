@@ -2,6 +2,16 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { normalizeReadingHighlight, sentenceRanges, buildSentenceCues, sentenceAtTime, speechPartOffset } = require('./reading-highlights');
 
+test('inserted pauses project verified word positions onto the original line and reject rewritten speech', () => {
+  const { pacedSentenceCues } = require('./reading-highlights');
+  const raw = 'Garden\nFirst\nSecond', spoken = 'Garden.\n\nFirst;\nSecond';
+  const words = ['Garden','First','Second'].map((s,i)=>({start:spoken.indexOf(s),length:s.length,time:i*2}));
+  const cues = pacedSentenceCues(raw,spoken,words,7);
+  assert.deepEqual(cues.map(c=>raw.slice(c.start,c.end).trim()),['Garden','First','Second']);
+  assert.equal(sentenceAtTime(cues,4.6).time,4);
+  assert.deepEqual(pacedSentenceCues(raw,spoken.replace('Second','Else'),words,7),[]);
+});
+
 test('sentence ranges preserve every character, including Chinese, formulas and repeated sentences', () => {
   for (const text of ['第一句话。第二句！还有第三句？', 'A sentence. A sentence.\nNext one!', 'Value is 0.95. See Fig. 2. Final sentence.', '<script>alert(1)</script> is plain text. Next sentence.']) {
     const ranges = sentenceRanges(text);

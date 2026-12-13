@@ -145,6 +145,11 @@ function currentSourceRanges(source, highlight) {
   });
 }
 
+function currentPlaybackRanges(plugin, session) {
+  const highlight = plugin.getCurrentReadingHighlight?.() || { index:session.currentChunkIndex };
+  return currentSourceRanges(session.markdownSource, markdownReadingHighlight(session, highlight, plugin.settings));
+}
+
 // Render text locally without automatically fetching attachments or remote media.
 function readingMarkdown(text) {
   return String(text || '').replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
@@ -155,4 +160,4 @@ function readingMarkdown(text) {
     .replace(/^(`{3,}|~{3,})([^\r\n]*)$/gm, (line, fence, language) => language.trim() ? `${fence}text` : line);
 }
 
-module.exports = { compact, sourceBlocks, buildMarkdownSource, currentSourceRanges, readingMarkdown, sourceLineStarts, markdownReadingHighlight };
+module.exports = { compact, sourceBlocks, buildMarkdownSource, currentSourceRanges, currentPlaybackRanges, readingMarkdown, sourceLineStarts, markdownReadingHighlight };

@@ -4,7 +4,7 @@ const { createHash } = require('crypto');
 const { outlineSections } = require('./reader-selection');
 const { captureHtmlOutline, htmlSectionText } = require('./html-outline');
 const { getHtmlReaderDocument } = require('./html-text');
-const { currentSourceRanges } = require('./markdown-source');
+const { currentPlaybackRanges } = require('./markdown-source');
 const { scanPdfOutline, sectionRange } = require('./pdf-outline');
 const { PdfOutlineCache } = require('./pdf-outline-cache');
 const { htmlReadingTarget } = require('./html-highlights');
@@ -26,7 +26,7 @@ class SidebarOutline {
     });
     this.expand = this.button(header, 'unfold-vertical', () => this.setExpanded(true));
     this.collapse = this.button(header, 'fold-vertical', () => this.setExpanded(false));
-    this.follow = this.button(header, 'locate-fixed', () => {
+    this.follow = this.button(header, 'move-vertical', () => {
       if (!this.state) return;
       if (!this.state.manual || !this.state.follow) this.state.follow = !this.state.follow;
       this.state.manual = false; this.updateCurrent(true);
@@ -53,6 +53,12 @@ class SidebarOutline {
     const enabled = this.state?.follow === true;
     const manual = enabled && this.state.manual;
     const searching = enabled && Boolean(this.search.value);
+    const paused = !!(manual || searching);
+    if (this.followPaused !== paused) {
+      this.followPaused = paused;
+      setIcon(this.follow, paused ? 'circle-pause' : 'move-vertical');
+      this.follow.classList.toggle('is-paused', paused);
+    }
     this.follow.setAttribute('aria-pressed', String(enabled && !manual && !searching));
     this.label(this.follow, !enabled ? this.t('大纲自动跟随：已关闭', 'Outline auto-follow: off')
       : searching && manual ? this.t('大纲跟随已暂停：清空搜索并点击恢复', 'Outline following paused: clear search and click to resume')
@@ -208,7 +214,7 @@ class SidebarOutline {
       && (session.fileMtime == null || session.fileMtime === this.mtime)) {
       const source = session.markdownSource;
       const ranges = source?.text !== undefined && source.text !== this.text ? []
-        : currentSourceRanges(source, { index: session.currentChunkIndex });
+        : currentPlaybackRanges(this.plugin, session);
       if (ranges.length) this.entries.forEach((entry, i) => { if (entry.from <= ranges[0].from) current = i; });
       if (this.htmlDoc && session.chunks?.[session.currentChunkIndex]) {
         const target = htmlReadingTarget(session, this.plugin.getCurrentReadingHighlight?.() || { index: session.currentChunkIndex }, this.plugin.settings);

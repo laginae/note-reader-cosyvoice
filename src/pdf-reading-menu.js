@@ -112,6 +112,10 @@ function registerPdfReadingMenu(plugin, Menu, captureSelection, read, notify) {
             return read({...snapshot,selection});
           });});
       }
+      if (snapshot.selection) require('./pronunciation').menuTerm(this, plugin, snapshot.context.selectedText,
+        () => active && snapshot.view.file === snapshot.file && snapshot.file.path === snapshot.path
+          && (snapshot.file.stat?.mtime || 0) === snapshot.mtime
+          && plugin.app.workspace.getLeavesOfType('pdf').some(leaf => leaf.view === snapshot.view), notify);
     }
     return original.call(this,event,...args);
   }

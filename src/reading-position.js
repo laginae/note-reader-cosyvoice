@@ -9,14 +9,16 @@ function normalizeCachedAudio(value) {
   if (!validAudioId(value?.audioId) || typeof value.digest !== 'string' || !/^[a-f0-9]{64}$/.test(value.digest)
     || !Number.isSafeInteger(value.length) || value.length < 1 || value.length > MAX_CHECKPOINT_CHARS
     || !Number.isSafeInteger(value.offset) || value.offset < 0 || value.offset >= value.length) return null;
-  return { audioId: value.audioId, digest: value.digest, length: value.length, offset: value.offset, opening: value.opening === true };
+  const bridge = Number.isInteger(value.bridge) && value.bridge >= 132 && value.bridge <= 200 ? value.bridge : null;
+  return { audioId: value.audioId, digest: value.digest, length: value.length, offset: value.offset,
+    opening: value.opening === true, ...(bridge ? { bridge } : {}) };
 }
 
 function chunkDigest(text) { return require('crypto').createHash('sha256').update(text, 'utf16le').digest('hex'); }
 
-function cachedAudioCheckpoint(text, audioId, offset, opening) {
+function cachedAudioCheckpoint(text, audioId, offset, opening, bridge) {
   if (!validAudioId(audioId) || !text || text.length > MAX_CHECKPOINT_CHARS || offset === null) return null;
-  return normalizeCachedAudio({ audioId, length: text.length, digest: chunkDigest(text), offset, opening });
+  return normalizeCachedAudio({ audioId, length: text.length, digest: chunkDigest(text), offset, opening, bridge });
 }
 
 function sameCheckpointChunk(text, checkpoint) {

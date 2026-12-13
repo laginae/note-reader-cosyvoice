@@ -46,17 +46,17 @@ assert.strictEqual(
   '短公式 和 跳过。'
 );
 
-const reportedMarkdownTable = `**Table I. Coverage of the 1 min aggregation of the 2023 frequency data of the three regions**
+const reportedMarkdownTable = `**Table I. Sample inventory of the three demo libraries**
 
-| Region | Dataset | Raw sampling interval [s] | Valid 15 min periods | Adjacent month pairs | Invalid ratio [%] |
+| Branch | Catalog | Average checkout time [s] | Books on the shelves | Scheduled book fairs | Books on loan [%] |
 | :----: | :-----: | ------------------------: | -------------------: | -------------------: | ----------------: |
-|  CN-NE |         |                           |                      |                      |                   |`;
+|  AA-BB |         |                           |                      |                      |                   |`;
 const sanitizedMarkdownTable = sanitizeTextForSpeech(reportedMarkdownTable);
 assert.strictEqual(
   sanitizedMarkdownTable,
-  'Table I. Coverage of the 1 min aggregation of the 2023 frequency data of the three regions\n' +
-    'Table columns: Region; Dataset; Raw sampling interval [s]; Valid 15 min periods; Adjacent month pairs; Invalid ratio [%].\n' +
-    'Row 1. Region: CN-NE.'
+  'Table I. Sample inventory of the three demo libraries\n' +
+    'Table columns: Branch; Catalog; Average checkout time [s]; Books on the shelves; Scheduled book fairs; Books on loan [%].\n' +
+    'Row 1. Branch: AA-BB.'
 );
 assert.ok(!/[|]/.test(sanitizedMarkdownTable));
 assert.ok(!/-{3,}/.test(sanitizedMarkdownTable));

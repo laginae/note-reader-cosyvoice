@@ -46,6 +46,17 @@ test('selected-text menu freezes its scope and offers both reading actions',()=>
   assert.equal(f.calls[0].selection,false);assert.equal(f.calls[1].selection,true);
   assert.notEqual(f.calls[0].context.sentenceStart,true);f.unload();f.dom.window.close();
 });
+test('a real short PDF selection can enter the dictionary without starting reading or using a stale page',()=>{
+  const f=fixture(),terms=[];
+  f.plugin.editPronunciation=term=>terms.push(term);
+  assert.equal(f.open().items.length,2);
+  f.select({selectedText:'Sample',selectionLayout:[{items:[]}]});
+  const menu=f.open();assert.equal(menu.items.at(-1).title,'设置选中文字的读音…');
+  menu.items.at(-1).click();
+  assert.deepEqual(terms,['Sample']);assert.equal(f.calls.length,0);
+  const stale=f.open();f.file.stat.mtime++;stale.items.at(-1).click();assert.equal(terms.length,1);
+  f.unload();f.dom.window.close();
+});
 test('blank space, images, other panes and disabled menus remain untouched',()=>{
   const f=fixture();
   assert.equal(f.open(f.root.querySelector('canvas')).items.length,1);

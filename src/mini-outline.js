@@ -276,6 +276,7 @@ class MiniOutlinePanel {
     if (headers.length !== this.observedHeaders?.length || headers.some((el, i) => el !== this.observedHeaders?.[i])) {
       this.resizeObserver?.disconnect(); this.resizeObserver?.observe(this.view.containerEl); this.barObserver?.disconnect();
       this.resizeObserver?.observe(this.header); this.resizeObserver?.observe(this.sectionTools);
+      this.resizeObserver?.observe(this.panel);
       headers.forEach(el => {
         this.resizeObserver?.observe(el);
         this.barObserver?.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
@@ -376,6 +377,19 @@ class MiniOutlinePanel {
     if (compact && this.sectionCommands.contains(focused)) this.sectionMenuToggle.focus({ preventScroll: true });
     else if (!compact && focused === this.sectionMenuToggle) this.sectionButtons.find(button => !button.disabled)?.focus({ preventScroll: true });
   }
+  coversReadingColumn(left, width, top, height) {
+    const content = this.view.contentEl || this.view.containerEl;
+    // Only measure the column, never scan individual lines or PDF text spans.
+    const column = this.view.getMode?.() === 'preview' ? content.querySelector('.markdown-preview-sizer')
+      : content.querySelector('.cm-content, .pdfViewer .page, .page[data-page-number], iframe');
+    if (!column || !width || !height) return false;
+    const box = column.getBoundingClientRect();
+    if (!box.width || !box.height || box.bottom <= top || box.top >= top + height) return false;
+    const style = this.doc.defaultView.getComputedStyle(column);
+    const start = box.left + (parseFloat(style.paddingLeft) || 0);
+    const end = box.right - (parseFloat(style.paddingRight) || 0);
+    return start < left + width && end > left;
+  }
   layout() {
     // A popout can lose its window before the last scheduled layout runs.
     if (this.destroyed || !this.doc.defaultView || this.doc.defaultView.closed) return;
@@ -383,7 +397,8 @@ class MiniOutlinePanel {
     const viewport = win.visualViewport, bottom = Math.min(host.bottom, (viewport?.offsetTop || 0) + (viewport?.height || win.innerHeight));
     let top = Math.max(host.top + 44, (viewport?.offsetTop || 0) + 12);
     const entryHeight = this.launcher.hidden ? 0 : this.launcher.getBoundingClientRect().height;
-    const width = this.opened ? this.panel.getBoundingClientRect().width : (this.launcher.getBoundingClientRect().width || 32);
+    const panelRect = this.opened && this.panel.getBoundingClientRect();
+    const width = panelRect ? panelRect.width : (this.launcher.getBoundingClientRect().width || 32);
     this.layoutControls();
     const left = this.settings().miniOutlineSide === 'left' ? host.left + 10 : host.right - 10 - width;
     const bars = (this.observedHeaders || []).map(el => {
@@ -395,6 +410,9 @@ class MiniOutlinePanel {
     }
     this.root.style.setProperty('--cozy-mini-top', `${Math.max(8, top - host.top)}px`);
     this.root.style.setProperty('--cozy-mini-height', `${Math.max(80, bottom - top - entryHeight - 100)}px`);
+    this.panel.classList.toggle('overlaps-text', !!panelRect && this.root.dataset.background === 'transparent'
+      && !this.touchInput() && this.coversReadingColumn(left, width, top, panelRect.height));
+    this.root.classList.toggle('tight-gutter', !this.launcher.hidden && this.coversReadingColumn(left, width, top, entryHeight));
     const railLimit = host.height > 0 ? Math.max(3, Math.min(24, Math.floor((bottom - top - 116) / 7))) : 24;
     if (railLimit !== this.railLimit) { this.railLimit = railLimit; this.updateLauncher(); }
   }
@@ -872,7 +890,7 @@ function addMiniOutlineSettings(plugin, container, Setting) {
   new Setting(advanced).setName(t('默认展开层级', 'Default expanded levels')).addDropdown(d => options(d, { 1: '1', 2: '2', 3: '3', 6: t('全部', 'All') })
     .setValue(String(normalizeMiniSettings(plugin.settings).miniOutlineDepth)).onChange(v => save('miniOutlineDepth', Number(v))));
   new Setting(advanced).setName(t('透明背景', 'Transparent background'))
-    .setDesc(t('适合桌面端文档留白较宽时使用。操作目录时增强底色；手机和平板仍保留实色背景，不降低文字和图标的清晰度。', 'For wider document margins on desktop. The background becomes more opaque while interacting. Phones and tablets retain a solid background; text and icons stay fully opaque.'))
+    .setDesc(t('桌面端在页边留白处保持透明，覆盖正文或操作目录时自动增强底色。手机和平板保留实色背景。', 'Transparent in desktop margins. The background becomes more opaque over text or during interaction. Phones and tablets retain a solid background.'))
     .addToggle(tg => tg.setValue(plugin.settings.miniOutlineTransparent === true).onChange(v => save('miniOutlineTransparent', v)));
   new Setting(advanced).setName(t('双击标题开始朗读', 'Double-click heading to read'))
     .setDesc(t('默认关闭，仅鼠标操作生效。开启后，单击目录标题只定位并保留目录，双击从该节继续朗读；点击目录外可收起未固定的目录。触屏请使用顶部目录选项中的章节操作。', 'Off by default; mouse only. When enabled, a single click navigates and keeps the outline open; a double-click starts reading from that section onward. Click outside to dismiss an unpinned outline. On touch screens use the section actions in Outline options.'))

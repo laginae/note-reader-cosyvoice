@@ -9,7 +9,7 @@ new Function('require','module','exports',fs.readFileSync(`${__dirname}/../main.
 const {sanitizeTextForSpeech: clean, selectMarkdownAudioExportText: select} = loaded.exports.__test;
 
 test('comments and emphasis markers never become spoken text; visible contents remain', () => {
-  assert.equal(clean('<!-- EN-P05 -->\n==Visible words== and **bold** with ~~old~~ text.'),'Visible words and bold with old text.');
+  assert.equal(clean('<!-- QA-T01 -->\n==Visible words== and **bold** with ~~old~~ text.'),'Visible words and bold with old text.');
   assert.equal(clean('Before <!-- hidden\n\n# Hidden heading\nsecret --> after.\n%% internal %% End.'),'Before\nafter.\nEnd.');
   assert.equal(clean('---\ntitle: hidden\n---\n# Title\n- [x] Done\n- [ ] Pending\n---'),'Title\nDone\nPending');
   assert.equal(clean('Visible. <!-- unfinished secret'),'Visible.');

@@ -7,6 +7,48 @@ const { settingsFixture }=require('./test-helpers/settings-fixture.cjs');
 const fs=require('node:fs');
 const path=require('node:path');
 
+test('search navigates tabs and folded groups without submitting settings or indexing values', t => {
+  const {dom,doc,plugin}=settingsFixture('chinese','mimo-tts',{mimoSecretName:'private-reference',speechTerms:'private-term'});
+  t.after(()=>dom.window.close());
+  const before=JSON.stringify(plugin.settings);
+  const input=doc.querySelector('.cozy-settings-search input');
+  const search=value=>{input.focus();input.value=value;input.dispatchEvent(new dom.window.Event('input'));return [...doc.querySelectorAll('.cozy-setting-results [role=option]')];};
+  const key=value=>input.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:value,bubbles:true,cancelable:true}));
+  for (const query of ['private-reference','private-term','fake-test-key']) assert.equal(search(query).length,0);
+  assert.equal(search('迷你目录宽度')[0].firstChild.textContent,'目录宽度');
+  const result=search('透明背景')[0];assert.ok(result);
+  key('Enter');
+  assert.equal(doc.activeElement.querySelector('.setting-item-name').textContent,'透明背景');
+  assert.ok(doc.activeElement.closest('details').open);
+  assert.equal(doc.activeElement.closest('[role=tabpanel]').dataset.settingsPage,'playback');
+  assert.equal(input.value,'');
+  const matches=search('跟随');assert.ok(matches.length>1);
+  key('ArrowDown');assert.equal(input.getAttribute('aria-activedescendant'),matches[1].id);
+  key('Escape');assert.equal(input.getAttribute('aria-expanded'),'false');
+  assert.ok(search('语音试听').length);key('Enter');
+  assert.ok(doc.activeElement.classList.contains('reader-setup-preview'));
+  assert.ok(search('恢复全部默认设置').length);key('Enter');
+  assert.equal(plugin.saves,0);assert.equal(JSON.stringify(plugin.settings),before);
+  assert.equal(plugin.settingsPreview,undefined);
+});
+
+test('engine overview uses safe voice labels and credential references, never API secret contents', t => {
+  const {dom,doc,plugin,tab}=settingsFixture('chinese','openrouter-tts',{openRouterVoice:'user-voice-id',openRouterSecretName:'private-name'});
+  t.after(()=>dom.window.close());
+  plugin.app.secretStorage.getSecret=()=>assert.fail('must not read a secret');
+  const text=()=>doc.querySelector('.cozy-engine-overview').textContent;
+  assert.match(text(),/OpenRouter.*自定义音色.*待授权/);
+  plugin.settings.openRouterConsent=true;tab.refreshOverview();
+  assert.match(text(),/配置已填/);assert.doesNotMatch(text(),/private-name|user-voice-id/);
+  plugin.settings.openRouterCredentialSource='key-file';
+  plugin.settings.openRouterKeyPath=''; tab.refreshOverview();
+  assert.match(text(),/待填写密钥路径/);
+  assert.ok(!doc.querySelector('.reader-setup-preview').previousElementSibling.closest('details'));
+  assert.match(doc.querySelector('.reader-setup-preview').textContent,/计费/);
+  assert.ok([...doc.querySelectorAll('.cozy-help')].every(section=>!section.open));
+  assert.equal(plugin.saves,0);
+});
+
 test('settings pages use one visible panel and keyboard-accessible tabs without writing preferences',()=>{
   const dom=new JSDOM('<main></main>'),doc=dom.window.document,selected=[];
   const pages=createSettingsPages(doc.querySelector('main'),'chinese',undefined,id=>selected.push(id));

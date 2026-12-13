@@ -46,8 +46,13 @@ async function toggleFollowing(plugin, kind) {
   plugin.renderReaderViews?.();
   if (!state.paused) await plugin.saveSettings();
 }
-function updateFollowButton(button, plugin, kind) {
+function updateFollowButton(button, plugin, kind, setIcon) {
   const state = followState(plugin, kind), zh = plugin.settings.settingsLanguage === 'chinese';
+  const icon = state.paused ? 'circle-pause' : 'move-vertical';
+  if (setIcon && button.getAttribute?.('data-follow-icon') !== icon) {
+    setIcon(button, icon);
+    button.setAttribute('data-follow-icon', icon);
+  }
   button.disabled = !state.supported || plugin.activeSession?.kind === 'audio-export';
   button.setAttribute('aria-pressed', String(state.enabled && !state.paused));
   button.classList.toggle('is-active', state.enabled && !state.paused);

@@ -3,17 +3,30 @@
 const { setIcon, Notice } = require('obsidian');
 const { translate } = require('./i18n');
 const { outlineSections } = require('./reader-selection');
-const { currentSourceRanges } = require('./markdown-source');
+const { currentPlaybackRanges } = require('./markdown-source');
 const { estimatePlayback, formatDuration } = require('./playback-estimate');
 const { isElevenLabsModel } = require('./openrouter-elevenlabs');
 const { getHtmlReaderDocument } = require('./html-text');
 const { captureHtmlOutline, htmlSectionText } = require('./html-outline');
 const { playbackStatusText } = require('./preparation-status');
-const { bindOverallSeek } = require('./overall-seek');
+const { bindOverallSeek, paintPrepared } = require('./overall-seek');
 const { bindPdfPlaybackKeys, plainPlaybackKey } = require('./playback-keyboard');
 const { renderBufferingHint } = require('./buffering-hint');
 const { renderReadingWait } = require('./reading-wait-ui');
 const { kindFor, toggleFollowing, updateFollowButton } = require('./reading-follow');
+const { ALL_SPEEDS } = require('./playback-speeds');
+
+function readingStatus(label, source, heading) {
+  const key = text => String(text || '').trim().replace(/\.md$/i, '').replace(/\s+/g, ' ').toLowerCase();
+  return [label, source, key(source) !== key(heading) && heading].filter(Boolean).join(' · ');
+}
+
+function visiblePlaybackStatus(plugin) {
+  const visible = el => el?.isConnected && !el.hidden && !el.ownerDocument.hidden && el.getClientRects().length > 0;
+  for (const toolbar of plugin.nativeToolbars?.toolbars?.values() || []) if (visible(toolbar.status)) return true;
+  for (const view of plugin.readerViews || []) if (visible(view.panel?.status)) return true;
+  return false;
+}
 
 function node(parent, tag, className = '') {
   const element = parent.ownerDocument.createElement(tag);
@@ -64,17 +77,18 @@ class NativeReaderToolbar {
     this.back = this.button(this.seekGroup, 'rotate-ccw', ['Back 5 seconds (Left Arrow)', '后退 5 秒（左方向键）'], () => plugin.seekCurrentAudioBySeconds(-5), true);
     this.forward = this.button(this.seekGroup, 'rotate-cw', ['Forward 5 seconds (Right Arrow)', '前进 5 秒（右方向键）'], () => plugin.seekCurrentAudioBySeconds(5), true);
     this.next = this.button(controls, 'skip-forward', ['Next segment', '下一段'], () => plugin.jumpToAdjacentChunk(1), true);
+    this.status = node(controls, 'div', 'note-reader-native-status');
     this.back.setAttribute('aria-keyshortcuts', 'ArrowLeft'); this.forward.setAttribute('aria-keyshortcuts', 'ArrowRight');
     const progress = this.timeline = node(controls, 'div', 'note-reader-native-progress');
     this.progress = node(progress, 'input'); this.progress.type = 'range'; this.progress.min = '0'; this.progress.max = '1000'; this.progress.step = '1';
     this.isScrubbing = bindOverallSeek(this.progress, plugin, () => this.render());
     this.time = node(progress, 'span', 'note-reader-native-time');
     this.speed = node(controls, 'select', 'note-reader-native-speed');
-    for (const value of [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.3, 1.4, 1.5, 1.75, 2, 2.5, 3]) {
+    for (const value of ALL_SPEEDS) {
       const option = node(this.speed, 'option'); option.value = String(value); option.textContent = `${value}x`;
     }
     this.speed.addEventListener('change', () => this.action(() => plugin.setPlaybackSpeed(Number(this.speed.value))));
-    this.locate = this.button(controls, 'locate-fixed', ['Locate current reading', '定位正在朗读的位置'], () => plugin.locateCurrentReading(view));
+    this.locate = this.button(controls, 'corner-up-left', ['Locate current reading', '定位正在朗读的位置'], () => plugin.locateCurrentReading(view));
     this.follow = this.button(controls, 'move-vertical', ['Auto-follow', '自动跟随'], () => toggleFollowing(plugin, kindFor(plugin, view)));
     this.outlineButton = this.button(controls, 'list-tree', ['Outline', '大纲'], () => {
       if (plugin.miniOutline && !this.isWeb) return plugin.miniOutline.toggle(view);
@@ -111,6 +125,8 @@ class NativeReaderToolbar {
     }
     this.readScope = this.button(this.more, 'play', ['Read selected scope', '朗读所选范围'], () => this.read(this.scope.value));
     this.overflowSeek = node(this.more, 'div', 'note-reader-native-seek');
+    this.replay = this.button(this.more, 'repeat-1', ['Replay current sentence', '重听本句'], () => plugin.replayReading());
+    this.previousSentence = this.button(this.more, 'step-back', ['Replay previous sentence', '重听上一句'], () => plugin.replayReading(true));
     this.more.appendChild(this.chatButton);
     this.volume = node(this.more, 'input'); this.volume.type = 'range'; this.volume.min = '0'; this.volume.max = '100'; this.volume.step = '1';
     this.volume.className = 'note-reader-native-volume';
@@ -124,7 +140,6 @@ class NativeReaderToolbar {
     this.exportButton = this.button(this.more, 'download', ['Export audio', '导出音频'], async () => {
       await plugin.app.workspace.revealLeaf(view.leaf); await plugin.exportCurrentFileAudio({ insertAfterExport: false });
     });
-    this.status = node(this.root, 'div', 'note-reader-native-status');
     const Observer = this.root.ownerDocument.defaultView?.ResizeObserver;
     if (Observer) {
       this.sizeObserver = new Observer(([entry]) => this.fitWidth(entry.contentRect.width));
@@ -134,11 +149,21 @@ class NativeReaderToolbar {
   }
   fitWidth(width) {
     if (!(width > 0)) return;
-    const dest = width < 640 ? this.overflowSeek : this.seekHome;
-    if (this.seekGroup.parentElement === dest) return;
+    const row = this.seekHome.parentElement;
     const focus = this.root.ownerDocument.activeElement;
-    dest.appendChild(this.seekGroup);
-    if (this.seekGroup.contains(focus)) (dest === this.overflowSeek && this.more.hidden ? this.moreButton : focus).focus({ preventScroll: true });
+    const move = (control, parent, before = null) => {
+      if (control.parentElement === parent) return;
+      parent.insertBefore(control, before);
+      if (control.contains(focus)) {
+        const hidden = this.more.contains(control) && this.more.hidden;
+        (hidden ? this.moreButton : focus).focus({ preventScroll: true });
+      }
+    };
+    move(this.seekGroup, width < 640 ? this.overflowSeek : this.seekHome);
+    const compact = width < 362;
+    move(this.previous, compact ? this.overflowSeek : row, compact ? this.seekGroup : this.seekHome);
+    move(this.next, compact ? this.overflowSeek : row, compact ? null : this.status);
+    move(this.speed, width < 300 ? this.more : row, width < 300 ? this.volume : this.locate);
   }
   t(en, zh) { return translate(this.plugin.settings.settingsLanguage, en, zh); }
   action(action) { return this.plugin.runUserAction('Reading toolbar', action); }
@@ -262,15 +287,20 @@ class NativeReaderToolbar {
     else this.play.removeAttribute('aria-keyshortcuts');
     this.play.disabled = Boolean(exporting || (session && !state.canPause));
     this.stop.disabled = !state.canStop || exporting;
+    const replay = this.plugin.replayTarget?.();
+    this.replay.hidden = !replay;
+    this.previousSentence.hidden = !this.plugin.replayTarget?.(true);
+    if (replay && !replay.sentence) this.replay.setAttribute('aria-label',this.t('Replay current audio part','重听当前小段'));
     this.locate.disabled = !session || exporting;
-    updateFollowButton(this.follow, this.plugin, kindFor(this.plugin, this.view));
+    updateFollowButton(this.follow, this.plugin, kindFor(this.plugin, this.view), setIcon);
     this.previous.disabled = !state.canPreviousChunk || exporting;
     this.next.disabled = !state.canNextChunk || exporting;
     this.back.disabled = this.forward.disabled = (!state.canSeek && !session?.seekTarget) || exporting;
     this.progress.disabled = !(state.canSeek || state.canNextChunk || state.canPreviousChunk) || exporting;
     if (!this.isScrubbing()) this.progress.value = String(Math.round((state.progress || 0) * 1000));
-    const progressHint = this.t('Within the current segment: seek to the selected position. Across segments: jump to the target segment start. Unprepared audio requires synthesis.',
-      '当前段内：跳到所选位置；跨段：跳到目标段开头。未合成的音频需要等待合成。');
+    paintPrepared(this.progress,this.plugin);
+    const progressHint = this.t('Seek by playback time. Across segments: unprepared audio uses estimated timing and may require synthesis.',
+      '按播放时间跳转；跨段时未合成部分按估算时间定位，可能需要等待合成。');
     this.progress.setAttribute('aria-description', progressHint);
     this.progress.removeAttribute('title');
     this.progress.setAttribute('aria-label', `${this.t('Overall progress', '整体进度')} - ${progressHint}`);
@@ -310,10 +340,15 @@ class NativeReaderToolbar {
         ? 1 : this.plugin.settings.speed, this.plugin.settings.playbackSpeed);
     this.time.textContent = estimate ? `${this.t('Remaining ~', '剩余约 ')}${formatDuration(estimate.remaining)}` : session ? `${state.currentChunk || 0} / ${state.totalChunks || 0}` : '';
     const source = session?.markdownSource, ranges = source && source.filePath === this.view.file?.path
-      ? currentSourceRanges(source, { index: session.currentChunkIndex }) : [];
+      ? currentPlaybackRanges(this.plugin, session) : [];
     const current = ranges.length ? [...(this.entries || [])].reverse().find(heading => heading.from <= ranges[0].from) : null;
-    this.status.textContent = state.error || (session ? [playbackStatusText(state, this.plugin.settings.settingsLanguage, exporting), session.sourceLabel, current?.title].filter(Boolean).join(' · ') : '');
-    this.status.hidden = !this.status.textContent;
+    const status = state.error || (session ? readingStatus(playbackStatusText(state, this.plugin.settings.settingsLanguage, exporting), session.sourceLabel, current?.title) : '');
+    if (this.status.textContent !== status) {
+      this.status.textContent = status;
+      this.status.title = status;
+    }
+    this.status.classList.toggle('is-error', Boolean(state.error));
+    this.status.hidden = !status;
     this.bufferingHintEl = renderBufferingHint(this.plugin, this.root, this.bufferingHintEl, setIcon);
     this.updateReadingWait(session?.readingWait?.view());
   }
@@ -322,6 +357,7 @@ class NativeReaderToolbar {
     if (this.bufferingHintEl) this.bufferingHintEl.hidden = !!model;
   }
   destroy() {
+    this.isScrubbing.dispose();
     this.sizeObserver?.disconnect();
     this.view.contentEl.removeEventListener('pointerdown', this.clearAnchor, true);
     this.view.contentEl.removeEventListener('keydown', this.clearAnchor, true);
@@ -382,4 +418,4 @@ class NativeToolbarManager {
   }
 }
 
-module.exports = { NativeReaderToolbar, NativeToolbarManager };
+module.exports = { NativeReaderToolbar, NativeToolbarManager, visiblePlaybackStatus, readingStatus };

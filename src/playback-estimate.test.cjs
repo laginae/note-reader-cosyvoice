@@ -1,6 +1,20 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { estimateTextSeconds, estimatePlayback, invalidateEstimate, formatDuration } = require('./playback-estimate');
+test('overall seeking uses elapsed duration and keeps drag targets stable as a PDF grows', () => {
+  const { timeline, progressAt, targetAt } = require('./playback-estimate');
+  const s = { chunks: ['One.', 'Two.', 'Three.'], audioDurations: {0:10,1:20,2:70} };
+  const drag = timeline(s).slice();
+  assert.equal(progressAt(s,0,1), .1);
+  assert.equal(progressAt(s,1,.5), .2);
+  assert.deepEqual(targetAt(drag,.5), {index:2, fraction:20/70, time:50});
+  assert.equal(targetAt(drag,.1).index, 1);
+  assert.equal(targetAt(drag,1).fraction, 1);
+  assert.equal(targetAt(drag,NaN), null);
+  s.chunks.push('Last.');s.audioDurations[3]=120;
+  assert.equal(targetAt(timeline(s),.5).index,3);
+  assert.equal(targetAt(drag,.5).index,2);
+});
 test('estimates handle Chinese, English, mixed text and synthesis speed', () => {
   assert.equal(estimateTextSeconds('中文测试'), 1);
   assert.equal(estimateTextSeconds('one two three four five'), 2);

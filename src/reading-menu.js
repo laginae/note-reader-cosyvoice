@@ -35,7 +35,11 @@ function registerReadingMenu(plugin, read, notify) {
         return read({ file, sourceText, start, text: sourceText.slice(start, selection ? end : undefined), selection });
       }));
     if (sourceText.slice(start).trim()) add(false);
-    if (sourceText.slice(start, end).trim()) add(true);
+    if (sourceText.slice(start, end).trim()) {
+      add(true);
+      require('./pronunciation').menuTerm(menu,plugin,sourceText.slice(start,end),
+        () => view.file === file && editor.getValue() === sourceText,notify);
+    }
   }));
 }
 

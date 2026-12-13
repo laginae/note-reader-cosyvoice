@@ -14,7 +14,9 @@ test('offline scheduler baseline: continuous reduces synthetic gaps without extr
 
 test('slower synthesis still exposes residual waiting; jumps remain bounded', async () => {
   const balanced = await simulate('balanced', 1.75, 80), continuous = await simulate('continuous', 1.75, 80);
-  assert.ok(continuous.gapMs > 0 && continuous.gapMs < balanced.gapMs);
+  assert.ok(continuous.gapMs < 1000 && continuous.gapMs < balanced.gapMs);
+  assert.ok(continuous.requests <= 11);
+  assert.equal(continuous.characters,balanced.characters);
   const jump = await simulate('continuous', 1.75, 40, true);
   assert.ok(jump.jumpMs > 0);
   assert.ok(jump.maxConcurrentRequests <= 2);

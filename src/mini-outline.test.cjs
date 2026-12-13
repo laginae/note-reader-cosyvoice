@@ -38,6 +38,30 @@ function sectionMenu(f, index) {
   return f.menus.at(-1);
 }
 
+test('transparent outlines change contrast at the column edge without altering the preference or pin', async t => {
+  const f=fixture(undefined,{miniOutlineTransparent:true,miniOutlineSide:'left'});
+  t.after(f.cleanup);
+  const col=f.doc.createElement('div'); col.className='cm-content'; f.view.containerEl.append(col);
+  const rect=(x,w)=>({left:x,right:x+w,top:0,bottom:600,width:w,height:600});
+  let inset=340;
+  f.view.containerEl.getBoundingClientRect=()=>rect(0,1100);
+  col.getBoundingClientRect=()=>rect(inset,1100-2*inset);
+  f.panel.panel.getBoundingClientRect=()=>rect(10,240);
+  f.panel.launcher.getBoundingClientRect=()=>rect(10,34);
+  await f.panel.open({pin:true}); f.panel.layout();
+  assert.equal(f.panel.panel.classList.contains('overlaps-text'),false);
+  inset=190; f.panel.layout();
+  assert.equal(f.panel.panel.classList.contains('overlaps-text'),true);
+  f.plugin.settings.miniOutlineSide='right';f.panel.configure();
+  assert.equal(f.panel.panel.classList.contains('overlaps-text'),true);
+  inset=340;f.panel.layout();
+  assert.equal(f.panel.panel.classList.contains('overlaps-text'),false);
+  assert.equal(f.plugin.settings.miniOutlineTransparent,true);
+  assert.equal(f.panel.state.pinned,true);
+  f.panel.close();inset=30;f.panel.layout();
+  assert.equal(f.panel.root.classList.contains('tight-gutter'),true);
+});
+
 test('closing a popout releases layout timers and transfers only the pin, not the old view', async t => {
   const f = fixture(); t.after(f.cleanup);
   await f.panel.open({ pin: true });

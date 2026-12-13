@@ -1,30 +1,24 @@
 'use strict';
 
 const { bindTimelineKeys } = require('./playback-keyboard');
+const { bindScrub, bufferedEnd, paintBuffer } = require('./timeline-ui');
 
-function bindOverallSeek(slider, plugin, onRelease, preview = () => {}) {
+function bindOverallSeek(slider, plugin, onRelease, preview) {
   bindTimelineKeys(slider, plugin);
-  let editing = false, owner = null, value = null, cancelled = false;
-  const begin = () => { editing = true; owner = plugin.activeSession; value = null; cancelled = false; };
-  const reset = () => { editing = false; owner = null; value = null; };
-  slider.addEventListener('pointerdown', begin);
-  slider.addEventListener('input', () => {
-    if (!editing) begin();
-    value = Number(slider.value) / 1000;
-    preview(value);
+  return bindScrub(slider, {
+    session: () => plugin.activeSession,
+    rate: () => plugin.settings.playbackSpeed,
+    chinese: () => plugin.settings.settingsLanguage === 'chinese',
+    commit: (target, snapshot) => plugin.seekToProgress(target, snapshot),
+    release: onRelease, preview,
   });
-  slider.addEventListener('pointerup', () => { if (value === null) { reset(); onRelease(); } });
-  slider.addEventListener('change', () => {
-    const session = editing ? owner : plugin.activeSession, target = value ?? Number(slider.value) / 1000;
-    reset();
-    if (!cancelled && !slider.disabled && session && session === plugin.activeSession) plugin.seekToProgress(target);
-    onRelease();
-  });
-  for (const event of ['blur', 'pointercancel']) slider.addEventListener(event, () => {
-    if (!editing) return;
-    cancelled = true; reset(); onRelease();
-  });
-  return () => editing;
 }
 
-module.exports = { bindOverallSeek };
+function paintPrepared(track, plugin) {
+  const s = plugin.activeSession;
+  const end = s?.preparationPool && !Number.isInteger(s.requestedChunkIndex)
+    ? bufferedEnd(s, s.currentChunkIndex, s.currentPartIndex || 0,
+      (i,p) => s.preparationPool.state(i + ':' + p) === 'ready') : 0;
+  paintBuffer(track, end);
+}
+module.exports = { bindOverallSeek, paintPrepared };
