@@ -16,7 +16,7 @@ Obsidian에서 노트, PDF, HTML 파일과 웹 페이지를 듣습니다. 개인
 ## 빠른 시작
 
 1. Obsidian 데스크톱에서 플러그인을 설치하고 켭니다. **Settings language**에서 한국어를 선택합니다.
-2. 엔진을 선택합니다. **System local speech**는 API 키 없이 호환되는 설치된 시스템 음성을 사용합니다. **Xiaomi MiMo**와 **OpenRouter**는 API 키와 온라인 처리 동의가 필요합니다. 키 저장에는 Obsidian SecretStorage를 권장합니다.
+2. OpenAI API 크레딧이 있다면 [OpenAI Realtime(실험적 기능)](README.md#openai-realtime)을 사용해 보세요. API 키가 필요하며 OpenAI로 텍스트를 보내는 데 동의해야 합니다. **System local speech**는 API 키 없이 호환되는 설치된 시스템 음성을 사용합니다. **Xiaomi MiMo**와 **OpenRouter**는 API 키와 온라인 처리 동의가 필요합니다. 키 저장에는 Obsidian SecretStorage를 권장합니다.
 3. **Edge TTS**는 타사 프로그램 `edge-tts`를 별도로 설치해야 하며, 해당 인터페이스는 ZDR을 명시적으로 보장하지 않습니다. OpenRouter 요청은 ZDR 라우팅을 강제하지만 텍스트는 서비스로 전송됩니다.
 4. 문서를 열고 오디오 아이콘을 눌러 읽기 도구 모음을 표시합니다. 재생, 일시 정지, 속도와 읽기 범위를 조절할 수 있습니다.
 

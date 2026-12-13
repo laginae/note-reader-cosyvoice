@@ -16,7 +16,7 @@ Escucha notas, PDF, archivos HTML y páginas web en Obsidian. La privacidad es p
 ## Inicio rápido
 
 1. Instala y activa el complemento en Obsidian de escritorio. Elige Español en **Settings language**.
-2. Selecciona un motor. **System local speech** usa voces compatibles ya instaladas, sin clave API. **Xiaomi MiMo** y **OpenRouter** necesitan una clave API y permiso para procesar en línea. Se recomienda Obsidian SecretStorage para guardar las claves.
+2. Si tienes saldo en la API de OpenAI, puedes probar [OpenAI Realtime (experimental)](README.md#openai-realtime). Necesitas una clave de API y debes autorizar el envío del texto a OpenAI. **System local speech** usa voces compatibles ya instaladas, sin clave API. **Xiaomi MiMo** y **OpenRouter** necesitan una clave API y permiso para procesar en línea. Se recomienda Obsidian SecretStorage para guardar las claves.
 3. **Edge TTS** necesita instalar por separado el programa externo `edge-tts`; su interfaz no garantiza explícitamente ZDR. Las solicitudes a OpenRouter fuerzan el enrutamiento ZDR, aunque el texto sigue enviándose al servicio.
 4. Abre un documento y pulsa el icono de audio para mostrar la barra con reproducción, pausa, velocidad y alcance de lectura.
 

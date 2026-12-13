@@ -2,13 +2,15 @@
 
 # Cozy Read Aloud
 
-**Listen to what you read, without leaving Obsidian.**
+**Listen to your notes and PDFs without leaving Obsidian.**
 
-Read aloud **notes, PDFs, HTML files, web pages and saved Copilot chats** with local or online voices. Everyday reading is the default: follow the text, jump by heading or export audio. Choose **Reading content → Academic detail** when you want to hear formula structure and column labels.
+Select a passage to hear it read aloud, or pick a chapter from the mini outline and follow the highlight as you listen. You can also listen to HTML files, web pages and saved Copilot chats, or export audio for later.
+
+[Use OpenAI (experimental)](#openai-realtime) · [Quick start](#quick-start) · [Compare voice services](#choose-a-voice-service)
 
 **Language:** English | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
-[New in 2.0](docs/release-2.0.0.md): preview a passage on the timeline while paused, replay a sentence with supported voices, or correct a term's pronunciation.
+[New in 2.0](docs/release-2.0.0.md): pause and drag the timeline to find your place, or select a word to correct its pronunciation.
 
 ### Reading toolbar and selected text
 
@@ -32,22 +34,20 @@ More ways to start: [Editing Toolbar demo](#editing-toolbar-demo) · [Right-clic
 
 ## Quick start
 
-1. **Install and enable** [Cozy Read Aloud](https://community.obsidian.md/plugins/note-reader-cosyvoice) from Obsidian's community plugins on desktop.
-2. **Try a voice.** On Windows and macOS, a new install selects system speech. With a compatible voice installed, no API key is needed. On Linux, choose and configure an engine first. Play the sample in **Settings → Quick start** to check your setup. Online voices require your permission to send text.
-3. **Listen.** Open a note or text PDF and click the audio icon in its pane header. Press **Play** for the whole document. For a passage, select the text, choose **Selection only** beside Play, then press **Play**. If the selection is lost, the plugin asks you to select it again.
+1. **Install the plugin.** In Obsidian on desktop, open **Settings → Community plugins → Browse**. Search for [Cozy Read Aloud](https://community.obsidian.md/plugins/note-reader-cosyvoice), then click **Install** and **Enable**.
+2. **Try a voice.** Have OpenAI API credits? [Set up OpenAI Realtime](#openai-realtime). To listen without a key on Windows or macOS, leave the default system voice selected and click **Test voice** under **Speech engine**. On Linux, configure an engine first.
+3. **Listen.** Open a note or a PDF with selectable text. Click the audio icon in the pane header, then **Play** for the whole document. For a passage, select the text, choose **Selection only** beside Play, then press **Play**. If the selection is lost, the plugin asks you to select it again.
 
-Pause, resume or change speed in the same toolbar. Click the pane-header audio icon again to hide it without stopping playback.
+Click the audio icon again to hide the toolbar without stopping playback. You can also right-click a heading in the mini outline to start there. Neither option requires another toolbar plugin.
 
-Prefer a smaller player? Open the document-edge outline entry or run **Toggle mini outline**, then right-click a heading to start reading. Its header provides Pause/Resume during a reading session; the main playback bar can stay closed.
-
-No extra toolbar plugin is needed. New installations follow Obsidian’s interface language when supported; upgrades keep your language, engine and permissions. [Voice services and setup](#choose-a-voice-service) · [Manual installation](INSTALL.md)
+New installations follow Obsidian's interface language when supported. Updates keep your language, engine and permissions. [Manual installation](INSTALL.md)
 
 ## Make it fit your reading
 
-- **A small outline that also controls reading.** Navigate, choose a section, and pause/resume in the same compact panel. Pin it beside your document or let it collapse when not in use. It works independently of the main playback bar and does not require Floating TOC.
+- **Listen by chapter.** Pin the mini outline beside your text to navigate, pause and resume. It works without the main toolbar or Floating TOC.
 - **Stay with the original.** Highlight the current passage in notes, text PDFs, HTML and web pages. Turn on auto-follow when you want the view to move with reading; use the outline to jump to a section in notes, PDFs and local HTML.
 - **Listen to an answer.** Read the latest reply, recent replies or a question and answer from a **saved Copilot conversation**. This is not automatic narration of streaming chat replies.
-- **Focus on the argument.** Optional academic settings simplify short formulas, skip complex formulas or long numeric tables, merge numbered citations and handle PDF headers, footers and footnotes. Your source stays unchanged; recognition depends on the document.
+- **Listen to a paper.** Start with Everyday reading for the main text. Switch to **Reading content → Academic detail** for formula structure and table labels. You can also simplify formulas, skip long tables, group citations and filter PDF headers, footers and footnotes.
 - **Take the audio with you.** Export the whole document, a selection or the remaining text after reviewing the scope and destination. Supported output formats depend on the engine.
 
 **Your voice, your processing choice.** Use installed offline system voices or a local model, or connect an online speech API. The plugin has no built-in usage telemetry or developer-operated text/key relay. Online voices send the chosen text to the selected service; provider fees and retention policies apply. Local temporary files follow your cleanup settings. See [the full privacy notes](#privacy).
@@ -60,39 +60,56 @@ Formerly **Note and PDF Voice Reader**. Existing settings and updates are preser
 
 ## Choose a voice service
 
-For a first try, choose based on what matters most to you, rather than installing every engine.
+| What you want | Voice service | What you need |
+| --- | --- | --- |
+| Use your OpenAI API credits | [OpenAI Realtime (experimental)](#openai-realtime) | An OpenAI API key, available credit and model access |
+| Listen on your computer without a key | System speech | A compatible voice installed on Windows or macOS |
+| Try Chinese or English voices | Xiaomi MiMo | A regular MiMo API key |
+| Try online voices without a key | Edge TTS | The third-party `edge-tts` helper |
+| Compare providers | OpenRouter TTS | An OpenRouter key and credit. Only zero data retention (ZDR) routes are used. |
+| Run a voice model locally | Local CosyVoice | A local runtime, model and wrapper script |
+| Use an existing Microsoft cloud resource | Azure Speech | A Speech resource, region and key |
+| Connect another speech API | Other APIs (BYOK) | A supported speech service, model, voice and key |
 
-| Your priority | Start with | What you need | Important trade-off |
-| --- | --- | --- | --- |
-| Try Chinese or English speech without an initial API charge | **Xiaomi MiMo** | A regular MiMo API key | Currently temporarily free; online processing, not confirmed ZDR |
-| Many online voices without a user API key | **Edge TTS** | Install the third-party `edge-tts` helper | Online, no explicit ZDR guarantee for plugin calls |
-| The simplest offline setup | **System local speech** | A compatible installed Windows/macOS voice | No speech API quota; quality depends on installed voices |
-| Compare speech models without a local helper | **OpenRouter TTS** | API key and usable account credit | Paid, model-dependent voices; enforced ZDR routing |
-| Keep text local with a dedicated voice model | **Local CosyVoice** | Local runtime, model and wrapper | More setup and local computing resources |
-| Use an existing Microsoft cloud resource | **Azure Speech** | Speech resource, region and key | Cloud setup and service quota |
-
-MiMo's [official pricing](https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go) lists `mimo-v2.5-tts` as temporarily free, checked **2026-10-04**. Availability, prices and quotas can change. Voice quality is subjective: test a short, non-sensitive passage before choosing.
+To keep text on your computer, choose an installed offline voice or a local model you trust. Online voices send text to the provider. Prices and retention policies vary.
 
 ## Voice setup and reading
 
-### Install
+Choose one service under **Settings → Cozy Read Aloud → Speech engine**. **Test voice** reads the short sample on screen, not your note. Stop any active reading or export first. Use **Stop test** to cancel. Online tests may incur charges.
 
-On **Obsidian desktop**, install and enable [Cozy Read Aloud](https://community.obsidian.md/plugins/note-reader-cosyvoice), then open its settings. Manual installation is covered in [INSTALL.md](INSTALL.md).
+### OpenAI Realtime
 
-On Windows and macOS, select **Use system speech** in **Quick start** for a first test without an API key. On Linux, choose an engine in **Reading method** and configure it before testing. Existing users keep their selected engine and saved provider settings.
+**Already have OpenAI API credits?** Check which organization holds them in [API billing](https://platform.openai.com/settings/organization/billing/overview), then [create an API key](https://platform.openai.com/api-keys) for a project in that organization.
 
-Settings now separate **Reading method** (System speech / Online speech / Local model) from the online **Speech service**. Configure a service's secret and voice, review its processing permission, then press **Test voice**. This uses only the displayed fixed sample, not your note; online tests may incur charges. Stop the current reading or export first, and use **Stop test** to cancel. Advanced engine fields and playback chunk/prefetch controls are collapsed by default. Choosing a custom model or voice opens the advanced fields.
+Eligible ChatGPT Pro and Business subscribers can [claim API credits](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions) and use them for Realtime. ChatGPT subscriptions and API usage are billed separately. You still need an API key, even if you're signed in to ChatGPT.
 
-### 1. Xiaomi MiMo: a convenient first try for Chinese
+1. Set **Reading method** to **Online speech**, then choose **Other APIs (BYOK)** under **Speech service**.
+2. Click `+` beside **API profile**. For **API type**, choose **OpenAI Realtime (experimental)**. The plugin fills in the official endpoint and `gpt-realtime-2.1-mini` model. Try the default `coral` voice first.
+3. Under **API secret**, store and select your key in Obsidian's secret storage. Older versions without secret storage can use a one-line key file outside the vault.
+4. Check that the destination is `api.openai.com`. Review the costs and privacy notice, turn on **Allow this configuration to process text**, then click **Test voice**.
+
+The voice is AI-generated. The plugin sends text to OpenAI in segments and checks each returned transcript before playing the audio. Even a change in how a number or abbreviation is spoken can stop playback. This experimental integration hasn't been tested with a live OpenAI account. Verbatim playback and zero data retention aren't guaranteed. [Setup, costs and limitations](docs/openai-realtime.md)
+
+**Already using the Speech API?** OpenAI [plans to retire](https://developers.openai.com/api/docs/deprecations) `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` on January 6, 2027. The plugin does not migrate existing settings. Follow the steps above to switch API types. Changing the model name on `/v1/audio/speech` alone won't work. Third-party services set their own schedules.
+
+### System speech
+
+1. Set **Reading method** to **System speech**, or select **Use system speech** in **Quick start**.
+2. Choose **System default** or a detected installed voice; use **Refresh** after installing more voices.
+3. Preview the voice, then read a selection.
+
+With compatible offline voices, no speech text is sent to a TTS provider. **Windows Narrator Natural / Natural HD downloads are not available through this plugin's system synthesis interface.** Ordinary installed voices are supported; quality varies. See the voice-download and Narrator notes below.
+
+### Xiaomi MiMo
 
 1. Create a **regular API key** in the [MiMo console](https://platform.xiaomimimo.com/), not a Token Plan key.
-2. Select **Xiaomi MiMo TTS** and store the key using **Obsidian SecretStorage**.
+2. Choose **Xiaomi MiMo** under **Speech service** and store the key using **Obsidian SecretStorage**.
 3. Read the notice and enable **Allow MiMo online processing**.
 4. Keep the default **Bing Tang / 冰糖 (Chinese female)** or select another voice, then try a short selection. **Bai Hua / 白桦** remains available for Chinese and English. Existing voice choices are preserved.
 
 MiMo sends text to Xiaomi. Its [privacy policy](https://privacy.mi.com/XiaomiMiMoPlatform/zh_CN/) says supplied text is not used for training without prior consent; this is **not a zero-retention guarantee**.
 
-### 2. Edge TTS: online voices without an API key
+### Edge TTS
 
 1. Install [`edge-tts`](https://github.com/rany2/edge-tts) using `pipx install edge-tts`. If Python/pipx is not installed, follow the [detailed installation guide](#install-and-configure-microsoft-edge-online-voice).
 2. Select **Microsoft Edge online voice**, enable **Allow Edge online processing**, and set **Edge TTS executable** to `edge-tts` or its full executable path.
@@ -100,47 +117,41 @@ MiMo sends text to Xiaomi. Its [privacy policy](https://privacy.mi.com/XiaomiMiM
 
 The helper is third-party software, not bundled with the plugin. Speech is online, even though the helper runs locally. **The interface does not explicitly guarantee ZDR for these requests.**
 
-### 3. System speech: no API key, no cloud speech quota
-
-1. Select **System local speech (Windows/macOS)**.
-2. Choose **System default** or a detected installed voice; use **Refresh** after installing more voices.
-3. Preview the voice, then read a selection.
-
-With compatible offline voices, no speech text is sent to a TTS provider. **Windows Narrator Natural / Natural HD downloads are not available through this plugin's system synthesis interface.** Ordinary installed voices are supported; quality varies. See the voice-download and Narrator notes below.
-
-### 4. OpenRouter: model choice with enforced ZDR
-
-**Price references:** settings show dated, model-specific prices for the verified ElevenLabs and MAI presets, with per-character units, a per-10,000-character estimate and an official-pricing link. These are offline snapshots, not live quotes. The recorded ElevenLabs offer ends on October 19, 2026 at 15:00 UTC; settings opened afterward show only the last checked list price and a reminder to verify it. Models without a verified snapshot show no numeric estimate. Repeat synthesis, fees and taxes can increase the final cost.
-
-**ElevenLabs via OpenRouter:** choose Multilingual v2, Flash v2.5, Eleven v4 or v4 Turbo, with Sarah as the default and George, Daniel, Alice, Brian and Lily also available. Existing saved voice choices are preserved. Audio uses MP3 at normal synthesis speed; adjust playback speed in the player. ZDR and denial of data collection remain mandatory; an unavailable route fails without relaxing privacy. The [speech catalog](https://openrouter.ai/api/v1/models?output_modalities=speech) and [ZDR endpoint list](https://openrouter.ai/api/v1/endpoints/zdr) were checked on 2026-10-08. Prices and availability can change.
-
-**Optional continuity:** these four models show an ElevenLabs advanced section with an experimental, default-off continuity toggle. It sends only neighboring sentences within the current reading range, up to 160 characters per side, through `provider.options.elevenlabs`; it never reads outside a selected range or uses request history. Other models hide the option and receive no context parameters, while the saved preference is retained. No cloud pronunciation dictionary or automatic performance tags are added. Source audio tags may affect delivery. Parameter support follows the [OpenRouter announcement](https://openrouter.ai/blog/announcements/elevenlabs-on-openrouter/); paid listening tests have not been performed, so improved sound is not guaranteed.
-
-**Local term pronunciations:** in Academic settings, enable rules such as `AI = artificial intelligence`, one per line. Rules are case-sensitive literal matches (not regex), longest match first, without recursive replacement. Up to 100 rules are stored locally; each term is limited to 80 characters and each pronunciation to 120. Online engines receive the substituted speech text, not the rule list. Source documents and original reading positions are preserved; expanded requests are split to respect engine limits. These rules also apply to export. Rules take effect next session; edited rules do not change already-prepared audio.
+### OpenRouter
 
 1. Create an [OpenRouter API key](https://openrouter.ai/settings/keys), set a spending limit, and ensure the account has usable credit.
-2. Select **OpenRouter TTS**, store the key in **Obsidian SecretStorage**, and enable **Allow OpenRouter online processing**.
+2. Choose **OpenRouter** under **Speech service**, store the key in **Obsidian SecretStorage**, and enable **Allow OpenRouter online processing**.
 3. Choose a model and one of its compatible voices. Test a short selection before a long reading or export.
 4. Keep account-level logging and data sharing disabled for private content.
 
 The plugin always requests ZDR and denies provider data collection; it does not relax these settings if a route is unavailable. Text still passes through OpenRouter and an eligible provider. Voices and prices differ by model.
 
-### 5. Bring your own speech API (BYOK)
+**Pricing:** Settings show dated unit prices, estimates per 10,000 characters and official pricing links for selected ElevenLabs and MAI models. These are not live quotes. Repeat synthesis, fees and taxes can affect the final cost.
 
-Select **Custom speech API (BYOK)**, add a profile, then choose **OpenAI-compatible**, **ElevenLabs** or **MiniMax**. Profiles keep their own model, voice ID and credential reference. OpenAI-compatible services must implement the speech endpoint, not just a chat API; enter the complete HTTPS speech URL. ElevenLabs uses its official endpoint; MiniMax offers international and mainland China endpoints, which require the matching account/key.
+**ElevenLabs via OpenRouter:** choose Multilingual v2, Flash v2.5, Eleven v4 or v4 Turbo, with Sarah as the default and George, Daniel, Alice, Brian and Lily also available. Existing saved voice choices are preserved. Audio uses MP3 at normal synthesis speed; adjust playback speed in the player. ZDR and denial of data collection remain mandatory; an unavailable route fails without relaxing privacy. The [speech catalog](https://openrouter.ai/api/v1/models?output_modalities=speech) and [ZDR endpoint list](https://openrouter.ai/api/v1/endpoints/zdr) were checked on 2026-10-08. Prices and availability can change.
+
+**Optional continuity:** these four models show an ElevenLabs advanced section with an experimental, default-off continuity toggle. It sends only neighboring sentences within the current reading range, up to 160 characters per side, through `provider.options.elevenlabs`; it never reads outside a selected range or uses request history. Other models hide the option and receive no context parameters, while the saved preference is retained. No cloud pronunciation dictionary or automatic performance tags are added. Source audio tags may affect delivery. Parameter support follows the [OpenRouter announcement](https://openrouter.ai/blog/announcements/elevenlabs-on-openrouter/); paid listening tests have not been performed, so improved sound is not guaranteed.
+
+### Other speech APIs
+
+Choose **Other APIs (BYOK)** under **Speech service**, add a profile, then choose **OpenAI-compatible**, **ElevenLabs** or **MiniMax**. To connect directly to OpenAI's newer API, follow the [Realtime steps](#openai-realtime) above.
+
+Profiles keep their own model, voice ID and credential reference. OpenAI-compatible services must implement the speech endpoint, not just a chat API. Enter the full HTTPS speech URL. ElevenLabs uses its official endpoint. MiniMax offers international and mainland China endpoints, which require the matching account and key.
 
 1. Enter the model and an available voice ID. The documentation button opens the provider's official API reference.
 2. Choose an Obsidian SecretStorage secret, or a one-line key file outside the vault. Never paste a key into the address or model fields.
 3. Review the endpoint and enable **Allow this configuration to process text**. The confirmation covers transmission, possible charges, training and retention risks. It is **not a ZDR or no-training certification** and does not enforce OpenRouter's ZDR routing policy.
-4. Use **Preview** for a fixed short sample before reading sensitive material. It consumes provider quota and replaces current playback.
+4. Use **Test voice** to listen to the fixed sample before reading a document.
 
-Changing the API type/address clears credential references; changing the model, voice or credential selection requires renewed consent. Revoking permission stops an active BYOK task. Profiles use MP3 for playback and export, local playback-speed control, and the existing online chunk/prefetch settings, with an additional configurable 800-character default cap. Failed BYOK requests are **not automatically retried**. Google Cloud, AWS Polly, arbitrary request scripts, voice cloning and non-speech OpenAI-compatible APIs are not included.
+Changing the API type/address clears credential references; changing the model, voice or credential selection requires renewed consent. Revoking permission stops an active BYOK task. These three API types use MP3 for playback and export. Realtime uses WAV. Speed is adjusted locally. Online chunking and prefetch settings apply, with a configurable limit of 800 characters per part by default (200 for Realtime). Failed BYOK requests are **not automatically retried**. Google Cloud, AWS Polly, arbitrary request scripts, voice cloning and non-speech OpenAI-compatible APIs are not included.
 
-Protocol references: [OpenAI speech](https://developers.openai.com/api/docs/guides/text-to-speech), [ElevenLabs speech](https://elevenlabs.io/docs/api-reference/text-to-speech/convert), [MiniMax speech](https://platform.minimax.io/docs/api-reference/speech-t2a-http).
-
-The OpenAI-compatible example uses the `coral` voice. OpenAI has announced that its `gpt-4o-mini-tts` model will shut down on January 6, 2027; settings show a reminder only for affected official OpenAI profiles. Its replacement uses a different API: create a separate **OpenAI Realtime (experimental)** profile rather than replacing the model ID in the old Speech profile. Re-select a secret and explicitly authorize that configuration. Existing profiles are not migrated. Realtime buffers each segment, checks its generated transcript before playback, and exports WAV; numeric wording differences can cause conservative rejection. Live OpenAI account testing is still pending; no lower latency or verbatim audio guarantee is made. [Setup and limitations](docs/openai-realtime.md) · [OpenAI's deprecation notice](https://developers.openai.com/api/docs/deprecations). Other OpenAI-compatible services set their own model and voice availability.
+API references: [OpenAI speech](https://developers.openai.com/api/docs/guides/text-to-speech), [ElevenLabs speech](https://elevenlabs.io/docs/api-reference/text-to-speech/convert), [MiniMax speech](https://platform.minimax.io/docs/api-reference/speech-t2a-http).
 
 The authorization switch sits directly below profile selection, with the current permission status and destination. Expand **BYOK processing and billing risks** for this mode's notice, or use **View general privacy information** to open **Privacy and help**. The common disclosure there applies to every speech engine, not just BYOK. Default profile names follow the API type; manually named profiles keep their name and display the type alongside it.
+
+### Term pronunciations
+
+Select a term to correct its pronunciation, or add rules in settings, such as `AI = artificial intelligence`, one per line. Rules are case-sensitive literal matches (not regex), longest match first, without recursive replacement. Up to 100 rules are stored locally; each term is limited to 80 characters and each pronunciation to 120. Online engines receive the substituted speech text, not the rule list. Source documents and original reading positions are preserved; expanded requests are split to respect engine limits. These rules also apply to export. Rules take effect next session; edited rules do not change already-prepared audio.
 
 ### Start reading
 
@@ -334,7 +345,7 @@ MiMo defaults to a configurable 200-character chunk cap (a conservative client s
 3. Read the privacy notice and enable **Allow MiMo online processing**. Select one of eight official voices; the default is **Bing Tang / 冰糖 (Chinese female)**. Xiaomi does not specify US/UK accents for these presets.
 4. Read or export a note/PDF using the existing controls. The model is `mimo-v2.5-tts`, producing WAV audio. Online chunking and the selected playback buffering mode also apply. Synthesis speed is requested through a natural-language instruction, not a guaranteed numerical rate.
 
-[Pricing](https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go) lists this model as **temporarily free** as of 2026-10-04; pricing and quotas may change. The [MiMo privacy policy](https://privacy.mi.com/XiaomiMiMoPlatform/zh_CN/) states that supplied text is not used for training without prior consent, but **zero data retention is not confirmed**. Plugin consent only permits synthesis, not training. MiMo is a separate direct API engine, not an OpenRouter ZDR route. Voice cloning and voice design are not included.
+Check [MiMo pricing](https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go) for current prices and quotas. The [MiMo privacy policy](https://privacy.mi.com/XiaomiMiMoPlatform/zh_CN/) states that supplied text is not used for training without prior consent, but **zero data retention is not confirmed**. Plugin consent only permits synthesis, not training. MiMo is a separate direct API engine, not an OpenRouter ZDR route. Voice cloning and voice design are not included.
 
 ## Features
 
@@ -342,12 +353,12 @@ MiMo defaults to a configurable 200-character chunk cap (a conservative client s
 - Extracts PDF text locally with Obsidian's built-in PDF.js, uses coordinates to improve common two-column reading order, and progressively feeds speech chunks while later pages continue parsing.
 - Uses paragraph-, line-, sentence-, and clause-aware chunk boundaries while keeping configured character limits as hard upper bounds.
 - Remembers local Markdown, PDF and HTML positions for the current session by default. Persistent history is opt-in, with a separate clear-history control.
-- Exports all, selected, or remaining content from Markdown notes, text-based PDFs and local HTML files as one audio file: WAV for local CosyVoice and MiMo, MP3 for Edge, Azure and OpenRouter. Save it in Obsidian's attachment folder, beside the source file, or in a custom vault folder; Markdown notes also support exporting and inserting the completed attachment.
+- Exports all, selected, or remaining content from Markdown notes, text-based PDFs and local HTML files as one audio file: WAV for OpenAI Realtime, local CosyVoice and MiMo, MP3 for Edge, Azure and OpenRouter. Save it in Obsidian's attachment folder, beside the source file, or in a custom vault folder; Markdown notes also support exporting and inserting the completed attachment.
 - Opens a right-side `Voice Reader` control panel.
 - Shows synthesis/playback phase, whole-reading progress, percentage, and text preview.
 - Supports pause, resume, stop, Space to pause or resume in the control panel, repeated Left/Right Arrow 5-second seeking, previous/next chunk buttons, and progress dragging while the current audio chunk is playing.
 - Provides right-panel speed presets: `1x`, `1.25x`, `1.5x`, `2x`, `1.1x`, `1.2x`, `1.3x`, and `1.4x`.
-- Lets you choose `Local CosyVoice`, `Microsoft Edge online voice`, `Microsoft Azure Speech`, or `OpenRouter TTS` in settings. Local CosyVoice is the default.
+- Choose a compatible system voice, local CosyVoice or an online provider under [Speech engine](#voice-setup-and-reading). Updates keep your existing choice.
 - Provides English and Chinese settings, plus German, French, Russian, Korean, Japanese, Spanish, Italian and Portuguese translations for core settings and playback controls. Some advanced help and secondary dialogs remain in English.
 - Requires a separate opt-in before each online engine can receive text.
 - Uses separate local and online chunk limits. Online notes, PDFs and HTML default to `200,400,800`, with at most one future audio part synthesized early by default. MiMo's additional chunk cap still applies.

@@ -16,7 +16,7 @@ Notizen, PDFs, HTML-Dateien und Webseiten in Obsidian vorlesen lassen. Datenschu
 ## Schnellstart
 
 1. Das Plugin auf Obsidian Desktop installieren und aktivieren. Unter **Settings language** Deutsch wählen.
-2. Eine Sprachsynthese wählen: **System local speech** nutzt kompatible installierte Systemstimmen ohne API-Schlüssel. **Xiaomi MiMo** oder **OpenRouter** benötigen einen API-Schlüssel und die jeweilige Online-Zustimmung. Für Schlüssel möglichst Obsidian SecretStorage nutzen.
+2. Mit OpenAI-API-Guthaben können Sie [OpenAI Realtime (experimentell)](README.md#openai-realtime) testen. Dafür sind ein API-Schlüssel und die Zustimmung zur Online-Verarbeitung erforderlich. **System local speech** nutzt kompatible installierte Systemstimmen ohne API-Schlüssel. **Xiaomi MiMo** oder **OpenRouter** benötigen einen API-Schlüssel und die jeweilige Online-Zustimmung. Für Schlüssel möglichst Obsidian SecretStorage nutzen.
 3. **Edge TTS** benötigt das separate Drittanbieterprogramm `edge-tts`; seine Schnittstelle bietet keine ausdrückliche ZDR-Garantie. OpenRouter-Anfragen erzwingen ZDR-Routing, senden Text aber weiterhin an den Dienst.
 4. Ein Dokument öffnen und die Vorleseleiste über das Audiosymbol einblenden. Wiedergabe, Pause, Geschwindigkeit und Lesebereich dort steuern.
 

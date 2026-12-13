@@ -16,7 +16,7 @@ Obsidian のノート、PDF、HTML ファイル、ウェブページを読み上
 ## クイックスタート
 
 1. Obsidian デスクトップ版でプラグインをインストールして有効にし、**Settings language** で日本語を選びます。
-2. 音声エンジンを選択します。**System local speech** は API キーなしで対応するインストール済みシステム音声を使用します。**Xiaomi MiMo** と **OpenRouter** は API キーとオンライン処理への同意が必要です。キーの保存には Obsidian SecretStorage を推奨します。
+2. OpenAI API のクレジットがあれば、[OpenAI Realtime（試験提供）](README.md#openai-realtime) を試せます。API キーと、OpenAI へのテキスト送信の許可が必要です。 **System local speech** は API キーなしで対応するインストール済みシステム音声を使用します。**Xiaomi MiMo** と **OpenRouter** は API キーとオンライン処理への同意が必要です。キーの保存には Obsidian SecretStorage を推奨します。
 3. **Edge TTS** にはサードパーティーの `edge-tts` を別途インストールします。この接続先には明示的な ZDR 保証がありません。OpenRouter は ZDR ルーティングを強制しますが、テキスト自体はサービスに送信します。
 4. 文書を開き、音声アイコンでツールバーを表示します。再生、一時停止、速度、読み上げ範囲を操作できます。
 

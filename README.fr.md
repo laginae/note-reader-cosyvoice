@@ -16,7 +16,7 @@
 ## Démarrage rapide
 
 1. Installer et activer le plugin sur Obsidian Desktop. Choisir Français dans **Settings language**.
-2. Choisir un moteur : **System local speech** utilise les voix système compatibles déjà installées, sans clé API. **Xiaomi MiMo** et **OpenRouter** nécessitent une clé API et l’autorisation du traitement en ligne. Préférer Obsidian SecretStorage pour les clés.
+2. Si vous disposez de crédits pour l’API OpenAI, essayez [OpenAI Realtime (expérimental)](README.md#openai-realtime). Une clé API et votre accord pour envoyer le texte à OpenAI sont nécessaires. **System local speech** utilise les voix système compatibles déjà installées, sans clé API. **Xiaomi MiMo** et **OpenRouter** nécessitent une clé API et l’autorisation du traitement en ligne. Préférer Obsidian SecretStorage pour les clés.
 3. **Edge TTS** nécessite le programme tiers `edge-tts` ; son interface ne garantit pas explicitement le ZDR. OpenRouter impose le routage ZDR, mais reçoit toujours le texte à traiter.
 4. Ouvrir un document et cliquer sur l’icône audio pour afficher la barre de lecture : lecture, pause, vitesse et portée.
 
