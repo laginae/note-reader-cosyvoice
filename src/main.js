@@ -69,8 +69,9 @@ const { BufferingHint, renderBufferingHint } = require('./buffering-hint');
 const { kindFor, followState, resetFollowPause, toggleFollowing, updateFollowButton } = require('./reading-follow');
 const { locateReading } = require('./locate-reading');
 const { MIMO_ENDPOINT, MIMO_DEFAULTS, MIMO_VOICES, MIMO_MAX_CHUNK_CHARS, normalizeMimoSettings, buildMimoRequestBody, decodeMimoAudio } = require('./mimo-tts');
-const { BYOK_DEFAULTS, normalizeByokSettings, getByokProfile, needsByokCredential, getByokConfigurationError, assertByokAuthorized, buildByokRequest, safeByokRequestError } = require('./byok-tts');
-const { loopbackLookup } = require('./local-speech-server');
+const { BYOK_DEFAULTS, normalizeByokSettings, getByokProfile, isLocalByokProfile, needsByokCredential,
+  getByokConfigurationError, assertByokAuthorized, buildByokRequest, safeByokRequestError } = require('./byok-tts');
+const { localSpeechUrl, loopbackLookup } = require('./local-speech-server');
 const { displayByokSettings } = require('./byok-settings');
 const {
   MAX_EXPORTED_AUDIO_BYTES,
@@ -6621,6 +6622,15 @@ class CosyVoiceReaderPlugin extends Plugin {
   }
 
   async requestRemoteAudioOnce({ endpoint, headers, body, outputPath, session, serviceLabel, expectedContentType, failureHint, decodeAudio, waitAttempt, loopback }) {
+    if (loopback) {
+      const profile = getByokProfile(session.synthesisSettings || this.settings);
+      const url = localSpeechUrl(endpoint);
+      if (!url || !isLocalByokProfile(profile) || localSpeechUrl(profile.endpoint)?.href !== url.href) {
+        throw new Error('Local speech destination does not match the selected profile.');
+      }
+      assertByokAuthorized(profile, this.settings);
+      endpoint = url.href;
+    }
     await new Promise((resolve, reject) => {
       const wait = session.readingWait;
       let settled = false, gotResponse = false, closed = false, manualError = null;
@@ -6638,7 +6648,8 @@ class CosyVoiceReaderPlugin extends Plugin {
       const request = (loopback ? require('http') : https).request(endpoint, {
         method: 'POST',
         headers,
-        ...(loopback ? { lookup: loopbackLookup } : {}),
+        // Dedicated socket: never use a proxy or pooled connection from the global agent.
+        ...(loopback ? { agent: false, lookup: loopbackLookup } : {}),
       }, (response) => {
         gotResponse = true;
         if (manualError || settled) { response.destroy(); return; }
@@ -8350,7 +8361,8 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
     if (engine === 'byok-tts') {
       const profile = getByokProfile(s);
       const issue = getByokConfigurationError(profile, false) ? pending
-        : credential(profile.credentialSource, profile.secretName, profile.keyPath) || (getByokConfigurationError(profile) ? consent : '');
+        : (needsByokCredential(profile) && credential(profile.credentialSource, profile.secretName, profile.keyPath))
+          || (getByokConfigurationError(profile) ? consent : '');
       return { voice: profile?.voice ? custom : '', issue };
     }
     const prefix = { 'edge-tts': 'edgeTts', 'azure-speech':'azureSpeech', 'openrouter-tts':'openRouter', 'mimo-tts':'mimo' }[engine];
@@ -8474,6 +8486,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
     renderEngineChoice(containerEl, this, Setting, false, {
       system: ui.speechEngineSystem, local: ui.speechEngineLocal, edge: ui.speechEngineEdge,
       systemAvailable: systemSpeechAvailable(),
+      localServer: selectedSpeechEngine === 'byok-tts' && isLocalByokProfile(getByokProfile(this.plugin.settings)),
       setIcon, describe: () => this.describeEngine(),
       byok: settingsLanguage === 'chinese' ? '其他接口（BYOK）' : 'Other APIs (BYOK)',
     });

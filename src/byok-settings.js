@@ -84,8 +84,8 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
       '每段独立短期会话，不使用麦克风或工具。音频转写通过核对后才播放或导出 WAV，不一致则停止；数字读法差异也可能被拦截。按音频 token 计费，不自动重试、不保证 ZDR。仍需真实账户和移动真机验证。'));
   if (local) new Setting(containerEl)
     .setName(t('Speech server on this computer', '本机语音服务'))
-    .setDesc(t('For an OpenAI-compatible speech server that runs on this computer, such as Kokoro-FastAPI. Reading text is sent to that address and nowhere else. Only http:// on localhost, 127.0.0.1 or [::1] is accepted, and redirects are not followed. An API key is optional.',
-      '用于在本机运行的 OpenAI 兼容语音服务，例如 Kokoro-FastAPI。朗读文本只发送到该地址，不会发送到其他地方。仅接受 localhost、127.0.0.1 或 [::1] 上的 http:// 地址，且不跟随重定向。API 密钥可选。'));
+    .setDesc(t('Start a trusted OpenAI-compatible speech server on this computer first. Use HTTP on localhost, 127.0.0.1 or [::1]. No redirects. Leave the key blank unless your server requires its own key. Never use a cloud API key here.',
+      '请先在本机启动可信的 OpenAI 兼容语音服务。仅支持 localhost、127.0.0.1 或 [::1] 上的 HTTP 地址，不跟随重定向。密钥通常留空；如有需要，只填写本机服务专用密钥，不要使用云端 API 密钥。'));
 
   new Setting(containerEl).setName(t('Profile name', '配置名称'))
     .setDesc(t('Default names follow the API type. A name you enter is kept.', '默认名称随接口类型更新；手动命名后保留自定义名称。'))
@@ -124,14 +124,14 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
   }
   new Setting(containerEl).setName(t('Model ID', '模型 ID'))
     .addText(text => text.setValue(profile.model).setDisabled(profile.provider === 'openai-realtime').onChange(value => update({ model: value })));
-  new Setting(containerEl).setName(t('Voice ID', '音色 ID'))
+  const voiceSetting = new Setting(containerEl).setName(t('Voice ID', '音色 ID'))
     .setDesc(t('Use a voice ID available to your account; a display name may not work. This voice is AI-generated.',
       '填写当前账户可用的音色 ID，不一定是音色显示名称。此音色为 AI 合成。'))
     [profile.provider === 'openai-realtime' ? 'addDropdown' : 'addText'](control => {
       if (profile.provider === 'openai-realtime') for (const voice of REALTIME_VOICES) control.addOption(voice, voice);
       control.setValue(profile.voice).onChange(value => update({ voice: value }));
-    })
-    .addExtraButton(button => button.setIcon('external-link').setTooltip(t('Official API documentation', '官方接口文档'))
+    });
+  if (!local) voiceSetting.addExtraButton(button => button.setIcon('external-link').setTooltip(t('Official API documentation', '官方接口文档'))
       .onClick(() => window.open(BYOK_PROVIDERS[profile.provider]?.docs || BYOK_PROVIDERS['openai-compatible'].docs, '_blank', 'noopener,noreferrer')));
   new Setting(containerEl).setName(t('Credential source', '密钥来源'))
     .addDropdown(dropdown => dropdown.addOption('obsidian-secret', t('Obsidian secret storage', 'Obsidian 秘密存储'))
@@ -146,6 +146,8 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
         .onChange(value => update({ secretName: value }));
       return secretControl;
     });
+    else if (local) setting.setDesc(t('Optional. Use a key file outside the vault if your server requires a key.',
+      '可留空。如本机服务需要密钥，可选择库外的密钥文件。'));
     else setting.setDesc(t('Requires Obsidian 1.11.4+ secret storage. Alternatively choose a key file outside the vault.',
       '需要 Obsidian 1.11.4+ 的秘密存储；也可以选择库外密钥文件。'));
   } else {
@@ -197,7 +199,8 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
       new ByokConfirmModal(plugin, local ? t('Confirm the local speech server', '确认本机语音服务')
         : t('Confirm BYOK privacy and billing risks', '确认 BYOK 隐私与费用风险'),
         `${current.endpoint}\n${current.model} / ${current.voice}\n\n${riskText}`, async () => {
-          if (byokConsentFingerprint(find()) !== fingerprint) throw new Error(t('Configuration changed; review it again.', '配置已变更，请重新确认。'));
+          if (plugin.settings.speechEngine !== 'byok-tts' || plugin.settings.byokActiveProfileId !== current.id
+            || byokConsentFingerprint(find()) !== fingerprint) throw new Error(t('Configuration changed; review it again.', '配置已变更，请重新确认。'));
           await update({ consent: fingerprint });
         }, () => refresh()).open();
     });
@@ -211,7 +214,7 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
     showConsent(allowed);
     const state = allowed ? t('Authorized for this configuration.', '已授权此配置。')
       : t('Not authorized. Complete the API configuration before enabling.', '尚未授权。请先完善接口配置，再开启授权。');
-    consentSetting.setDesc(`${state}\n${current?.endpoint || ''}\n${local ? t('Text is sent only to this computer.', '文本只发送到本机。')
+    consentSetting.setDesc(`${state}\n${current?.endpoint || ''}\n${local ? t('The local server may store or forward text. Check its settings first.', '本机服务仍可能保存或转发文字，请先核对其设置。')
       : t('Online processing may incur charges; no-training and ZDR are not guaranteed.', '在线处理可能产生费用；不保证不用于训练或 ZDR。')}`);
     const option = Array.from(profileDropdown.selectEl.options).find(item => item.value === current?.id);
     if (option && current) option.textContent = profileLabel(current);

@@ -3,7 +3,7 @@
 const { createHash, randomUUID } = require('crypto');
 const { extractMp3Frames } = require('./audio-export');
 const { REALTIME_ENDPOINT, REALTIME_MODEL, realtimeConfigurationError } = require('./openai-speech-policy');
-const { LOCAL_SPEECH_PROVIDER, isLoopbackHostname } = require('./local-speech-server');
+const { LOCAL_SPEECH_PROVIDER, localSpeechUrl } = require('./local-speech-server');
 
 const BYOK_DEFAULTS = { byokProfiles: [], byokActiveProfileId: '' };
 const BYOK_PROVIDERS = {
@@ -37,7 +37,7 @@ function normalizeProfile(value = {}) {
     : Object.values(BYOK_PROVIDERS).some(item => item.name === name);
   return {
     id: clean(value.id, 80), name: autoName && preset ? preset.name : name, autoName,
-    provider, endpoint: clean(value.endpoint, 2048),
+    provider, endpoint: provider === LOCAL_SPEECH_PROVIDER && !localSpeechUrl(value.endpoint) ? '' : clean(value.endpoint, 2048),
     model: clean(value.model), voice: clean(value.voice),
     credentialSource: value.credentialSource === 'key-file' ? 'key-file' : 'obsidian-secret',
     secretName: clean(value.secretName), keyPath: clean(value.keyPath, 2048),
@@ -71,10 +71,8 @@ function needsByokCredential(profile) {
 }
 
 function validateLocalEndpoint(profile) {
-  const invalid = () => byokError('A local server address must be http:// on localhost, 127.0.0.1 or [::1], without embedded credentials, query parameters or fragments. / 本机服务地址须为 http://，主机为 localhost、127.0.0.1 或 [::1]，不能含密钥、查询参数或片段。');
-  let url;
-  try { url = new URL(profile.endpoint); } catch { throw invalid(); }
-  if (url.protocol !== 'http:' || !isLoopbackHostname(url.hostname) || url.username || url.password || url.search || url.hash || /[\s\\]/.test(profile.endpoint)) throw invalid();
+  const url = localSpeechUrl(profile.endpoint);
+  if (!url) throw byokError('A local server address must use HTTP on localhost, 127.0.0.1 or [::1], without credentials, query parameters or fragments. / 本机服务地址须为 HTTP，主机为 localhost、127.0.0.1 或 [::1]，不能含密钥、查询参数或片段。');
   return url.href;
 }
 
@@ -117,7 +115,9 @@ function getByokConfigurationError(profile, requireConsent = true) {
   const realtimeError = realtimeConfigurationError(profile);
   if (realtimeError) return realtimeError;
   if (!profile.model || !profile.voice || /[\r\n]/.test(profile.model + profile.voice)) return 'BYOK: enter a model and voice ID. / 请填写模型和音色 ID。';
-  if (requireConsent && !hasByokConsent(profile)) return 'BYOK: confirm data processing and billing risks for this configuration in settings. / 请在设置中确认当前配置的数据处理与费用风险。';
+  if (requireConsent && !hasByokConsent(profile)) return isLocalByokProfile(profile)
+    ? 'BYOK: confirm the local speech server in settings. / 请先在设置中确认本机语音服务。'
+    : 'BYOK: confirm data processing and billing risks for this configuration in settings. / 请在设置中确认当前配置的数据处理与费用风险。';
   return null;
 }
 

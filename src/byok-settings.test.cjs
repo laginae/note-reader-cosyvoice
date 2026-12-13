@@ -186,17 +186,19 @@ test('consent is kept when the toggle reports programmatic changes, as Obsidian\
 });
 
 test('a local server profile says where text goes, needs no key and still requires consent', async () => {
-  const { dom, plugin, row, modals, rows } = setup();
+  const { dom, plugin, row, modals, rows, tab } = setup();
   const profile = () => plugin.settings.byokProfiles[0];
   try {
     await row('API type').change('openai-local');
     assert.equal(profile().endpoint, 'http://127.0.0.1:8880/v1/audio/speech');
     assert.equal(profile().secretName, ''); assert.equal(profile().consent, '');
-    assert.match(row('Speech server on this computer').descEl.textContent, /nowhere else/);
+    assert.match(row('Speech server on this computer').descEl.textContent, /Never use a cloud API key/);
+    assert.match(row('Reading method').descEl.textContent, /server on this computer/);
     assert.equal(row('Speech endpoint').controlEl.querySelector('input').placeholder, 'http://127.0.0.1:8880/v1/audio/speech');
     const consent = row('Allow this configuration to process text');
     const details = consent.settingEl.parentElement.querySelector('details');
-    assert.match(consent.descEl.textContent, /Text is sent only to this computer/);
+    assert.match(consent.descEl.textContent, /local server may store or forward text/);
+    assert.equal(tab.describeEngine().issue, 'Permission needed');
     assert.match(details.textContent, /What a local server receives/);
     assert.doesNotMatch(details.textContent, /billing|may cost money/);
     assert.equal(plugin.getSpeechConfiguration(), null);
@@ -214,9 +216,31 @@ test('a local server profile says where text goes, needs no key and still requir
     await rows.at(-1).click();
     assert.ok(hasByokConsent(profile()));
     assert.equal(plugin.getSpeechConfiguration().byokProfile.provider, 'openai-local');
+    assert.equal(tab.describeEngine().issue, '');
+    tab.refreshOverview();
+    assert.equal(dom.window.document.querySelector('.cozy-engine-state').textContent, 'Settings filled');
+    await row('API secret').change('local-test-only');
+    assert.equal(profile().consent, '');
+    assert.equal(plugin.getSpeechConfiguration(), null);
 
     await row('API type').change('openai-compatible');
     assert.equal(profile().endpoint, 'https://api.openai.com/v1/audio/speech'); assert.equal(profile().consent, '');
+    assert.equal(profile().secretName, '');
+    assert.equal(tab.describeEngine().issue, 'Select API secret');
     assert.match(row('Allow this configuration to process text').descEl.textContent, /Online processing may incur charges/);
+  } finally { dom.window.close(); }
+});
+
+test('changing the active profile while a local confirmation is open cannot authorize either profile', async () => {
+  const { dom, plugin, row, rows } = setup();
+  try {
+    await row('API type').change('openai-local');
+    row('Allow this configuration to process text').change(true);
+    const confirm = rows.at(-1).click;
+    const other = createByokProfile();
+    plugin.settings.byokProfiles.push(other);
+    plugin.settings.byokActiveProfileId = other.id;
+    await assert.rejects(confirm(), /Configuration changed/);
+    assert.ok(plugin.settings.byokProfiles.every(p => !hasByokConsent(p)));
   } finally { dom.window.close(); }
 });

@@ -24,7 +24,7 @@ function listen(handler) {
 }
 
 test('loopback checks accept only this computer', () => {
-  for (const address of ['127.0.0.1', '127.8.9.10', '127.255.255.254', '::1']) assert.equal(isLoopbackAddress(address), true, address);
+  for (const address of ['127.0.0.1', '::1']) assert.equal(isLoopbackAddress(address), true, address);
   for (const address of ['0.0.0.0', '10.0.0.5', '192.168.1.20', '169.254.1.1', '128.0.0.1', '1.127.0.1', '::', '::ffff:127.0.0.1', 'fe80::1', 'localhost', '127.1', '']) {
     assert.equal(isLoopbackAddress(address), false, address);
   }
@@ -42,17 +42,19 @@ test('local profiles accept plain HTTP on loopback and nothing else', () => {
     ['http://localhost:8880/v1/audio/speech', 'http://localhost:8880/v1/audio/speech'],
     ['http://LOCALHOST/v1/audio/speech', 'http://localhost/v1/audio/speech'],
     ['http://[::1]:8880/v1/audio/speech', 'http://[::1]:8880/v1/audio/speech'],
-    ['http://[0:0:0:0:0:0:0:1]:8880/v1/audio/speech', 'http://[::1]:8880/v1/audio/speech'],
-    ['http://127.8.9.10/speech', 'http://127.8.9.10/speech'],
-    ['http://127.1:8880/speech', 'http://127.0.0.1:8880/speech'],
-    ['http://2130706433/speech', 'http://127.0.0.1/speech'],
   ]) assert.equal(validateByokEndpoint({ ...profile, endpoint }), href);
   for (const endpoint of ['http://192.168.1.20:8880/v1/audio/speech', 'http://10.0.0.5/v1/audio/speech', 'http://example.org/v1/audio/speech',
+    'http://127.8.9.10/speech', 'http://127.1:8880/speech', 'http://2130706433/speech', 'http://[0:0:0:0:0:0:0:1]/speech',
+    'http://127.0.0.1:0/speech', 'http://localhost/speech?', 'http://localhost/speech#', 'http://@localhost/speech',
     'http://0.0.0.0:8880/v1/audio/speech', 'http://localhost.example.org/v1/audio/speech', 'http://127.0.0.1.example.org/v1/audio/speech',
     'http://localhost./v1/audio/speech', 'http://[::ffff:127.0.0.1]/v1/audio/speech', 'http://[fe80::1]/v1/audio/speech',
     'https://127.0.0.1:8880/v1/audio/speech', 'https://api.openai.com/v1/audio/speech', 'file:///test', 'not a URL',
     'http://key:secret@127.0.0.1/speech', 'http://127.0.0.1/speech?api_key=secret', 'http://127.0.0.1/speech#secret', 'http://127.0.0.1/ speech']) {
     assert.throws(() => validateByokEndpoint({ ...profile, endpoint }), /BYOK: A local server address/, endpoint);
+    const next = updateByokProfile(configured({secretName:'local-key'}), {endpoint});
+    assert.equal(next.endpoint, '');
+    assert.equal(next.secretName, '');
+    assert.equal(next.consent, '');
   }
 });
 
@@ -132,7 +134,24 @@ test('errors name the local server without echoing its response', () => {
   assert.match(safeByokRequestError(Object.assign(new Error('x'), { statusCode: 302 }), profile).message, /Redirects are not followed/);
 });
 
-test('a local profile reaches a loopback HTTP server, with or without a key, and never follows redirects', async () => {
+test('the HTTP transport rechecks destination and consent before opening a connection', async t => {
+  const { settingsFixture } = require('./test-helpers/settings-fixture.cjs');
+  const profile = configured();
+  const { dom, plugin, pluginClass } = settingsFixture('english', 'byok-tts', settings({...profile}));
+  const request = t.mock.method(http, 'request', () => assert.fail('No connection expected'));
+  const run = endpoint => pluginClass.prototype.requestRemoteAudioOnce.call(plugin, {
+    session: { synthesisSettings: settings(profile) }, endpoint, loopback:true
+  });
+  try {
+    await assert.rejects(run('http://example.org/v1/audio/speech'), /destination/);
+    await assert.rejects(run('http://localhost:9000/v1/audio/speech'), /destination/);
+    plugin.settings.byokProfiles[0].consent = '';
+    await assert.rejects(run(profile.endpoint), /revoked/);
+    assert.equal(request.mock.callCount(), 0);
+  } finally { dom.window.close(); }
+});
+
+test('a local profile uses an isolated loopback socket, with or without a key, and never follows redirects', async t => {
   const { settingsFixture } = require('./test-helpers/settings-fixture.cjs');
   const seen = [];
   let reply = response => { response.writeHead(200, { 'Content-Type': 'audio/mpeg' }); response.end(mp3()); };
@@ -148,6 +167,7 @@ test('a local profile reaches a loopback HTTP server, with or without a key, and
   const endpoint = `http://127.0.0.1:${server.address().port}/v1/audio/speech`;
   const profile = configured({ endpoint });
   const { dom, plugin, pluginClass } = settingsFixture('english', 'byok-tts', settings(profile));
+  const globalRequests = t.mock.method(http.globalAgent, 'addRequest', () => assert.fail('Do not route via the global agent'));
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'local-speech-test-'));
   const input = path.join(folder, 'sample.txt'), output = path.join(folder, 'audio.mp3');
   fs.writeFileSync(input, 'A fixed public test sentence.');
@@ -162,6 +182,7 @@ test('a local profile reaches a loopback HTTP server, with or without a key, and
     };
 
     await run();
+    assert.equal(globalRequests.mock.callCount(), 0);
     assert.deepEqual(fs.readFileSync(output), mp3());
     assert.deepEqual(seen, [{ method: 'POST', url: '/v1/audio/speech', authorization: undefined,
       body: { model: 'kokoro', input: 'A fixed public test sentence.', voice: 'af_bella', response_format: 'mp3', speed: 1 } }]);
@@ -171,6 +192,7 @@ test('a local profile reaches a loopback HTTP server, with or without a key, and
     plugin.readObsidianSecret = async () => 'fake-key';
     await run(keyed);
     assert.equal(seen.at(-1).authorization, 'Bearer fake-key');
+    assert.equal(globalRequests.mock.callCount(), 0);
     fs.rmSync(output);
 
     const failures = [

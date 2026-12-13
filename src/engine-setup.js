@@ -73,6 +73,7 @@ function renderEngineChoice(parent, tab, Setting, mobile, labels) {
       : method === 'system' ? t('No API key required. Voices depend on your device.', '无需 API 密钥，可用音色取决于设备。')
       : method === 'local' ? (mobile ? t('Connect to your own HTTPS speech service; text leaves this device.', '连接自建 HTTPS 语音服务，文本会离开此设备。')
         : t('Requires a configured local speech model and wrapper.', '需要已配置的本地语音模型和包装脚本。'))
+      : labels.localServer ? t('This API profile connects to a server on this computer. Check whether it forwards text.', '此配置连接本机语音服务，请确认该服务是否会转发朗读文字。')
       : t('Uses your service account. Text is sent to the selected provider; charges may apply.', '使用你的服务商账号；文本发送给所选服务，可能计费。'))
     .addDropdown(dropdown => {
       control(dropdown);
@@ -98,6 +99,7 @@ function previewError(error, chinese) {
   const text = String(error?.message || error || '');
   const t = (en, zh) => chinese ? zh : en;
   if (/configuration incomplete/i.test(text)) return t('Configuration incomplete. Check the authorization, required fields and API secret.', '配置尚未完成，请检查在线授权、必填项和 API 秘密。');
+  if (/confirm the local speech server/i.test(text)) return t('Confirm the local speech server before testing.', '请先确认本机语音服务再试听。');
   if (/local speech server/i.test(text)) return t('Check that the local speech server is running and that its address, model and voice are correct.', '请确认本机语音服务已启动，并检查地址、模型和音色。');
   if (/consent|permission|授权|允许.*处理/i.test(text)) return t('Allow online processing for this configuration before testing.', '请先允许当前配置进行在线处理，再测试。');
   if (/secret|credential|key|401|密钥|秘密/i.test(text)) return t('Check the selected API secret and its validity.', '请检查所选 API 秘密及密钥是否有效。');

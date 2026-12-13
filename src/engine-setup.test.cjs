@@ -10,10 +10,12 @@ test('method and service changes preserve every provider field and remember the 
   try {
     const before = { ...plugin.settings };
     const row = name => rows.findLast(r => r.nameEl.textContent === name && r.settingEl.isConnected);
-    assert.equal(row('Reading method').controlEl.querySelectorAll('option').length, 3);
+    const supportsSystem = ['win32','darwin'].includes(require('node:os').platform());
+    const methods = Array.from(row('Reading method').controlEl.querySelectorAll('option'), o => o.value);
+    assert.deepEqual(methods, supportsSystem ? ['system', 'online', 'local'] : ['online', 'local']);
     assert.equal(row('Speech service').controlEl.querySelectorAll('option').length, 5);
-    await row('Reading method').change('system');
-    assert.equal(plugin.settings.speechEngine, 'system-tts');
+    await row('Reading method').change(supportsSystem ? 'system' : 'local');
+    assert.equal(plugin.settings.speechEngine, supportsSystem ? 'system-tts' : 'local-cosyvoice');
     await row('Reading method').change('online');
     assert.equal(plugin.settings.speechEngine, 'openrouter-tts');
     assert.deepEqual(plugin.settings, before);
