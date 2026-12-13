@@ -85,21 +85,6 @@
 
 想让文字留在本机，请选择离线音色。插件无法调用 Windows 讲述人的 Natural 和 Natural HD 音色。[查看兼容音色及安装方法](#系统音色详细说明)
 
-### OpenAI Realtime
-
-**已有 OpenAI API 额度？** 先在 [API 账单页](https://platform.openai.com/settings/organization/billing/overview)确认额度属于哪个组织，再为该组织的项目[创建 API 密钥](https://platform.openai.com/api-keys)。
-
-符合条件的 ChatGPT Pro 或 Business 用户可以[领取 API 额度](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions)，用于 Realtime 朗读。ChatGPT 订阅和 API 分开计费。即使已登录 ChatGPT，插件也需要单独的 API 密钥。
-
-1. 将**朗读方式**设为**在线语音**，在**语音服务**中选**其他接口（BYOK）**。
-2. 点击**接口配置**旁的 `+`，将**接口类型**设为 **OpenAI Realtime (experimental)**。插件会填好官方地址和模型 `gpt-realtime-2.1-mini`，音色可以先用 `coral`。
-3. 在 **API 秘密**中通过 Obsidian 秘密存储保存并选择密钥。旧版 Obsidian 如不支持秘密存储，可改用库外的单行密钥文件。
-4. 核对目标地址为 `api.openai.com`，了解费用与隐私提示后，开启**允许此配置处理朗读文本**，再点**测试朗读**。
-
-语音由 AI 生成。插件会将朗读文字分段发给 OpenAI，收到每段音频并核对转写后才播放。数字或缩写的读法不同也可能让朗读停下。此功能仍在实验中，尚未用真实 OpenAI 账户验证；不保证逐字准确或零数据留存。[配置、费用与限制](docs/openai-realtime.zh-CN.md)
-
-**还在用旧版 Speech 接口？** OpenAI [计划于 2027 年 1 月 6 日停用](https://developers.openai.com/api/docs/deprecations) `tts-1`、`tts-1-hd` 和 `gpt-4o-mini-tts`。插件不会自动迁移。请按上面的步骤切换接口类型，不能只在 `/v1/audio/speech` 中更换模型名。第三方兼容服务的安排以各服务商为准。
-
 ### 小米 MiMo
 
 1. 在 [MiMo 控制台](https://platform.xiaomimimo.com/)创建**普通 API 密钥**，不要使用 Token Plan 密钥。
@@ -131,6 +116,21 @@ MiMo 会将文字发送给小米。[隐私政策](https://privacy.mi.com/XiaomiM
 **通过 OpenRouter 使用 ElevenLabs：** 提供 Multilingual v2、Flash v2.5、Eleven v4 和 v4 Turbo，以及 George、Sarah、Daniel、Alice、Brian、Lily 六个音色，默认 Sarah，已有音色选择不变。以 MP3、正常语速合成，收听时在播放器调整倍速。仍强制 ZDR 并禁止数据收集，无可用路由时失败，不降低隐私限制。已于 2026-10-08 核对 [语音目录](https://openrouter.ai/api/v1/models?output_modalities=speech)和 [ZDR 端点列表](https://openrouter.ai/api/v1/endpoints/zdr)，价格与可用性可能变化。
 
 **可选分段衔接：** 选择以上四个模型后，显示“ElevenLabs 高级选项”，其中“改善分段衔接”为默认关闭的实验功能。开启后，通过 `provider.options.elevenlabs` 发送当前朗读范围内的相邻句子，每侧最多 160 字符；不会读取选区外内容，也不使用历史请求。切换到其他模型时隐藏此项、不发送相关参数，但保留偏好。不上传云端发音词典，不自动添加表演标签；原文已有语音标签可能影响语气。参数依据 [OpenRouter 官方公告](https://openrouter.ai/blog/announcements/elevenlabs-on-openrouter/)，尚未进行付费试听，不保证改善效果。
+
+### OpenAI Realtime
+
+**已有 OpenAI API 额度？** 先在 [API 账单页](https://platform.openai.com/settings/organization/billing/overview)确认额度属于哪个组织，再为该组织的项目[创建 API 密钥](https://platform.openai.com/api-keys)。
+
+符合条件的 ChatGPT Pro 或 Business 用户可以[领取 API 额度](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions)，用于 Realtime 朗读。ChatGPT 订阅和 API 分开计费。即使已登录 ChatGPT，插件也需要单独的 API 密钥。
+
+1. 将**朗读方式**设为**在线语音**，在**语音服务**中选**其他接口（BYOK）**。
+2. 点击**接口配置**旁的 `+`，将**接口类型**设为 **OpenAI Realtime (experimental)**。插件会填好官方地址和模型 `gpt-realtime-2.1-mini`，音色可以先用 `coral`。
+3. 在 **API 秘密**中通过 Obsidian 秘密存储保存并选择密钥。旧版 Obsidian 如不支持秘密存储，可改用库外的单行密钥文件。
+4. 核对目标地址为 `api.openai.com`，了解费用与隐私提示后，开启**允许此配置处理朗读文本**，再点**测试朗读**。
+
+语音由 AI 生成。插件会将朗读文字分段发给 OpenAI，收到每段音频并核对转写后才播放。数字或缩写的读法不同也可能让朗读停下。此功能仍在实验中，尚未用真实 OpenAI 账户验证；不保证逐字准确或零数据留存。[配置、费用与限制](docs/openai-realtime.zh-CN.md)
+
+**还在用旧版 Speech 接口？** OpenAI [计划于 2027 年 1 月 6 日停用](https://developers.openai.com/api/docs/deprecations) `tts-1`、`tts-1-hd` 和 `gpt-4o-mini-tts`。插件不会自动迁移。请按上面的步骤切换接口类型，不能只在 `/v1/audio/speech` 中更换模型名。第三方兼容服务的安排以各服务商为准。
 
 ### 其他语音 API
 

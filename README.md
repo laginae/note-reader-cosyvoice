@@ -85,21 +85,6 @@ On Windows and macOS, new installations use system speech by default. You can st
 
 Choose an offline voice to keep the text on your computer. Windows Narrator's Natural and Natural HD voices aren't available through the plugin. [Find compatible system voices](#system-voice-details)
 
-### OpenAI Realtime
-
-**Already have OpenAI API credits?** Check which organization holds them in [API billing](https://platform.openai.com/settings/organization/billing/overview), then [create an API key](https://platform.openai.com/api-keys) for a project in that organization.
-
-Eligible ChatGPT Pro and Business subscribers can [claim API credits](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions) and use them for Realtime. ChatGPT subscriptions and API usage are billed separately. You still need an API key, even if you're signed in to ChatGPT.
-
-1. Set **Reading method** to **Online speech**, then choose **Other APIs (BYOK)** under **Speech service**.
-2. Click `+` beside **API profile**. For **API type**, choose **OpenAI Realtime (experimental)**. The plugin fills in the official endpoint and `gpt-realtime-2.1-mini` model. Try the default `coral` voice first.
-3. Under **API secret**, store and select your key in Obsidian's secret storage. Older versions without secret storage can use a one-line key file outside the vault.
-4. Check that the destination is `api.openai.com`. Review the costs and privacy notice, turn on **Allow this configuration to process text**, then click **Test voice**.
-
-The voice is AI-generated. The plugin sends text to OpenAI in segments and checks each returned transcript before playing the audio. Even a change in how a number or abbreviation is spoken can stop playback. This experimental integration hasn't been tested with a live OpenAI account. Verbatim playback and zero data retention aren't guaranteed. [Setup, costs and limitations](docs/openai-realtime.md)
-
-**Already using the Speech API?** OpenAI [plans to retire](https://developers.openai.com/api/docs/deprecations) `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` on January 6, 2027. The plugin does not migrate existing settings. Follow the steps above to switch API types. Changing the model name on `/v1/audio/speech` alone won't work. Third-party services set their own schedules.
-
 ### Xiaomi MiMo
 
 1. Create a **regular API key** in the [MiMo console](https://platform.xiaomimimo.com/), not a Token Plan key.
@@ -131,6 +116,21 @@ The plugin always requests ZDR and denies provider data collection; it does not 
 **ElevenLabs via OpenRouter:** choose Multilingual v2, Flash v2.5, Eleven v4 or v4 Turbo, with Sarah as the default and George, Daniel, Alice, Brian and Lily also available. Existing saved voice choices are preserved. Audio uses MP3 at normal synthesis speed; adjust playback speed in the player. ZDR and denial of data collection remain mandatory; an unavailable route fails without relaxing privacy. The [speech catalog](https://openrouter.ai/api/v1/models?output_modalities=speech) and [ZDR endpoint list](https://openrouter.ai/api/v1/endpoints/zdr) were checked on 2026-10-08. Prices and availability can change.
 
 **Optional continuity:** these four models show an ElevenLabs advanced section with an experimental, default-off continuity toggle. It sends only neighboring sentences within the current reading range, up to 160 characters per side, through `provider.options.elevenlabs`; it never reads outside a selected range or uses request history. Other models hide the option and receive no context parameters, while the saved preference is retained. No cloud pronunciation dictionary or automatic performance tags are added. Source audio tags may affect delivery. Parameter support follows the [OpenRouter announcement](https://openrouter.ai/blog/announcements/elevenlabs-on-openrouter/); paid listening tests have not been performed, so improved sound is not guaranteed.
+
+### OpenAI Realtime
+
+**Already have OpenAI API credits?** Check which organization holds them in [API billing](https://platform.openai.com/settings/organization/billing/overview), then [create an API key](https://platform.openai.com/api-keys) for a project in that organization.
+
+Eligible ChatGPT Pro and Business subscribers can [claim API credits](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions) and use them for Realtime. ChatGPT subscriptions and API usage are billed separately. You still need an API key, even if you're signed in to ChatGPT.
+
+1. Set **Reading method** to **Online speech**, then choose **Other APIs (BYOK)** under **Speech service**.
+2. Click `+` beside **API profile**. For **API type**, choose **OpenAI Realtime (experimental)**. The plugin fills in the official endpoint and `gpt-realtime-2.1-mini` model. Try the default `coral` voice first.
+3. Under **API secret**, store and select your key in Obsidian's secret storage. Older versions without secret storage can use a one-line key file outside the vault.
+4. Check that the destination is `api.openai.com`. Review the costs and privacy notice, turn on **Allow this configuration to process text**, then click **Test voice**.
+
+The voice is AI-generated. The plugin sends text to OpenAI in segments and checks each returned transcript before playing the audio. Even a change in how a number or abbreviation is spoken can stop playback. This experimental integration hasn't been tested with a live OpenAI account. Verbatim playback and zero data retention aren't guaranteed. [Setup, costs and limitations](docs/openai-realtime.md)
+
+**Already using the Speech API?** OpenAI [plans to retire](https://developers.openai.com/api/docs/deprecations) `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` on January 6, 2027. The plugin does not migrate existing settings. Follow the steps above to switch API types. Changing the model name on `/v1/audio/speech` alone won't work. Third-party services set their own schedules.
 
 ### Other speech APIs
 
