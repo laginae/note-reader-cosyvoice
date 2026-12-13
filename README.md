@@ -67,6 +67,7 @@ Formerly **Note and PDF Voice Reader**. Existing settings and updates are preser
 | Compare providers | OpenRouter TTS | An OpenRouter key and credit. Only zero data retention (ZDR) routes are used. |
 | Run a voice model locally | Local CosyVoice | A local runtime, model and wrapper script |
 | Use an existing Microsoft cloud resource | Azure Speech | A Speech resource, region and key |
+| Connect a speech server running on this computer | [Local server](#local-speech-server) | An OpenAI-compatible speech endpoint with MP3 output. A key is optional. |
 | Connect another speech API | Other APIs (BYOK) | A supported speech service, model, voice and key |
 
 To keep text on your computer, choose an installed offline voice or a local model you trust. Online voices send text to the provider. Prices and retention policies vary.
@@ -131,6 +132,16 @@ Eligible ChatGPT Pro and Business subscribers can [claim API credits](https://he
 The voice is AI-generated. The plugin sends text to OpenAI in segments and checks each returned transcript before playing the audio. Even a change in how a number or abbreviation is spoken can stop playback. This experimental integration hasn't been tested with a live OpenAI account. Verbatim playback and zero data retention aren't guaranteed. [Setup, costs and limitations](docs/openai-realtime.md)
 
 **Already using the Speech API?** OpenAI [plans to retire](https://developers.openai.com/api/docs/deprecations) `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` on January 6, 2027. The plugin does not migrate existing settings. Follow the steps above to switch API types. Changing the model name on `/v1/audio/speech` alone won't work. Third-party services set their own schedules.
+
+### Local speech server
+
+Already running a speech server such as Kokoro-FastAPI on this computer? In [2.0.1](docs/release-2.0.1.md) you can connect to it directly. You do not need an OpenAI account. The plugin does not install or start the server.
+
+1. Under **Speech engine**, choose **Online speech → Other APIs (BYOK)**. Click `+` beside **API profile** and choose **Local server (OpenAI-compatible)** under **API type**.
+2. Check the endpoint, model and voice against your server. The example uses `http://127.0.0.1:8880/v1/audio/speech`, `kokoro` and `af_bella`. The server must accept speech requests and return MP3, not just support chat.
+3. Leave **API secret** empty unless your server requires its own key. Never use a cloud key here. Verify the server listening at that address, enable **Allow this configuration to process text** and click **Test voice**.
+
+Only this profile accepts plain HTTP, and only for `localhost`, `127.0.0.1` or `[::1]`. The plugin rejects redirects, embedded credentials, query strings, fragments and nonlocal destinations. A local address does not identify the process listening there. Use a server you trust and check whether it logs or forwards text.
 
 ### Other speech APIs
 
@@ -420,7 +431,7 @@ Interface language, voice and formula language are independent. Formula conversi
 
 **Applies to all speech engines:** the plugin provides no developer-operated relay for reading text or API keys and has no built-in usage telemetry. Online text goes to the selected speech service or configured endpoint; local wrappers and third-party programs control their own network behavior. Temporary text/audio, configuration, exports, optional reading history and diagnostic logs may exist locally. Temporary files follow your cleanup settings. Provider retention/training policies are separate, and revoking authorization cannot recall data already sent. The same general notice appears at the top of **Privacy and help** in settings.
 
-**BYOK:** text and the selected credential are sent directly to the configured HTTPS endpoint, which may forward text to upstream services. Review the provider, intermediary and account policies yourself. This plugin cannot verify or enforce no-training or zero data retention for BYOK. Consent is configuration-specific and off by default; HTTP redirects are not followed. API keys are read from SecretStorage or a file outside the vault, not stored in profile data. Export still requires its separate confirmation; failed BYOK synthesis requests are not automatically retried.
+**BYOK:** text and any selected credential go to the configured endpoint. All remote profiles require HTTPS. The [local server](#local-speech-server) profile uses HTTP only on this computer. The server may forward text to upstream services. Review the provider, intermediary and account policies yourself. This plugin cannot verify or enforce no-training or zero data retention for BYOK. Consent is configuration-specific and off by default; HTTP redirects are not followed. API keys are read from SecretStorage or a file outside the vault, not stored in profile data. Export still requires its separate confirmation; failed BYOK synthesis requests are not automatically retried.
 
 Existing engine choices are preserved. In `Local CosyVoice` mode, the plugin itself does not send note or extracted PDF text to Microsoft, OpenAI, or another remote TTS service. The configured wrapper remains part of your trust boundary and may make its own network requests.
 
