@@ -28,8 +28,6 @@ Select a passage to hear it read aloud, or pick a chapter from the mini outline 
 
 Single-click a heading to navigate; right-click it for **Read this section only** or **Read from this section**. The captioned double-click shortcut is **off by default**: enable **Mini outline > More outline options > Double-click heading to read**. On touch screens, use the section actions in **Outline options** instead.
 
-Recorded with **Transparent background** enabled, using public sample text and local system speech in Obsidian. No online speech requests were made.
-
 More ways to start: [Editing Toolbar demo](#editing-toolbar-demo) · [Right-click menu demo](#right-click-menu-demo).
 
 ## Quick start
@@ -62,8 +60,8 @@ Formerly **Note and PDF Voice Reader**. Existing settings and updates are preser
 
 | What you want | Voice service | What you need |
 | --- | --- | --- |
+| Listen on your computer without an API key | [System speech](#system-speech) | A compatible voice installed on Windows or macOS |
 | Use your OpenAI API credits | [OpenAI Realtime (experimental)](#openai-realtime) | An OpenAI API key, available credit and model access |
-| Listen on your computer without a key | System speech | A compatible voice installed on Windows or macOS |
 | Try Chinese or English voices | Xiaomi MiMo | A regular MiMo API key |
 | Try online voices without a key | Edge TTS | The third-party `edge-tts` helper |
 | Compare providers | OpenRouter TTS | An OpenRouter key and credit. Only zero data retention (ZDR) routes are used. |
@@ -76,6 +74,16 @@ To keep text on your computer, choose an installed offline voice or a local mode
 ## Voice setup and reading
 
 Choose one service under **Settings → Cozy Read Aloud → Speech engine**. **Test voice** reads the short sample on screen, not your note. Stop any active reading or export first. Use **Stop test** to cancel. Online tests may incur charges.
+
+### System speech
+
+On Windows and macOS, new installations use system speech by default. You can start listening without an API key.
+
+1. Set **Reading method** to **System speech**, or click **Use system speech** in **Quick start**.
+2. Keep **System default** or choose an installed voice. If you just installed one, click **Refresh**.
+3. Click **Test voice**, then open a note and press **Play**.
+
+Choose an offline voice to keep the text on your computer. Windows Narrator's Natural and Natural HD voices aren't available through the plugin. [Find compatible system voices](#system-voice-details)
 
 ### OpenAI Realtime
 
@@ -91,14 +99,6 @@ Eligible ChatGPT Pro and Business subscribers can [claim API credits](https://he
 The voice is AI-generated. The plugin sends text to OpenAI in segments and checks each returned transcript before playing the audio. Even a change in how a number or abbreviation is spoken can stop playback. This experimental integration hasn't been tested with a live OpenAI account. Verbatim playback and zero data retention aren't guaranteed. [Setup, costs and limitations](docs/openai-realtime.md)
 
 **Already using the Speech API?** OpenAI [plans to retire](https://developers.openai.com/api/docs/deprecations) `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` on January 6, 2027. The plugin does not migrate existing settings. Follow the steps above to switch API types. Changing the model name on `/v1/audio/speech` alone won't work. Third-party services set their own schedules.
-
-### System speech
-
-1. Set **Reading method** to **System speech**, or select **Use system speech** in **Quick start**.
-2. Choose **System default** or a detected installed voice; use **Refresh** after installing more voices.
-3. Preview the voice, then read a selection.
-
-With compatible offline voices, no speech text is sent to a TTS provider. **Windows Narrator Natural / Natural HD downloads are not available through this plugin's system synthesis interface.** Ordinary installed voices are supported; quality varies. See the voice-download and Narrator notes below.
 
 ### Xiaomi MiMo
 
