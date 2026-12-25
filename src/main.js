@@ -3047,6 +3047,77 @@ class CosyVoiceReaderPlugin extends Plugin {
     this.renderReaderViews();
   }
 
+  toolbarVoiceName() {
+    const s = this.settings;
+    if (s.speechEngine === 'system-tts') return this.systemVoices?.find(v=>v.id===s[getSystemVoiceKey()])?.name;
+    if (s.speechEngine === 'mimo-tts') return s.mimoVoice;
+    if (s.speechEngine === 'openrouter-tts') return s.openRouterVoice;
+    if (s.speechEngine === 'edge-tts') return s.edgeTtsVoice;
+    if (s.speechEngine === 'azure-speech') return s.azureSpeechVoice;
+  }
+
+  async openVoiceMenu(anchor) {
+    const lang = this.settings.settingsLanguage, t = (en,zh) => translateInterface(lang,en,zh);
+    const engine = this.settings.speechEngine, model = this.settings.openRouterModel;
+    const current = () => anchor.isConnected && this.settings.speechEngine === engine
+      && (engine !== 'openrouter-tts' || this.settings.openRouterModel === model)
+      && !this.activeSession?.settingsPreview && !['voice-preview','audio-export'].includes(this.activeSession?.kind);
+    if (!current()) return;
+    let choices = [], key;
+    if (engine === 'system-tts') {
+      key = getSystemVoiceKey();
+      try {
+        const voices = await this.loadSystemSpeechVoices(!!this.systemVoicesError);
+        choices = [['', t('System default','系统默认')], ...voices.map(v=>[v.id,v.name])];
+      } catch { /* The engine settings offer a refresh and platform-specific help. */ }
+    } else if (engine === 'mimo-tts') {
+      key = 'mimoVoice';
+      choices = MIMO_VOICES.map(([id,en,zh])=>[id,id+' · '+t(en,zh)]);
+    } else if (engine === 'openrouter-tts') {
+      key = 'openRouterVoice';
+      choices = getOpenRouterTtsVoicePresets(model,lang).map(([,id,label])=>[id,label]);
+    } else if (engine === 'edge-tts' || engine === 'azure-speech') {
+      key = engine === 'edge-tts' ? 'edgeTtsVoice' : 'azureSpeechVoice';
+      choices = getMicrosoftVoicePresets(lang);
+    }
+    if (!current()) return;
+    const menu = new Menu();
+    for (const [id,label] of choices) {
+      menu.addItem(item=>item.setTitle(label).setChecked(this.settings[key] === id)
+        .onClick(()=>this.runUserAction('Choose voice', async () => {
+          if (!current() || this.settings[key] === id) return;
+          const previous = this.settings[key], session = this.activeSession;
+          this.settings[key] = id;
+          try { await this.saveSettings(); }
+          catch (error) {
+            if (this.settings[key] === id) this.settings[key] = previous;
+            throw error;
+          }
+          if (this.settings[key] !== id || this.settings.speechEngine !== engine) return;
+          if (session && session === this.activeSession && session.speechEngine === engine && session.synthesisSettings
+            && (engine !== 'openrouter-tts' || session.synthesisSettings.openRouterModel === model)) {
+            // In-flight work keeps its own snapshot; queued parts use the new voice without resending text.
+            session.synthesisSettings = { ...session.synthesisSettings, [key]:id };
+            if (engine === 'system-tts') session.systemVoice = id;
+            new Notice(t('New synthesis will use this voice. Buffered audio is unchanged.',
+              '新合成的音频将使用所选音色，已缓冲的音频保持不变。'), 4000);
+          } else if (this.activeSession) new Notice(t('Voice saved for the next reading.', '新音色将在下次朗读时使用。'),4000);
+          this.renderReaderViews();
+        })));
+    }
+    if (choices.length) menu.addSeparator();
+    // BYOK consent is per profile, including the voice. Never change it from this menu.
+    menu.addItem(item=>item.setTitle(t('Voice settings','音色设置')).setIcon('settings').onClick(()=>{
+      if (!current() || !this.readerSettingsTab || !this.app.setting?.openTabById) return;
+      this.readerSettingsTab.settingsPage = 'engine';
+      this.app.setting.open();
+      this.app.setting.openTabById(this.manifest.id);
+      this.readerSettingsTab.display();
+    }));
+    const rect = anchor.getBoundingClientRect();
+    menu.showAtPosition({ x:rect.left, y:rect.bottom });
+  }
+
   async setSpeechSpeed(speed) {
     if (!this.settings) {
       this.settings = createDefaultSettings();
@@ -5556,8 +5627,9 @@ class CosyVoiceReaderPlugin extends Plugin {
           const viewport = typeof page.getViewport === 'function'
             ? page.getViewport({ scale: 1 })
             : null;
-          let bars;
+          let bars, drawingList;
           const rules = await footnoteRules(page, pdfjsLib.OPS, list => {
+            drawingList = list;
             bars = require('./pdf-math-bars').pdfBarOffsets(textContent.items, list, pdfjsLib.OPS);
           });
           if (!isCurrent()) return '';
@@ -5565,9 +5637,13 @@ class CosyVoiceReaderPlugin extends Plugin {
           const partition = footnoteMode === 'inline' ? null : partitionFootnotes(textContent.items, viewport, rules,
             { pageNumber, layout: pageLayout });
           const ancillary = ancillaryLayout(textContent.items, viewport, rules, skipHeaders ? repeatedHeaders : new Set(), pageLayout);
+          const { paperChanges, mergePaperChanges } = require('./pdf-paper');
+          const paper = contentScope === 'body' && footnoteMode !== 'footnotes'
+            ? paperChanges(pageLayout, textContent.items, drawingList, pdfjsLib.OPS, settings) : null;
+          const hasTable = paper && [...paper.values()].some(mark => mark.kind === 'table');
           const omittedRegions = [...(skipHeaders ? ancillary.headers : []),
             ...(contentScope !== 'glossary' && settings?.pdfIncludeGlossary !== true ? ancillary.glossary : []),
-            ...(contentScope === 'body' && footnoteMode !== 'footnotes' ? numericTableRegions(ancillary.layout,viewport,settings) : [])];
+            ...(contentScope === 'body' && footnoteMode !== 'footnotes' && !hasTable ? numericTableRegions(ancillary.layout,viewport,settings) : [])];
           if (!isCurrent()) return '';
           const mathChanges = pdfMathChanges(pageLayout, textContent.items, settings, pdfFontNames(page, textContent.items), pdfEncodingContext, bars);
           if (session.kind === 'pdf-progressive') {
@@ -5623,7 +5699,9 @@ class CosyVoiceReaderPlugin extends Plugin {
             const omitted = { notes: { lines: ancillary.layout.lines.filter(line => omittedRegions.some(region => insidePdfRegion(line, region))) } };
             pageText = splitFootnotesInRange(pageText, omitted).body;
           }
-          pageText = normalizePdfSpeechText(applyPdfMathChanges(pageText, mathChanges));
+          const spokenChanges = mergePaperChanges(pageLayout, paper, mathChanges, pageText);
+          if (session.kind === 'pdf-progressive') session.pdfHighlightPages.get(pageNumber).mathChanges = spokenChanges;
+          pageText = normalizePdfSpeechText(applyPdfMathChanges(pageText, spokenChanges));
           noteText = normalizePdfSpeechText(applyPdfMathChanges(noteText, mathChanges));
           if (footnoteMode === 'after' && noteText) delayedNotes.push({ text: noteText, pageNumber });
           if (collectText) {
@@ -6115,13 +6193,14 @@ class CosyVoiceReaderPlugin extends Plugin {
       || !isOnlineSpeechEngine(session.speechEngine)) return this.synthesizeChunk(chunkText, index, session, part);
     this.assertAudioCachePermission(session);
     const cache = deviceCacheFor(this), token = cache.token();
+    const synthesis = session.synthesisSettings || this.settings;
     const key = await this.deviceAudioKey(session, index, part, chunkText);
     const cached = await cache.get(key);
     this.assertAudioCachePermission(session);
     if (!this.isActive(session)) throw new Error('Reading stopped.');
     if (cached) return this.materializeCachedAudio(cached, session, index, part);
     this.playbackTimings?.count('deviceCacheMiss');
-    const prepared = await this.synthesizeChunk(chunkText, index, session, part);
+    const prepared = await this.synthesizeChunk(chunkText, index, session, part, synthesis);
     if (!key) return prepared;
     const audioId = require('crypto').randomBytes(16).toString('hex');
     // Cache persistence is not on the first-audio critical path.
@@ -6187,7 +6266,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     } catch { return null; }
   }
 
-  async synthesizeChunk(chunkText, index, session, part = 0) {
+  async synthesizeChunk(chunkText, index, session, part = 0, synthesis = session.synthesisSettings || this.settings) {
     if (!this.isActive(session)) {
       throw new Error('Reading stopped.');
     }
@@ -6232,7 +6311,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     }
     let alignment;
     try {
-      alignment = await this.runSpeechEngine(inputPath, outputPath, session, speechEngine, context, index + ':' + part);
+      alignment = await this.runSpeechEngine(inputPath, outputPath, session, speechEngine, context, index + ':' + part, synthesis);
     } catch (error) {
       if (speechEngine === 'system-tts' && this.settings.cleanupCache) await this.removeTempFile(outputPath);
       throw error;
@@ -6276,20 +6355,20 @@ class CosyVoiceReaderPlugin extends Plugin {
     return promise;
   }
 
-  runSpeechEngine(inputPath, outputPath, session, speechEngine = normalizeSpeechEngine(this.settings.speechEngine), context = {}, partKey) {
+  runSpeechEngine(inputPath, outputPath, session, speechEngine = normalizeSpeechEngine(this.settings.speechEngine), context = {}, partKey, synthesis = session.synthesisSettings || this.settings) {
     if (speechEngine === 'byok-tts') return this.runByokTts(inputPath, outputPath, session);
     if (speechEngine === 'system-tts') return this.runSystemTts(inputPath, outputPath, session);
     if (speechEngine === 'edge-tts') {
-      return this.runEdgeTts(inputPath, outputPath, session);
+      return this.runEdgeTts(inputPath, outputPath, session, synthesis);
     }
     if (speechEngine === 'azure-speech') {
-      return this.runAzureSpeech(inputPath, outputPath, session, partKey);
+      return this.runAzureSpeech(inputPath, outputPath, session, partKey, synthesis);
     }
     if (speechEngine === 'openrouter-tts') {
-      return this.runOpenRouterTts(inputPath, outputPath, session, context, partKey);
+      return this.runOpenRouterTts(inputPath, outputPath, session, context, partKey, synthesis);
     }
     if (speechEngine === 'mimo-tts') {
-      return this.runMimoTts(inputPath, outputPath, session, partKey);
+      return this.runMimoTts(inputPath, outputPath, session, partKey, synthesis);
     }
 
     return this.runCosyVoice(inputPath, outputPath, session);
@@ -6321,14 +6400,14 @@ class CosyVoiceReaderPlugin extends Plugin {
     return this.systemVoicePromise;
   }
 
-  async runSystemTts(inputPath, outputPath, session) {
+  async runSystemTts(inputPath, outputPath, session, voice = session.systemVoice) {
     if (!this.isActive(session)) throw systemSpeechError('stopped');
     const controller = new AbortController();
     session.systemSpeechControllers.add(controller);
     try {
       const voices = await this.loadSystemSpeechVoices();
       if (!this.isActive(session) || controller.signal.aborted) throw systemSpeechError('stopped');
-      return await synthesizeSystemSpeech({ inputPath, outputPath, voice: session.systemVoice, voices, signal: controller.signal });
+      return await synthesizeSystemSpeech({ inputPath, outputPath, voice, voices, signal: controller.signal });
     } catch (error) {
       if (this.settings.settingsLanguage === 'chinese') {
         const messages = {
@@ -6431,8 +6510,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     });
   }
 
-  runEdgeTts(inputPath, outputPath, session) {
-    const settings = session.synthesisSettings || this.settings;
+  runEdgeTts(inputPath, outputPath, session, settings = session.synthesisSettings || this.settings) {
     const args = buildEdgeTtsArgs(inputPath, outputPath, settings);
     const executable = normalizeEdgeTtsExecutable(settings.edgeTtsExecutable);
 
@@ -6789,8 +6867,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     });
   }
 
-  async runAzureSpeech(inputPath, outputPath, session, partKey) {
-    const settings = session.synthesisSettings || this.settings;
+  async runAzureSpeech(inputPath, outputPath, session, partKey, settings = session.synthesisSettings || this.settings) {
     const [text, subscriptionKey] = await Promise.all([
       fs.promises.readFile(inputPath, 'utf8'),
       this.readAzureSpeechKey(settings),
@@ -6861,8 +6938,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     }
   }
 
-  async runMimoTts(inputPath, outputPath, session, partKey) {
-    const settings = session.synthesisSettings || this.settings;
+  async runMimoTts(inputPath, outputPath, session, partKey, settings = session.synthesisSettings || this.settings) {
     if (settings.mimoConsent !== true) throw new Error('MiMo online processing consent is required.');
     const apiKey = normalizeCredentialSource(settings.mimoCredentialSource) === 'obsidian-secret'
       ? await this.readObsidianSecret(settings.mimoSecretName, 'MiMo API')
@@ -6883,8 +6959,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     });
   }
 
-  async runOpenRouterTts(inputPath, outputPath, session, context = {}, partKey) {
-    const settings = session.synthesisSettings || this.settings;
+  async runOpenRouterTts(inputPath, outputPath, session, context = {}, partKey, settings = session.synthesisSettings || this.settings) {
     const [text, apiKey] = await Promise.all([
       fs.promises.readFile(inputPath, 'utf8'),
       this.readOpenRouterKey(settings),
@@ -9245,7 +9320,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
 
     if (customProfile) {
     new Setting(containerEl).setName(zhReading ? '表格朗读策略' : 'Table reading')
-      .setDesc(zhReading ? '智能模式跳过较长且数字密集的表格，保留标题、小表及文字表。PDF 只过滤能可靠识别的带标题数字表格；无法确定时保留。选中的 HTML 表格仍完整提取。' : 'Smart mode skips long numeric tables, retaining captions, small tables and text tables. PDF filtering requires a recognizable caption and numeric rows; uncertain content is retained. Selected HTML tables are preserved.')
+      .setDesc(zhReading ? '智能模式跳过长数字表，保留标题、小表及文字表。PDF 有明确表题和单元格边界时按行朗读；不确定时保留原文。选中的 HTML 表格仍完整提取。' : 'Smart mode skips long numeric tables, retaining captions, small tables and text tables. PDF tables with clear captions and cell boundaries are read by row. Uncertain text and selected HTML tables are preserved.')
       .addDropdown(dropdown => dropdown.addOption('smart',zhReading ? '智能：跳过长数字表格' : 'Smart: skip long numeric tables')
         .addOption('all',zhReading ? '完整朗读表格' : 'Read all tables').addOption('skip',zhReading ? '跳过所有已识别表格' : 'Skip all recognized tables')
         .setValue(academicOptions(this.plugin.settings).academicTableMode).onChange(async value => { this.plugin.settings.academicTableMode=value; await saveAcademic(); }));

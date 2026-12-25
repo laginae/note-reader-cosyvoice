@@ -88,6 +88,8 @@ class NativeReaderToolbar {
       const option = node(this.speed, 'option'); option.value = String(value); option.textContent = `${value}x`;
     }
     this.speed.addEventListener('change', () => this.action(() => plugin.setPlaybackSpeed(Number(this.speed.value))));
+    this.voice = this.button(controls, 'speech', ['Choose voice', '选择音色'], () => plugin.openVoiceMenu(this.voice));
+    this.voice.setAttribute('aria-haspopup', 'menu');
     this.locate = this.button(controls, 'corner-up-left', ['Locate current reading', '定位正在朗读的位置'], () => plugin.locateCurrentReading(view));
     this.follow = this.button(controls, 'move-vertical', ['Auto-follow', '自动跟随'], () => toggleFollowing(plugin, kindFor(plugin, view)));
     this.outlineButton = this.button(controls, 'list-tree', ['Outline', '大纲'], () => {
@@ -163,7 +165,8 @@ class NativeReaderToolbar {
     const compact = width < 362;
     move(this.previous, compact ? this.overflowSeek : row, compact ? this.seekGroup : this.seekHome);
     move(this.next, compact ? this.overflowSeek : row, compact ? null : this.status);
-    move(this.speed, width < 300 ? this.more : row, width < 300 ? this.volume : this.locate);
+    move(this.voice, width < 480 ? this.more : row, width < 480 ? this.volume : this.locate);
+    move(this.speed, width < 300 ? this.more : row, width < 300 || width >= 480 ? this.voice : this.locate);
   }
   t(en, zh) { return translate(this.plugin.settings.settingsLanguage, en, zh); }
   action(action) { return this.plugin.runUserAction('Reading toolbar', action); }
@@ -305,6 +308,9 @@ class NativeReaderToolbar {
     this.progress.removeAttribute('title');
     this.progress.setAttribute('aria-label', `${this.t('Overall progress', '整体进度')} - ${progressHint}`);
     this.speed.setAttribute('aria-label', this.t('Playback speed', '播放倍速'));
+    this.voice.disabled = Boolean(exporting || session?.settingsPreview || session?.kind === 'voice-preview');
+    const voiceName = this.plugin.toolbarVoiceName?.();
+    if (voiceName) this.voice.setAttribute('aria-label', this.t('Choose voice', '选择音色') + ': ' + voiceName);
     if (this.root.ownerDocument.activeElement !== this.speed) {
       const value = String(this.plugin.settings.playbackSpeed || 1);
       if (![...this.speed.options].some(option => option.value === value)) { const option = node(this.speed, 'option'); option.value = value; option.textContent = `${value}x`; }

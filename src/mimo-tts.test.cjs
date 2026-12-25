@@ -27,6 +27,7 @@ test('MiMo preserves target text in the assistant role, never in style instructi
     assert.equal(body.stream, false);
     assert.equal(body.provider, undefined);
     assert.match(body.messages[0].content, /1.25/);
+    assert.match(body.messages[0].content, /exactly once, in order/);
   }
 });
 

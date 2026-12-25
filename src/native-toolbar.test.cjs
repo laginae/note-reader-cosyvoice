@@ -7,8 +7,20 @@ new Function('require', 'module', 'exports', fs.readFileSync(`${__dirname}/nativ
   name => name === 'obsidian' ? { setIcon(node, icon) { node.dataset.icon = icon; }, Notice: class {} } : require(name), loaded, loaded.exports);
 const { NativeToolbarManager } = loaded.exports;
 const pluginModule = { exports: {} };
+let voiceItems;
+class VoiceMenu {
+  constructor() { voiceItems = []; }
+  addItem(build) {
+    const item = { setTitle(text){ this.text=text; return this; }, setChecked(value){ this.checked=value; return this; },
+      setIcon(){ return this; }, onClick(callback){ this.click=callback; return this; } };
+    build(item); voiceItems.push(item);
+  }
+  addSeparator() {}
+  showAtPosition() {}
+}
 new Function('require', 'module', 'exports', fs.readFileSync(`${__dirname}/../main.js`, 'utf8'))(
   name => name === 'obsidian' ? {
+    Menu: VoiceMenu,
     ...Object.fromEntries(['ItemView', 'MarkdownView', 'Modal', 'Plugin', 'PluginSettingTab', 'Notice', 'Setting'].map(key => [key, class {}])),
     setIcon() {}, normalizePath: value => value,
   } : require(name), pluginModule, pluginModule.exports);
@@ -119,6 +131,52 @@ function fixture() {
     change: value => { text = value; }, setMode: value => { mode = value; } };
 }
 
+test('voice picker works while paused, keeps prepared work unchanged and moves into More without losing focus', async () => {
+  const { plugin, toolbar, manager, dom } = fixture();
+  try {
+    let writes=0;
+    Object.assign(plugin,{openVoiceMenu:PluginClass.prototype.openVoiceMenu,toolbarVoiceName:PluginClass.prototype.toolbarVoiceName,
+      saveSettings:async()=>{writes++;},renderReaderViews:()=>toolbar.render()});
+    Object.assign(plugin.settings,{speechEngine:'mimo-tts',mimoVoice:'Mia',settingsLanguage:'chinese'});
+    const snapshot={...plugin.settings};
+    plugin.activeSession={kind:'text',chunks:['Sample.'],speechEngine:'mimo-tts',synthesisSettings:snapshot};
+    plugin.readerState={isPaused:true,canPause:true};
+    toolbar.render(); toolbar.fitWidth(850);
+    assert.equal(toolbar.speed.nextElementSibling,toolbar.voice);
+    assert.match(toolbar.voice.getAttribute('aria-label'),/选择音色.*Mia/);
+    toolbar.voice.click(); assert.equal(voiceItems.filter(i=>i.checked).length,1);
+    await voiceItems.find(i=>i.text.startsWith('Chloe')).click();
+    assert.equal(plugin.settings.mimoVoice,'Chloe'); assert.equal(snapshot.mimoVoice,'Mia');
+    assert.equal(plugin.activeSession.synthesisSettings.mimoVoice,'Chloe'); assert.equal(writes,1);
+    assert.ok(plugin.readerState.isPaused);
+    toolbar.voice.focus(); toolbar.fitWidth(350);
+    assert.equal(toolbar.voice.parentElement,toolbar.more); assert.equal(dom.window.document.activeElement,toolbar.moreButton);
+    toolbar.fitWidth(810); assert.equal(toolbar.speed.nextElementSibling,toolbar.voice);
+    plugin.settings.speechEngine='byok-tts';
+    await voiceItems.find(i=>i.text.startsWith('Milo')).click();
+    assert.equal(writes,1);
+    toolbar.voice.click(); assert.deepEqual(voiceItems.map(i=>i.text),['音色设置']);
+    plugin.activeSession.kind='audio-export'; toolbar.render(); assert.equal(toolbar.voice.disabled,true);
+  } finally { manager.destroy(); dom.window.close(); }
+});
+
+test('voice menu does not mutate the old model or retain a failed preference write', async () => {
+  const { plugin, toolbar, manager, dom } = fixture();
+  try {
+    Object.assign(plugin,{openVoiceMenu:PluginClass.prototype.openVoiceMenu,saveSettings:async()=>{throw new Error('offline');}});
+    Object.assign(plugin.settings,{speechEngine:'mimo-tts',mimoVoice:'Mia'});
+    toolbar.voice.click();
+    await assert.rejects(voiceItems.find(i=>i.text.startsWith('Milo')).click(),/offline/);
+    assert.equal(plugin.settings.mimoVoice,'Mia');
+    plugin.settings.speechEngine='system-tts';
+    let resolve;
+    plugin.loadSystemSpeechVoices=()=>new Promise(r=>{resolve=r;});
+    const oldMenu=voiceItems, pending=plugin.openVoiceMenu(toolbar.voice);
+    plugin.settings.speechEngine='byok-tts'; resolve([{id:'demo',name:'Example'}]); await pending;
+    assert.equal(voiceItems,oldMenu);
+  } finally { manager.destroy(); dom.window.close(); }
+});
+
 test('ElevenLabs toolbar estimates use the session model and normal synthesis speed', () => {
   const { plugin, toolbar, manager, dom } = fixture();
   plugin.settings.speed = 2;
@@ -180,7 +238,8 @@ test('narrow pane moves the same seek buttons into More and restores them on wid
   t.fitWidth(268); assert.ok(t.more.contains(t.speed));
   t.fitWidth(910); assert.equal(t.more.contains(t.back),false); assert.ok(t.seekHome.contains(t.forward));
   assert.equal(t.previous.nextElementSibling,t.seekHome); assert.equal(t.seekHome.nextElementSibling,t.next);
-  assert.equal(t.speed.nextElementSibling,t.locate);
+  assert.equal(t.speed.nextElementSibling,t.voice);
+  assert.equal(t.voice.nextElementSibling,t.locate);
   f.manager.destroy(); f.dom.window.close();
 });
 
@@ -189,7 +248,8 @@ test('locate toolbar action is available for reading but not export and follows 
   let count = 0; plugin.locateCurrentReading = () => count++;
   assert.equal(toolbar.locate.disabled, true);
   assert.equal(toolbar.locate.dataset.icon, 'corner-up-left');
-  assert.equal(toolbar.speed.nextElementSibling, toolbar.locate);
+  assert.equal(toolbar.speed.nextElementSibling, toolbar.voice);
+  assert.equal(toolbar.voice.nextElementSibling, toolbar.locate);
   assert.equal(toolbar.locate.nextElementSibling, toolbar.follow);
   assert.equal(toolbar.follow.nextElementSibling, toolbar.outlineButton);
   plugin.activeSession = { chunks: ['Public text.'] }; toolbar.render();

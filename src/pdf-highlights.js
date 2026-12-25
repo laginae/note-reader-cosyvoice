@@ -83,7 +83,17 @@ function finishPageLines(layout, lineNodes, clean, source, footnote, exact, sele
     layout.text = layout.lines.map(line => line.text).join('\n').replace(/([A-Za-z])-\n(?=[a-z])/g, '$1').trim();
   } else if (!exact && (source?.mathChanges?.length || ancillaryFilter || (source?.footnoteRegions?.length && source.footnoteMode !== 'inline'))) return null;
   if (source?.mathChanges?.length) {
-    layout.lines = layout.lines.map(line => ({ ...line, text: applyPdfMathChanges(line.text, source.mathChanges) }));
+    const projected = source.mathChanges.filter(change => change.paper);
+    const originalNodes = lineNodes.slice();
+    layout.lines = layout.lines.map((line,index,lines) => {
+      const row = projected.find(c=>c.y===line.y && c.xMin===line.xMin && c.source===line.text);
+      if (!row) return { ...line, text: applyPdfMathChanges(line.text, source.mathChanges) };
+      if (row.rect) {
+        const [left,bottom,right,top] = row.rect;
+        lineNodes[index] = lines.flatMap((l,i) => l.y>bottom && l.y<top && l.xMin>=left-2 && l.xMax<=right+2 ? originalNodes[i] : []);
+      }
+      return { ...line, text:row.text };
+    });
     layout.text = layout.lines.map(line => line.text).join('\n').replace(/([A-Za-z])-\n(?=[a-z])/g, '$1').trim();
   }
   const text = compact(clean(layout.text));

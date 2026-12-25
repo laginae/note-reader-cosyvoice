@@ -18,7 +18,7 @@ function extractPdfTextLayout(items, options) {
       layout.lines = [{ text: layout.text, xMin: x, xMax: x + item.width, y, height: item.height }];
     }
   }
-  return layout;
+  return require('./pdf-paper').separateAbstract(layout,items);
 }
 
 module.exports = { ...core, extractPdfTextLayout };

@@ -19,7 +19,8 @@ async function digest(value) {
 async function audioCacheKey(text, settings, context = {}, sourceText = text) {
   // Only synthesis-affecting configuration; never persist this preimage.
   const fields = Object.keys(settings).filter(key => /^(speechEngine|systemVoice|edgeTts|azure|openRouter|mimo|byok|remote|speed$|speechTerms|mathReadingLanguage|academic|scriptPath|speaker|reference)/.test(key));
-  return digest(['cozy-audio-v1', text, sourceText, canonical(Object.fromEntries(fields.map(key => [key, settings[key]]))),
+  const version = settings.speechEngine === 'mimo-tts' ? 'cozy-mimo-once-v2' : 'cozy-audio-v1';
+  return digest([version, text, sourceText, canonical(Object.fromEntries(fields.map(key => [key, settings[key]]))),
     canonical(settings.openRouterContext === true ? context : {})]);
 }
 function expired(row, now) {

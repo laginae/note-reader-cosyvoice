@@ -11,6 +11,29 @@ function fixture(before, formula, settings = {}) {
   assert.equal(JSON.stringify(items),original);
   return { changes, layout, speech:applyPdfMathChanges(layout.text,changes) };
 }
+test('only a raised, smaller parenthesized PDF label is passed to the formula reader as a superscript', () => {
+  const { mathSpeech } = require('@laginae/note-reader-core');
+  const item = (str, x, y, width, height, fontName) => ({ str, width, height, fontName, transform:[height,0,0,height,x,y] });
+  const base = item('v',130,700,7,12,'math'), lower = item('i',137,698,4,8,'math');
+  const upper = item('(j)',138,704,12,8,'math');
+  const speak = (tokens, settings = {}) => {
+    const items = [item('示例为',20,700,100,12,'body'), ...tokens, item('。',290,700,12,12,'body')];
+    const original = JSON.stringify(items), layout = extractPdfTextLayout(items,{viewport:{width:600,height:800}});
+    const changes = pdfMathChanges(layout,items,settings,{math:'CMMI10'});
+    assert.equal(JSON.stringify(items),original);
+    assert.ok(layout.text.includes('(j)'));
+    assert.deepEqual(changes.flatMap(change => change.omitted), []);
+    return applyPdfMathChanges(layout.text,changes);
+  };
+  const zh = { mathReadingLanguage:'chinese' };
+  assert.ok(speak([base,upper]).includes(mathSpeech('v^{(j)}', zh)));
+  assert.ok(speak([base,lower,upper]).includes(mathSpeech('v_i^{(j)}', zh)));
+  assert.ok(speak([base,item('(j)',137,704,12,8,'math'),item('i',138,698,4,8,'math')]).includes(mathSpeech('v^{(j)}_{i}', zh)));
+  for (const tokens of [[base,item('(j)',138,700,12,8,'math')], [base,item('(j)',138,704,12,12,'math')],
+    [item('v',130,700,7,12,'body'),item('(j)',138,704,12,8,'body')]]) {
+    assert.doesNotMatch(speak(tokens), /上标|次方/);
+  }
+});
 test('PDF bracket-only runs use local interval context and preserve original highlight source', () => {
   for (const [formula, expected] of [['[a,b]','a 到 b'],['(a,b)','a 到 b 的开区间'],['[-1,1)','负1 到 1，含 负1，不含 1']]) {
     const result = fixture('区间为',formula);

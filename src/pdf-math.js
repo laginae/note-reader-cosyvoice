@@ -138,11 +138,19 @@ function pdfMathChanges(layout, items, settings = {}, names = {}, encodingContex
     // Text-layer selections can expose one shared fallback font. Recover short
     // script labels only from their smaller size and proximity to a math atom.
     mapped.forEach((token, i) => {
-      const previous = mapped[i - 1];
+      let previous = mapped[i - 1];
       const label = token.item.str.trim();
       const shortMark = options.academicMathStyle === 'concise' && /^(?:[*∗⋆⊤′″]|'{1,2})$/.test(label);
-      if (!previous || label.length > 12 || (!shortMark && !/^[A-Za-z0-9]+(?:\s*[,+−-]\s*[A-Za-z0-9]+)*$/.test(label))) return;
+      if (!previous || label.length > 12) return;
+      const parenthesized = options.academicMathStyle === 'concise' && /^\(\s*(?:[A-Za-zα-ωΑ-Ω]|\d+)\s*\)$/u.test(token.speechText.normalize('NFKC'));
+      // Either script may come first in the text layer; use the shared baseline.
+      const anchor = previous.script && mapped[i - 2];
+      if (anchor && ((parenthesized && previous.script === '_')
+        || (previous.parenthesizedUpper && token.item.transform[5] < anchor.item.transform[5]))) previous = anchor;
+      if (!parenthesized && !shortMark && !/^[A-Za-z0-9]+(?:\s*[,+−-]\s*[A-Za-z0-9]+)*$/.test(label)) return;
       const base = previous.item, script = token.item;
+      if (parenthesized && (!previous.math || !/^[A-Za-zα-ωΑ-Ω]$/u.test(previous.speechText.normalize('NFKC'))
+        || script.transform[5] <= base.transform[5])) return;
       const baseHeight = Math.abs(base.height || base.transform[3]);
       const scriptHeight = Math.abs(script.height || script.transform[3]);
       const gap = script.transform[4] - base.transform[4] - Math.abs(base.width);
@@ -152,6 +160,7 @@ function pdfMathChanges(layout, items, settings = {}, names = {}, encodingContex
         previous.math = true;
         token.math = true;
         token.script = script.transform[5] < base.transform[5] ? '_' : '^';
+        token.parenthesizedUpper = parenthesized;
       }
     });
     // Shared fallback fonts also hide operators and script digits. Join them
@@ -256,6 +265,8 @@ function pdfMathChanges(layout, items, settings = {}, names = {}, encodingContex
     if (row.display) block.push(row);
   }
   finishBlock();
+  const { markNumberedDisplays, addProseRuns } = require('./pdf-numbered-displays');
+  markNumberedDisplays(rows, height, options, complex, layout);
   // Prefer the same line or preceding prose. A page starting with formulas
   // uses the following prose; formula glyphs alone do not identify a language.
   let context = '';
@@ -274,6 +285,7 @@ function pdfMathChanges(layout, items, settings = {}, names = {}, encodingContex
     const { line, mapped } = row;
     const runs = [];
     for (const token of mapped) {
+      if (token.start >= row.labelStart) continue;
       if (!token.math) continue;
       const last = runs.at(-1);
       if (last && !line.text.slice(last.end, token.start).trim()) last.end = token.end;
@@ -295,6 +307,8 @@ function pdfMathChanges(layout, items, settings = {}, names = {}, encodingContex
       run.speech = spoken;
       return true;
     });
+    if (row.labelStart != null) selected.push({ start: row.labelStart, end: line.text.length, speech: '' });
+    if (options.academicMathStyle === 'concise' && !row.skipDisplay) addProseRuns(line, selected);
     if (!selected.length) continue;
     const notice = row.continuation ? '' : omission('formula', options, row.noticeContext);
     let text = '', offset = 0;
