@@ -9,6 +9,7 @@ const { isElevenLabsModel } = require('./openrouter-elevenlabs');
 const { getHtmlReaderDocument } = require('./html-text');
 const { captureHtmlOutline, htmlSectionText } = require('./html-outline');
 const { playbackStatusText } = require('./preparation-status');
+const { practiceScope } = require('./practice-ui');
 const { bindOverallSeek, paintPrepared } = require('./overall-seek');
 const { bindPdfPlaybackKeys, plainPlaybackKey } = require('./playback-keyboard');
 const { renderBufferingHint } = require('./buffering-hint');
@@ -118,7 +119,10 @@ class NativeReaderToolbar {
     this.more = node(this.root, 'div', 'note-reader-native-options'); this.more.hidden = true;
     this.activeScopeHome = node(this.more, 'div', 'note-reader-native-scope');
     this.scope = node(this.scopeHome, 'select');
-    this.scope.addEventListener('change', () => this.render());
+    this.scope.addEventListener('change', () => {
+      if (plugin.nextPractice?.mode === 'selection' && this.scope.value !== 'selection') plugin.nextPractice = null;
+      this.render();
+    });
     for (const [value, en, zh] of [['entire', this.isWeb || this.isHtml ? 'Entire page' : this.isPdf ? 'Entire PDF' : 'Entire note', this.isWeb || this.isHtml ? '整个页面' : this.isPdf ? '整篇 PDF' : '整篇笔记'], ['selection', 'Selection only', '仅选中文字'], ['from-selection', 'From selection', '从选中位置']]) {
       const option = node(this.scope, 'option'); option.value = value; this.labels.push([option, en, zh, 'text']);
     }
@@ -127,6 +131,7 @@ class NativeReaderToolbar {
     }
     this.readScope = this.button(this.more, 'play', ['Read selected scope', '朗读所选范围'], () => this.read(this.scope.value));
     this.overflowSeek = node(this.more, 'div', 'note-reader-native-seek');
+    this.practice = this.button(this.more, 'repeat', ['Shadowing', '跟读模式'], () => plugin.openPractice());
     this.replay = this.button(this.more, 'repeat-1', ['Replay current sentence', '重听本句'], () => plugin.replayReading());
     this.previousSentence = this.button(this.more, 'step-back', ['Replay previous sentence', '重听上一句'], () => plugin.replayReading(true));
     this.more.appendChild(this.chatButton);
@@ -291,6 +296,10 @@ class NativeReaderToolbar {
     this.play.disabled = Boolean(exporting || (session && !state.canPause));
     this.stop.disabled = !state.canStop || exporting;
     const replay = this.plugin.replayTarget?.();
+    const practice = this.plugin.practiceStatus?.();
+    this.practice.disabled = !!session && !session.practice;
+    this.practice.setAttribute('aria-pressed', String(!!practice));
+    this.practice.classList.toggle('is-active', !!practice);
     this.replay.hidden = !replay;
     this.previousSentence.hidden = !this.plugin.replayTarget?.(true);
     if (replay && !replay.sentence) this.replay.setAttribute('aria-label',this.t('Replay current audio part','重听当前小段'));
@@ -321,6 +330,7 @@ class NativeReaderToolbar {
     this.heading.setAttribute('aria-label', this.t('Outline section', '大纲章节'));
     if (this.heading.options[0]) this.heading.options[0].textContent = this.t('Choose a heading', '选择章节');
     this.scope.setAttribute('aria-label', this.t('Reading scope', '朗读范围'));
+    practiceScope(this.scope, !session && this.plugin.nextPractice?.mode === 'selection');
     const scopeLabel = this.scope.value === 'selection' ? this.t('Read selected text', '朗读选中文字')
       : this.scope.value === 'from-selection' ? this.t('Read from selection', '从选中位置开始朗读')
       : this.scope.value === 'glossary' ? this.t('Read glossary only (whole PDF)', '仅朗读术语表（整篇 PDF）')
@@ -348,7 +358,7 @@ class NativeReaderToolbar {
     const source = session?.markdownSource, ranges = source && source.filePath === this.view.file?.path
       ? currentPlaybackRanges(this.plugin, session) : [];
     const current = ranges.length ? [...(this.entries || [])].reverse().find(heading => heading.from <= ranges[0].from) : null;
-    const status = state.error || (session ? readingStatus(playbackStatusText(state, this.plugin.settings.settingsLanguage, exporting), session.sourceLabel, current?.title) : '');
+    const status = state.error || [practice, session && readingStatus(playbackStatusText(state, this.plugin.settings.settingsLanguage, exporting), session.sourceLabel, current?.title)].filter(Boolean).join(' · ');
     if (this.status.textContent !== status) {
       this.status.textContent = status;
       this.status.title = status;

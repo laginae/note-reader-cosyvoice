@@ -466,6 +466,90 @@ test('replay uses exact sentence times, then audio-part start without a seek int
   assert.equal(requests.size,0);
 });
 
+function shadowingFixture(t, chunks, mode, gap=0) {
+  const { plugin:p, session:s } = fixture(chunks, { continuous:true, prefetch:1 });
+  p.nextPractice = {mode,gap};
+  s.selectionOnly = mode === 'selection';
+  const requests = [], plays = [], original = global.Audio;
+  delete p.playPreparedAudio;
+  p.renderReaderViews = () => {};
+  p.createPlayableAudioSource = async value => ({url:value.url,release(){}});
+  p.queuePrepareChunk = async text => { requests.push(text); return {url:'audio-'+requests.length}; };
+  global.Audio = class {
+    constructor(){ this.currentTime=0; this.duration=4; }
+    play(){ this.ended=this.paused=false; plays.push(this.src);this.onplaying?.();return Promise.resolve(); }
+    pause(){ this.paused=true;this.onpause?.(); }
+    load(){} removeAttribute(){}
+  };
+  t.after(()=>{ global.Audio=original; s.practice?.binding?.dispose(); });
+  const end = async () => {
+    const a=p.currentAudio;
+    assert.ok(a);
+    a.ended=true; a.currentTime=a.duration; a.onended(); await tick();
+  };
+  return { p, s, requests, plays, end };
+}
+
+test('shadowing splits before synthesis, reuses audio for all passes, then resets',async t=>{
+  const {p,s,requests,plays,end}=shadowingFixture(t,['Try again. Well done!'],'3');
+  const run=p.runSpeechSession(s); await tick();
+  for (let i=0;i<6;i++) {
+    assert.equal(s.practice.pass,1+i%3);
+    await end();
+  }
+  await run;
+  assert.deepEqual(requests,['Try again.', 'Well done!']);
+  assert.deepEqual(plays,['audio-1','audio-1','audio-1','audio-2','audio-2','audio-2']);
+  assert.equal(p.readerState.phase,'complete');
+  assert.equal(p.practiceStatus(),'');
+});
+
+test('a selection loop reuses the original plan across segments and can be disabled',async t=>{
+  const {p,s,requests,plays,end}=shadowingFixture(t,['First example.','Next example.'],'selection');
+  const run=p.runSpeechSession(s); await tick();
+  await end(); await end();
+  assert.equal(s.practice.selectionPass,2);
+  s.practice.configure({mode:'off'});
+  await end(); await end(); await run;
+  assert.equal(requests.length,2);
+  assert.deepEqual(plays,['audio-1','audio-2','audio-1','audio-2']);
+});
+
+test('a missing part ends selection replay without a replacement request',async t=>{
+  const {p,s,requests,end}=shadowingFixture(t,['Public sample.'],'selection');
+  const run=p.runSpeechSession(s); await tick();
+  s.preparationPool.clear();
+  await end();await run;
+  assert.equal(requests.length,1);
+  assert.match(notices.at(-1),/without resynthesizing|未重新合成/);
+});
+
+test('pause freezes the practice gap and stop cannot revive the old player',async t=>{
+  const {p,s,requests,plays,end}=shadowingFixture(t,['First example. Second example.'],'loop','match');
+  const run=p.runSpeechSession(s); await tick(); await end();
+  assert.equal(s.practice.waiting,true);
+  await p.pauseOrResume();
+  assert.equal(s.practice.delay.paused,true);
+  await p.pauseOrResume();
+  assert.equal(s.practice.delay.paused,false);
+  await p.cancelSessionOperations(s);
+  await run;
+  assert.equal(s.practice.waiting,false);
+  assert.equal(plays.length,1);
+  assert.equal(requests.length,1);
+});
+
+test('switching on mid-play never replaces a buffered multi-sentence part',async t=>{
+  const {p,s,requests,plays,end}=shadowingFixture(t,['One. Two.'],'off');
+  const run=p.runSpeechSession(s);await tick();
+  s.practice.configure({mode:'loop',gap:0});
+  await end();
+  assert.deepEqual(plays,['audio-1','audio-1']);
+  s.practice.configure({mode:'off'});
+  await end();await run;
+  assert.deepEqual(requests,['One. Two.']);
+});
+
 test('Stop releases a pending synthesis wait even when the service does not respond', async () => {
   const { plugin, session, requests } = fixture();
   const run = plugin.runSpeechSession(session);

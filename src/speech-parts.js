@@ -6,12 +6,15 @@ const { applyTerms, fitSpeechParts } = require('./speech-options');
 const { splitContinuousParts } = require('./listening-buffer');
 const { splitBridge } = require('./adaptive-audio');
 const { paceParts } = require('./listening-comfort');
+const { practiceSentences } = require('@laginae/note-reader-core/practice');
 
 function makeParts(session, index, quick) {
   const text = session.chunks[index], settings = session.synthesisSettings || {};
   const changed = applyTerms(text, settings) !== text;
-  const opening = quick && !changed ? splitOpeningAudioParts(text, session.rapidQuickStart === true) : [text];
-  const continuous = session.bufferMode === 'continuous' && session.kind !== 'audio-export';
+  const practice = session.practice?.sentences && !session.settingsPreview && session.kind !== 'audio-export';
+  const opening = practice ? practiceSentences(text)
+    : quick && !changed ? splitOpeningAudioParts(text, session.rapidQuickStart === true) : [text];
+  const continuous = !practice && session.bufferMode === 'continuous' && session.kind !== 'audio-export';
   let grouped = continuous ? opening.flatMap(value => splitContinuousParts(value)) : opening;
   const limit = session.bridgeLimits?.[index];
   if (continuous && limit && !quick && !changed) {

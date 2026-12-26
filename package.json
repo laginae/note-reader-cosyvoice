@@ -1,6 +1,6 @@
 {
   "name": "note-reader-cosyvoice",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "private": true,
   "description": "Build and test tooling for the Cozy Read Aloud Obsidian plugin.",
   "scripts": {
@@ -13,7 +13,7 @@
     "pdfjs-dist": "6.4.299"
   },
   "dependencies": {
-    "@laginae/note-reader-core": "github:laginae/note-reader-core#f9bfe134a393958b9fe4331f6e6369f9653e9055",
+    "@laginae/note-reader-core": "github:laginae/note-reader-core#d3ccb9673989aaf6345a0bd56854e815e91c85ca",
     "@mozilla/readability": "0.6.0",
     "htmlparser2": "10.0.0",
     "pdf-lib": "1.17.1"

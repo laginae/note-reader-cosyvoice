@@ -131,6 +131,27 @@ function fixture() {
     change: value => { text = value; }, setMode: value => { mode = value; } };
 }
 
+test('shadowing stays in More, shows a count when armed, and is disabled for exports',()=>{
+  const { plugin, toolbar, manager, dom } = fixture();
+  try {
+    let opened=0;
+    plugin.openPractice=()=>{ opened++; };
+    assert.equal(toolbar.practice.parentElement,toolbar.more);
+    toolbar.practice.click(); assert.equal(opened,1);
+    plugin.nextPractice={mode:'selection'};
+    toolbar.render();assert.equal(toolbar.scope.value,'selection');
+    plugin.nextPractice=null;
+    toolbar.render();assert.equal(toolbar.scope.value,'entire');
+    plugin.settings.settingsLanguage='chinese';
+    plugin.practiceStatus=()=>'跟读 2/3';
+    toolbar.render();
+    assert.equal(toolbar.practice.getAttribute('aria-label'),'跟读模式');
+    assert.match(toolbar.status.textContent,/2\/3/);
+    plugin.activeSession={kind:'audio-export',chunks:[]};toolbar.render();
+    assert.equal(toolbar.practice.disabled,true);
+  } finally { manager.destroy(); dom.window.close(); }
+});
+
 test('voice picker works while paused, keeps prepared work unchanged and moves into More without losing focus', async () => {
   const { plugin, toolbar, manager, dom } = fixture();
   try {

@@ -174,6 +174,8 @@ Use pause/resume, playback speed, volume, segment navigation and seeking without
 
 **Change the voice.** In [2.0.2](docs/release-2.0.2.md), choose the speech icon next to playback speed, or open **More** in a narrow pane. Pick a preset for the current engine. Audio already playing or buffered keeps its voice; the next synthesis uses your new choice. For a custom API, open **Voice settings** to review the profile and confirm the new voice.
 
+**Practice speaking.** Open **More controls → Shadowing** before you start. Try **Each sentence: 3 plays** with **Match playback length** to leave yourself time to speak. To practice a whole passage, choose **Loop selection**, select the text and play it. [How repeats work](docs/release-2.1.0.md)
+
 **Keyboard playback:** In the PDF you are listening to, press **Space** to pause or resume, **Left Arrow** to go back five seconds, or **Right Arrow** to go forward five seconds. The toolbar can stay closed. Seeking while paused does not resume playback. During buffering, the arrows do not turn the page. Stop reading or switch to another file and the keys work as usual. Switch back to the PDF while its session is still active to use the shortcuts again.
 
 Open the reading toolbar or click a playback control to use **Left/Right Arrow** to move back/forward five seconds when audio is ready. This also works on the playback timelines and while paused. PDF search and forms, volume and speed controls, and modified key combinations keep their usual keys. In Markdown Reading view, playback shortcuts also work in the text while the toolbar is open; in Live Preview and Source mode they do not intercept typing.
@@ -685,6 +687,10 @@ Export processes exactly the displayed chunks in sequence and does not perform p
 When the `Voice Reader` control panel is focused, Space pauses or resumes reading, and Left Arrow or Right Arrow seek backward or forward in 5-second steps while audio is available.
 
 **Replay** is available in More controls, More actions and the command palette. Reliable cues allow replaying the current sentence and, if its audio and timing are available, the previous sentence. Without cues, replay returns to the current audio part's start. It does not guess sentence boundaries or resume paused playback.
+
+**Shadowing** is off by default and lasts for one reading. Open it from the same menus or the command palette. Loop the current sentence, play each sentence 2, 3 or 5 times in total, or loop a selection-only reading. Leave no gap, wait 1, 2 or 3 seconds, or match the playback length between passes. Choose **Off** to continue normally.
+
+Repeats reuse the audio. Starting in sentence mode can increase the number of initial synthesis requests. Buffered audio without reliable sentence timings and sentences split by length limits repeat by audio part. If any part of a selection is no longer available, the loop ends instead of sending the text again.
 
 Previous, Next and the overall slider preserve pause. While paused, an unprepared target waits for Resume before starting synthesis. Requests already sent are not recalled. Explicit commands like Read from this section still start playback.
 
