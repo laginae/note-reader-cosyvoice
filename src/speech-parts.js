@@ -25,7 +25,12 @@ function makeParts(session, index, quick) {
       if (next.length <= grouped.length + 1) grouped = next;
     }
   }
-  const parts = grouped.flatMap(value => fitSpeechParts(value, settings, session.speechPartLimit || 100000));
+  const parts = grouped.flatMap(value => {
+    const slices=fitSpeechParts(value, settings, session.speechPartLimit || 100000);
+    if (practice && slices.length>1) slices.forEach((slice,i)=>{slice.sliceNumber=(i+1)+'/'+slices.length;});
+    return slices;
+  });
+  if (practice) (session.practiceSlices ||= {})[index]=parts.map(p=>p.sliceNumber);
   if (settings.naturalPauses && session.kind !== 'audio-export' && !session.settingsPreview) {
     paceParts(parts, session.rhythm?.[index], session.speechPartLimit || 100000);
     (session.partGaps ||= {})[index] = parts.map(p => p.gap);

@@ -9,7 +9,7 @@ const { isElevenLabsModel } = require('./openrouter-elevenlabs');
 const { getHtmlReaderDocument } = require('./html-text');
 const { captureHtmlOutline, htmlSectionText } = require('./html-outline');
 const { playbackStatusText } = require('./preparation-status');
-const { practiceScope } = require('./practice-ui');
+const { practiceScope, practiceClock, renderPracticeStrip } = require('./practice-ui');
 const { bindOverallSeek, paintPrepared } = require('./overall-seek');
 const { bindPdfPlaybackKeys, plainPlaybackKey } = require('./playback-keyboard');
 const { renderBufferingHint } = require('./buffering-hint');
@@ -144,6 +144,7 @@ class NativeReaderToolbar {
     });
     this.button(this.more, 'panel-right', ['Reader controls', '朗读控制面板'], () => plugin.activateControlView());
     if (this.isPdf) this.button(this.more, 'scan-text', ['Preview the current PDF page for reading', '预览 PDF 本页朗读文本'], () => plugin.openPdfPagePreview(view));
+    if (this.isPdf) this.button(this.more,'text-select',['Preview selected PDF text','预览 PDF 选区朗读文本'],()=>plugin.openPdfPagePreview(view,true));
     this.exportButton = this.button(this.more, 'download', ['Export audio', '导出音频'], async () => {
       await plugin.app.workspace.revealLeaf(view.leaf); await plugin.exportCurrentFileAudio({ insertAfterExport: false });
     });
@@ -297,6 +298,7 @@ class NativeReaderToolbar {
     this.stop.disabled = !state.canStop || exporting;
     const replay = this.plugin.replayTarget?.();
     const practice = this.plugin.practiceStatus?.();
+    renderPracticeStrip(this.root,this.plugin,session?.practice,setIcon);
     this.practice.disabled = !!session && !session.practice;
     this.practice.setAttribute('aria-pressed', String(!!practice));
     this.practice.classList.toggle('is-active', !!practice);
@@ -354,7 +356,7 @@ class NativeReaderToolbar {
       (['system-tts', 'byok-tts'].includes(session?.speechEngine)
         || (session?.speechEngine === 'openrouter-tts' && isElevenLabsModel((session.synthesisSettings || this.plugin.settings).openRouterModel)))
         ? 1 : this.plugin.settings.speed, this.plugin.settings.playbackSpeed);
-    this.time.textContent = estimate ? `${this.t('Remaining ~', '剩余约 ')}${formatDuration(estimate.remaining)}` : session ? `${state.currentChunk || 0} / ${state.totalChunks || 0}` : '';
+    this.time.textContent = estimate ? practiceClock(session?.practice,this.plugin.settings.settingsLanguage==='chinese',this.t('Remaining ~', '剩余约 ')+formatDuration(estimate.remaining)) : session ? `${state.currentChunk || 0} / ${state.totalChunks || 0}` : '';
     const source = session?.markdownSource, ranges = source && source.filePath === this.view.file?.path
       ? currentPlaybackRanges(this.plugin, session) : [];
     const current = ranges.length ? [...(this.entries || [])].reverse().find(heading => heading.from <= ranges[0].from) : null;

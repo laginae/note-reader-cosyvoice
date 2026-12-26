@@ -5,6 +5,7 @@ const { pdfViewer } = require('./mini-outline-position');
 const { translate } = require('./i18n');
 const { applyTerms } = require('./speech-options');
 
+const { reviewRows,showReview } = require('./pdf-preview-details');
 const MAX_PREVIEW_CHARS = 12000;
 const MAX_INPUT_CHARS = 64000;
 
@@ -19,7 +20,23 @@ function pdfPagePreviewRequest(view) {
 async function readPdfPagePreview(plugin, request, extraction, isCurrent) {
   const { pageNumber, file } = request, { synthesisSettings: settings } = extraction;
   let body = '', notes = '', truncated = false;
+  const rows=[];
+  if (request.selection) {
+    const context=await plugin.withPdfSelectionMath(file,request.selection);
+    if (!isCurrent()) return null;
+    for (const page of context.selectionLayout) {
+      if (body.length>=MAX_PREVIEW_CHARS) {truncated=true;break;}
+      const raw=require('./pdf-selection').preparePdfSelection({selectionLayout:[page]},settings,changes=>{
+        if (rows.length<80) rows.push(...reviewRows(changes));
+      });
+      const part=applyTerms(plugin.prepareHtmlSpeechText(raw.slice(0,MAX_INPUT_CHARS)),settings);
+      body+=(body?'\n\n':'')+part;
+      if (body.length>MAX_PREVIEW_CHARS || raw.length>MAX_INPUT_CHARS) truncated=true;
+    }
+    return {body:body.slice(0,MAX_PREVIEW_CHARS).replace(/[\uD800-\uDBFF]$/,''),notes,truncated,rows};
+  }
   await plugin.extractPdfText(file, extraction, {
+    onReview:(changes,headers,tables)=>rows.push(...reviewRows(changes,headers,tables)),
     onlyPageNumber: pageNumber, collectText: false, reportProgress: false, isCurrent,
     onPageText: (text, page) => {
       if (!isCurrent() || page.pageNumber !== pageNumber || !text) return;
@@ -31,7 +48,7 @@ async function readPdfPagePreview(plugin, request, extraction, isCurrent) {
       else body += preview;
     },
   });
-  return isCurrent() ? { body, notes, truncated } : null;
+  return isCurrent() ? { body, notes, truncated, rows } : null;
 }
 
 class PdfPagePreviewModal extends Modal {
@@ -49,7 +66,7 @@ class PdfPagePreviewModal extends Modal {
   }
   onOpen() {
     this.modalEl.classList.add('note-reader-pdf-page-preview');
-    this.element('h2', this.t('PDF reading preview', 'PDF 本页朗读预览'));
+    this.element('h2', this.request.selection ? this.t('Selected PDF text','PDF 选区朗读预览') : this.t('PDF reading preview', 'PDF 本页朗读预览'));
     this.element('p', this.t(`Page ${this.request.pageNumber} · Local preview`, `第 ${this.request.pageNumber} 页 · 本机预览`));
     this.status = this.element('p', this.t('Extracting page text…', '正在提取本页文字…'));
     this.status.setAttribute('role', 'status');
@@ -64,13 +81,14 @@ class PdfPagePreviewModal extends Modal {
       const result = await readPdfPagePreview(this.plugin, this.request, this.extraction, isCurrent);
       if (this.closed) return;
       if (!result) { this.status.textContent = changed(); return; }
+      showReview(this.contentEl,result.rows,this.plugin.settings.settingsLanguage==='chinese');
       if (!result.body && !result.notes) {
-        this.status.textContent = this.t('No readable text on this page with the current settings.', '按当前设置，本页没有可读文字。');
+        this.status.textContent = this.t('No readable text. For scanned pages, use local OCR manually.', '当前范围没有可读文字。扫描页可手动使用本机 OCR。');
         return;
       }
       this.status.textContent = result.truncated ? this.t('Preview truncated.', '预览已截断。') : '';
       const fields = this.element('div'); fields.className = 'note-reader-pdf-page-preview-fields';
-      for (const [text, label] of [[result.body, this.t('Page text', '本页正文')], [result.notes, this.t('Footnotes', '脚注')]]) {
+      for (const [text, label] of [[result.body, this.request.selection ? this.t('Selection','选区') : this.t('Page text', '本页正文')], [result.notes, this.t('Footnotes', '脚注')]]) {
         if (!text) continue;
         const field = this.element('label', label, fields), value = this.element('textarea', '', field);
         value.value = text; value.readOnly = true; value.rows = result.body && result.notes ? 6 : 12;
@@ -87,6 +105,8 @@ class PdfPagePreviewModal extends Modal {
       this.extraction.pdfLoadingTask = null;
       void Promise.resolve().then(() => task.destroy?.()).catch(() => {});
     }
+    this.request.selection = null;
+    this.extraction = null;
     this.contentEl.replaceChildren();
     if (this.plugin.pdfPagePreviewModal === this) this.plugin.pdfPagePreviewModal = null;
   }

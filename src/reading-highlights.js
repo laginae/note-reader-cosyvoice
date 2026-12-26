@@ -4,13 +4,7 @@ function normalizeReadingHighlight(value) {
   return ['off', 'segment', 'sentence'].includes(value) ? value : 'sentence';
 }
 
-function sentenceRanges(text) {
-  text = String(text || '');
-  if (!text.trim()) return [];
-  if (typeof Intl.Segmenter !== 'function') return [{ start: 0, end: text.length }];
-  return Array.from(new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(text),
-    item => ({ start: item.index, end: item.index + item.segment.length }));
-}
+const { sentenceRanges } = require('./semantic-chunker');
 
 function buildSentenceCues(text, words, duration) {
   if (!Array.isArray(words) || !words.length || !(duration > 0)) return [];

@@ -318,6 +318,7 @@ assert.deepStrictEqual(moduleObject.exports.__test.createDefaultSettings(), {
   floatingSeekButtons: false,
   floatingSpeedButtons: false,
   floatingRightClickVolume: false,
+  floatingExtra1:'', floatingExtra2:'', floatingExtra3:'', practicePreset:'',
   readingFloatingAction: 'selection',
   copilotChatEnabled: true,
   copilotChatFolder: '',

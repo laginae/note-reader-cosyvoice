@@ -1196,6 +1196,21 @@ input.cozy-rule-editor[type="text"] { width: 100%; min-width: 0; }
   position: absolute; bottom: 0; opacity: 0; visibility: hidden;
   pointer-events: none; transition: opacity 140ms ease-out;
 }
+.cozy-preview-text { width: 100%; resize: vertical; }
+.cozy-preview-changes { margin-block: 8px; font-size: var(--font-ui-small); }
+.cozy-preview-changes > div { margin-block: 6px; overflow-wrap: anywhere; color: var(--text-muted); }
+.cozy-preview-changes summary { cursor: pointer; }
+.cozy-practice-strip {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: 4px; max-width: 100%; margin: 4px 0; color: var(--text-accent);
+  font-size: var(--font-ui-small); font-variant-numeric: tabular-nums;
+}
+.cozy-practice-strip[hidden] { display: none !important; }
+.cozy-practice-strip > span { min-width: 4ch; text-align: center; }
+.cozy-practice-strip .clickable-icon { flex: 0 0 30px; height: 30px; justify-content: center; }
+.cozy-practice-strip .clickable-icon:focus-visible { outline: 2px solid var(--interactive-accent); }
+.cozy-practice-strip .clickable-icon:disabled { opacity: .38; }
+body.is-mobile .cozy-practice-strip .clickable-icon { flex-basis: 44px; height: 44px; }
 .cozy-floating-stop-slot { left: 0; }
 .cozy-floating-stop-slot, .cozy-floating-speed-slot { bottom: 100%; padding-bottom: 8px; }
 .cozy-floating-slower-slot, .cozy-floating-back-slot { right: 100%; padding-right: 8px; }

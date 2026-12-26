@@ -44,6 +44,38 @@ test('floating control allocates no UI or observers unless opted in and a readin
   assert.equal(f.first.containerEl.classList.contains('cozy-playback-host'),false);
   assert.equal(f.counts().calls,0);
 });
+test('visible errors suppress service request details and absolute locations',()=>{
+  const {readerMessage}=require('../src/reader-message');
+  assert.equal(readerMessage('Audio is not ready.'),'Audio is not ready.');
+  const safe=readerMessage('HTTP 403: https://invalid.example/test?sample=value');
+  assert.match(safe,/403/);
+  assert.doesNotMatch(safe,/sample|invalid/);
+  assert.doesNotMatch(readerMessage('Cannot open /opt/samples/clip.wav'),/clip/);
+});
+
+test('extra controls are opt-in, unique and scoped to the active session', async t=>{
+  const f=fixture();t.after(f.cleanup);
+  const config=f.plugin.settings;
+  config.floatingPauseButton=true;
+  f.plugin.locateCurrentReading=()=>{f.locates=(f.locates||0)+1;};
+  f.active(1);
+  const floating=f.controls.floating;
+  assert.equal(floating.extraSlots.length,0);
+  Object.assign(config,{floatingExtra1:'locate',floatingExtra2:'locate',floatingExtra3:'constructor'});
+  floating.layout();
+  assert.equal(floating.extraSlots.length,1);
+  const {button}=floating.extraSlots[0];
+  assert.equal(button.dataset.icon,'locate');
+  button.click();await tick();assert.equal(f.locates,1);
+  button.dispatchEvent(new f.dom.window.MouseEvent('pointerdown',{button:0}));
+  f.active(2);
+  button.dispatchEvent(new f.dom.window.MouseEvent('click',{detail:1}));
+  await tick();assert.equal(f.locates,1);
+  config.floatingExtra1=config.floatingExtra2='';
+  floating.layout();assert.equal(button.isConnected,false);
+  assert.equal(f.counts().calls,0);
+});
+
 test('speed controls are opt-in, step playback by 0.25x and clamp without synthesis or pause', async t => {
   const f = fixture(); t.after(f.cleanup); const rates = [];
   f.plugin.settings.playbackSpeed = 1;

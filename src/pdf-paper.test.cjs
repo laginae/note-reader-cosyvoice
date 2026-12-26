@@ -87,6 +87,17 @@ test('drawn column boundaries restore rows, preserve captions, and honor repeate
   entries.splice(-4);
   assert.equal(format({}),layout.text);
 });
+test('a two-page table never pulls cells from the other page into a partial selection',()=>{
+  const first=grid(),second=grid();
+  const settings={academicTableRepeatHeaders:false};
+  const before=first.layout.text.slice(first.layout.text.indexOf('Paper'));
+  const after=second.layout.text.slice(0,second.layout.text.indexOf('Pencil')).trimEnd();
+  assert.equal(first.format(settings,before),before);
+  assert.equal(second.format(settings,after),after);
+  const full=first.format(settings)+'\n'+second.format(settings);
+  assert.equal((full.match(/Table columns:/g)||[]).length,2);
+  assert.equal((full.match(/Row 2\./g)||[]).length,2);
+});
 test('a missing interior ruling extends the centered cell across rows',()=>{
   const {format}=grid(true);
   const s=format({academicTableRepeatHeaders:false});

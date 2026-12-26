@@ -504,6 +504,23 @@ test('shadowing splits before synthesis, reuses audio for all passes, then reset
   assert.equal(p.practiceStatus(),'');
 });
 
+test('practice stepping, gap skip and exit preserve prepared audio', async t=>{
+  const {p,s,requests,end}=shadowingFixture(t,['Read the value of x. Then listen.'],'3',2);
+  const run=p.runSpeechSession(s);await tick();
+  const owner=s.practice;
+  assert.equal(p.practiceStep(-1),null);
+  await end(); p.practiceAction('skip',owner);await tick();
+  assert.equal(owner.pass,2);
+  p.practiceAction('next',owner);await tick();
+  p.currentAudio.onloadedmetadata();await tick();
+  assert.equal(s.currentPartIndex,1);
+  p.practiceAction('prev',owner);await tick();
+  p.currentAudio.onloadedmetadata();await tick();
+  assert.equal(s.currentPartIndex,0);
+  p.practiceAction('exit',owner);await end();await end();await run;
+  assert.equal(requests.length,2);
+});
+
 test('a selection loop reuses the original plan across segments and can be disabled',async t=>{
   const {p,s,requests,plays,end}=shadowingFixture(t,['First example.','Next example.'],'selection');
   const run=p.runSpeechSession(s); await tick();

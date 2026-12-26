@@ -2,6 +2,43 @@
 
 const OBSTACLES = '.status-bar,.mobile-navbar,.mobile-toolbar,.mobile-bottom-bar,.note-reader-mobile-dock,.note-reader-native-toolbar,.pdf-toolbar,.view-header,.cozy-mini-panel';
 
+const EXTRAS = {
+  replay:['repeat-1','Replay sentence or part','重听本句或小段'],
+  locate:['locate','Locate reading','定位朗读位置'],
+  prev:['skip-back','Previous segment','上一段'],
+  next:['skip-forward','Next segment','下一段'],
+  practice:['repeat','Shadowing','跟读模式'],
+  skip:['fast-forward','Skip practice gap','跳过跟读间隔'],
+  exit:['circle-x','Exit shadowing','退出跟读'],
+};
+function selectedExtras(settings) {
+  return [...new Set([1,2,3].map(i=>settings['floatingExtra'+i]).filter(id=>Object.hasOwn(EXTRAS,id)))];
+}
+function extraAction(p,id,execute=false) {
+  const mobile = typeof p.moveChunk==='function';
+  const practice=mobile ? p.practice : p.activeSession?.practice;
+  let available=false, run;
+  if (id==='practice') {
+    available=!!practice; run=()=>p.openPractice();
+  } else if (id==='replay') {
+    available=mobile ? p.canReplay?.() : p.replayTarget?.();
+    run=()=>mobile ? p.replayPart() : p.replayReading();
+  } else if (id==='prev' || id==='next') {
+    const delta=id==='prev'?-1:1;
+    available=mobile ? p.queue?.items?.[p.queue.currentIndex+delta] :
+      (delta<0 ? p.readerState?.canPreviousChunk : p.readerState?.canNextChunk);
+    run=()=>mobile ? p.moveChunk(delta) : p.jumpToAdjacentChunk(delta);
+  } else if (id==='locate') {
+    available=mobile ? p.followSession?.() : p.locateCurrentReading;
+    run=()=>p.locateCurrentReading();
+  } else if (id==='skip' || id==='exit') {
+    available=id==='exit' ? practice && practice.mode!=='off' : practice?.waiting && !p.pauseRequested;
+    run=()=>p.practiceAction(id,practice);
+  }
+  if (available && execute) return run();
+  return !!available;
+}
+
 class PlaybackControls {
   constructor(plugin, adapter, setIcon) {
     this.plugin = plugin; this.adapter = adapter; this.setIcon = setIcon; this.buttons = new Set(); this.views = [];
@@ -31,7 +68,17 @@ class PlaybackControls {
       event.stopPropagation();
       const expected = event.detail ? pointerSession : undefined; pointerSession = undefined;
       if (this.destroyed || !this.buttons.has(button) || !button.isConnected) return;
-      if (rate) void this.changeRate(action === 'slower' ? -0.25 : 0.25, expected);
+      if (Object.hasOwn(EXTRAS,action)) {
+        const state=this.state();
+        if (state.active && !this.stopping && (expected===undefined || state.session===expected)
+          && selectedExtras(this.plugin.settings).includes(action)) {
+          Promise.resolve().then(()=> {
+            if (!this.destroyed && this.state().session===state.session && this.state().active)
+              return extraAction(this.plugin,action,true);
+          }).catch(error=>this.adapter.playbackError?.(error));
+        }
+      }
+      else if (rate) void this.changeRate(action === 'slower' ? -0.25 : 0.25, expected);
       else if (seek) void this.seek(action === 'back' ? -5 : 5, expected);
       else if (action === 'stop') void this.stop(expected); else void this.toggle(expected);
     });
@@ -49,6 +96,13 @@ class PlaybackControls {
   paint(button, state) {
     const zh = this.plugin.settings.settingsLanguage === 'chinese';
     const action = button.dataset.playbackAction, stop = action === 'stop', seek = action === 'back' || action === 'forward';
+    if (Object.hasOwn(EXTRAS,action)) {
+      const [icon,en,cn]=EXTRAS[action];
+      if (button.dataset.icon!==icon) { this.setIcon(button,icon); button.dataset.icon=icon; }
+      button.setAttribute('aria-label',zh?cn:en);
+      button.disabled=!state.active || !!this.stopping || !extraAction(this.plugin,action);
+      return;
+    }
     const rate = action === 'slower' || action === 'faster', speed = this.rateState(state), volume = this.volumeState(state);
     const rateLimited = rate && (action === 'slower' ? speed.value <= speed.min : speed.value >= speed.max);
     const limitLabel = !rateLimited ? '' : zh ? `，已达${action === 'slower' ? '最低' : '最高'}倍速` : `, ${action === 'slower' ? 'minimum' : 'maximum'} speed reached`;
@@ -219,7 +273,11 @@ class FloatingPauseButton {
       }
     }
     if (!stopEnabled && this.doc.activeElement === this.stopButton) this.button.focus({ preventScroll: true });
-    const enabled = stopEnabled || seekEnabled || speedEnabled;
+    for (const {slot,button} of this.extraSlots || []) {
+      slot.hidden=!this.extraFits;
+      if (slot.hidden && this.doc.activeElement===button) this.button.focus({preventScroll:true});
+    }
+    const enabled = stopEnabled || seekEnabled || speedEnabled || this.extraFits;
     const show = enabled && (this.touch || this.hovered || this.keyboardFocus);
     if (show || !enabled) { clearTimeout(this.hideTimer); this.hideTimer = null; }
     if (show || !enabled) this.root.classList.toggle('is-expanded', !!show);
@@ -256,7 +314,19 @@ class FloatingPauseButton {
     const safeBottom = parseFloat(style.scrollMarginBottom) || 0;
     const safeRight = parseFloat(style.scrollMarginRight) || 0;
     const left = Math.max(host.left, viewport?.offsetLeft || 0);
-    const seekRoom = (this.controls.plugin.settings.floatingSeekButtons === true || this.controls.plugin.settings.floatingSpeedButtons === true)
+    const extras=selectedExtras(this.controls.plugin.settings);
+    if (this.extraKey!==extras.join()) {
+      for (const {button,slot} of this.extraSlots || []) { this.controls.forget(button); slot.remove(); }
+      this.extraKey=extras.join();
+      this.extraSlots=extras.map((action,i)=>{
+        const slot=this.doc.createElement('div');
+        slot.className='cozy-floating-speed-slot cozy-extra-slot';
+        slot.style.setProperty('left',['0','calc(-100% - 8px)','calc(100% + 8px)'][i]);
+        this.root.append(slot);
+        return {slot,button:this.controls.button(slot,action)};
+      });
+    }
+    const seekRoom = (extras.length>1 || this.controls.plugin.settings.floatingSeekButtons === true || this.controls.plugin.settings.floatingSpeedButtons === true)
       && right - left - safeRight >= 3 * width + 40;
     // Reserve both side buttons before hover so the pause target never moves under the pointer.
     const reserve = seekRoom ? width + 8 : 0;
@@ -286,6 +356,14 @@ class FloatingPauseButton {
     const blocksSpeed = rect => rect.left < x + width + reserve + 4 && rect.right > x - reserve - 4
       && rect.top < stopBottom && rect.bottom > stopTop - 4;
     this.speedFits = seekRoom && stopTop >= top + 12 && !bars.some(blocksSpeed) && !(panel?.width && panel?.height && blocksSpeed(panel));
+    const rowAbove=this.speedFits && this.controls.plugin.settings.floatingSpeedButtons ||
+      this.stopFits && this.controls.plugin.settings.floatingStopButton!==false;
+    const extraBottom = rowAbove ? stopTop : stopBottom, extraTop=extraBottom-height-8;
+    const overlaps=rect=>rect.left<x+width+reserve+4 && rect.right>x-reserve-4
+      && rect.top<extraBottom && rect.bottom>extraTop-4;
+    this.extraFits=!!extras.length && (extras.length===1 || seekRoom) && extraTop>=top+12
+      && !bars.some(overlaps) && !(panel?.width && panel?.height && overlaps(panel));
+    for (const {slot} of this.extraSlots) slot.style.setProperty('bottom',rowAbove?'calc(200% + 8px)':'100%');
     this.updateVisibility();
   }
   destroy() {
@@ -297,7 +375,7 @@ class FloatingPauseButton {
     this.root.removeEventListener('pointerdown', this.pointer); this.root.removeEventListener('focusin', this.focus);
     this.root.removeEventListener('focusout', this.blur); this.root.removeEventListener('keydown', this.key);
     this.controls.forget(this.button); this.controls.forget(this.stopButton);
-    [...this.seekSlots, ...this.speedSlots].forEach(({ button }) => this.controls.forget(button)); this.root.remove();
+    [...this.seekSlots, ...this.speedSlots, ...(this.extraSlots||[])].forEach(({ button }) => this.controls.forget(button)); this.root.remove();
     if (this.ownedClass) this.host.classList.remove('cozy-playback-host');
   }
 }
@@ -341,6 +419,19 @@ function addFloatingPauseSetting(container, plugin, Setting) {
       plugin.settings.floatingRightClickVolume = value; plugin.miniOutline?.sync(); await plugin.saveSettings();
     }));
   volumeRow.settingEl.hidden = plugin.settings.floatingSpeedButtons !== true;
+  for (let i=1;i<=3;i++) {
+    const key='floatingExtra'+i;
+    new Setting(more).setName((zh?'附加按钮 ':'Extra button ')+i)
+      .addDropdown(drop=>{
+        drop.addOption('',zh?'不显示':'Hidden');
+        for (const [action,[,en,cn]] of Object.entries(EXTRAS)) drop.addOption(action,zh?cn:en);
+        drop.setValue(plugin.settings[key] || '').onChange(async value=>{
+          plugin.settings[key]=value;
+          plugin.miniOutline?.sync();
+          await plugin.saveSettings();
+        });
+      });
+  }
 }
 
 module.exports = { PlaybackControls, FloatingPauseButton, addFloatingPauseSetting };

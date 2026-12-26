@@ -54,8 +54,26 @@ test('the PDF preview extracts only the chosen page and reuses the formula and t
   assert.equal(text.readOnly, true);
   assert.match(text.value, /A generic equation follows\./);
   assert.match(text.value, /Formula\./);
+  assert.ok(modal.contentEl.querySelector('.cozy-preview-changes'));
   assert.match(text.value, /Ordinary ending\./);
   modal.close(); assert.equal(plugin.pdfPagePreviewModal, null);
+});
+
+test('selection preview only inspects the chosen range and never falls back to the page',async t=>{
+  const {plugin,view,pages}=setup(t);
+  plugin.getPdfSelectionForFile=()=>null;
+  plugin.openPdfPagePreview(view,true);
+  assert.ok(!plugin.pdfPagePreviewModal);
+  plugin.withPdfSelectionMath=async(_,c)=>c;
+  plugin.getPdfSelectionForFile=()=>({filePath:view.file.path,fileMtime:30,pageNumber:2,selectedText:'Public test.',
+    selectionLayout:[{pageNumber:2,viewport,items:[{str:'Public test.',width:82,height:10,transform:[10,0,0,10,20,300]}]}]});
+  plugin.openPdfPagePreview(view,true);
+  await tick();
+  const modal=plugin.pdfPagePreviewModal;
+  assert.equal(modal.contentEl.querySelector('textarea').value,'Public test.');
+  assert.deepEqual(pages,[]);
+  modal.close();
+  assert.equal(modal.request.selection,null);
 });
 
 test('a high page number never scans preceding pages except the configured header samples', async t => {

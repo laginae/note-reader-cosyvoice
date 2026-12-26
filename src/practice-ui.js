@@ -15,13 +15,15 @@ function practiceLabel(practice, zh) {
   if (!practice || practice.mode === 'off') return '';
   if (practice.mode === 'selection') return (practice.waiting ? (zh ? '跟读间隔 ' : 'Gap ')
     : (zh ? '选区循环 ' : 'Selection loop ')) + (practice.selectionPass || 1);
-  const part = practice.unit && !practice.binding?.hasCues && practice.multi;
+  const part = practice.slice || (practice.unit && !practice.binding?.hasCues && practice.multi);
   const unit = practice.waiting ? (zh ? '跟读间隔' : 'Gap') : part ? (zh ? '小段' : 'Part') : (zh ? '跟读' : 'Practice');
-  return unit + ' ' + (practice.pass || 1) + '/' + (practice.mode === 'loop' ? '∞' : practice.mode);
+  const prefix = practice.slice ? (zh ? '小段 ' : 'Part ') + practice.slice + ' · ' : '';
+  return prefix + (practice.slice && !practice.waiting ? (zh ? '跟读' : 'Practice') : unit) + ' ' + (practice.pass || 1) + '/' + (practice.mode === 'loop' ? '∞' : practice.mode);
 }
 
-function setUnit(practice, text) {
+function setUnit(practice, text, slice = null) {
   if (!practice) return;
+  practice.slice = slice;
   practice.unit = text;
   practice.multi = practice.sentences && practiceSentences(text).length > 1;
 }
@@ -46,7 +48,10 @@ function showPractice(plugin, current, refresh, Modal, Setting) {
   const owner = current(), initial = owner || plugin.nextPractice;
   const zh = plugin.settings.settingsLanguage === 'chinese';
   const t = (en, cn) => zh ? cn : en;
-  let mode = initial?.mode || 'off', gap = initial?.gap ?? '1';
+  const saved = plugin.settings.practicePreset;
+  let remember = !!saved;
+  const preset = !owner && !initial && saved ? saved.split(':') : [];
+  let mode = initial?.mode || preset[0] || 'off', gap = initial?.gap ?? preset[1] ?? '1';
   const modal = new Modal(plugin.app);
   modal.onOpen = () => {
     modal.titleEl.setText(t('Shadowing', '跟读模式'));
@@ -74,7 +79,13 @@ function showPractice(plugin, current, refresh, Modal, Setting) {
       drop.addOption('match',t('Match playback length', '与朗读时长相同'))
         .setValue(gap).setDisabled(mode === 'off').onChange(value => { gap = value; });
     });
-    const note = plugin.settings.speechEngine === 'system'
+    new Setting(root).setName(t('Remember practice options', '记住跟读选项')).setDesc(t(
+      'Recall repeats and pause when opening this dialog. Never auto-start or save selections.',
+      '只记住次数与间隔，打开面板时可复用；不自动开启或保存选区。'))
+      .addToggle(toggle=>toggle.setValue(remember).onChange(value=>{ remember=value; }));
+    const localFile = ['system-tts','local-cosyvoice'].includes(plugin.settings.speechEngine);
+    const note = localFile ? t('Repeats play the prepared local audio.', '重复时复用已生成的本机音频。')
+      : plugin.settings.speechEngine === 'system'
       ? t('The system voice reads each pass. This does not call an online engine in the plugin.',
         '系统语音每遍由设备重新朗读，不调用插件的在线接口。')
       : t(
@@ -84,9 +95,14 @@ function showPractice(plugin, current, refresh, Modal, Setting) {
       .addButton(button => button.setButtonText(t('Apply','应用')).setCta().onClick(() => {
         modal.close();
         if (current() !== owner) return;
+        const choice = !remember ? '' : (['2','3','5','loop'].includes(mode) ? mode : 'off') + ':' + gap;
+        if (choice !== (saved || '')) {
+          plugin.settings.practicePreset=choice;
+          void plugin.saveSettings().catch(()=>{ plugin.settings.practicePreset=saved; });
+        }
         if (owner) {
           owner.configure({ mode, gap });
-          setUnit(owner, owner.unit);
+          setUnit(owner, owner.unit, owner.slice);
         } else plugin.nextPractice = mode === 'off' ? null : { mode, gap };
         refresh();
       }));
@@ -94,4 +110,60 @@ function showPractice(plugin, current, refresh, Modal, Setting) {
   modal.open();
 }
 
-module.exports = { beginPractice, practiceLabel, setUnit, missingSelection, showPractice, practiceScope };
+function practiceClock(p, zh, normal) {
+  if (!p || p.mode === 'off') return normal;
+  if (p.mode === 'selection' || p.mode === 'loop') return practiceLabel(p,zh);
+  return (zh ? '原文' : 'Text: ') + normal;
+}
+
+// Use stable nodes throughout a gap so that a progress tick cannot steal focus.
+function renderPracticeStrip(root, plugin, p, setIcon) {
+  if (!root) return;
+  if (!p || p.mode === 'off') {
+    if (root.practiceRow) { root.practiceRow.hidden=true; root.practiceRow.owner=null; }
+    return;
+  }
+  const zh = plugin.settings.settingsLanguage === 'chinese';
+  const make = (parent,tag) => {
+    if (parent.createEl) return parent.createEl(tag);
+    const el=parent.ownerDocument.createElement(tag); parent.appendChild(el); return el;
+  };
+  let row=root.practiceRow;
+  if (!row) {
+    row=root.practiceRow=make(root,'div');
+    row.className='cozy-practice-strip';
+    const actions=root.querySelector?.('.cozy-mobile-actions');
+    if (actions?.parentElement===root) root.insertBefore(row,actions);
+    row.controls={};
+    for (const id of ['prev','toggle','next','counter','skip','exit']) {
+      const el=row.controls[id]=make(row,id==='counter'?'span':'button');
+      if (id==='counter') continue;
+      el.type='button'; el.className='clickable-icon';
+      let pressed;
+      el.addEventListener('pointerdown',()=>{pressed=row.owner;});
+      el.addEventListener('click',event=>{
+        const valid=!event.detail || !pressed || pressed===row.owner;
+        pressed=null;
+        if (valid && !row.hidden && !el.disabled) plugin.practiceAction(id,row.owner);
+      });
+    }
+  }
+  row.owner=p; row.hidden=false;
+  const b=row.controls;
+  const paint=(id,icon,en,cn,disabled=false)=>{
+    const el=b[id],label=zh?cn:en;
+    if (el.cozyIcon!==icon) { setIcon(el,icon); el.cozyIcon=icon; }
+    el.setAttribute('aria-label',label); el.disabled=disabled;
+  };
+  const prev=plugin.practiceStep(-1), next=plugin.practiceStep(1);
+  paint('prev','step-back',prev?'Previous sentence or part':'Previous audio unavailable',prev?'上一句或小段':'无可用的上一句音频',!prev);
+  paint('next','step-forward','Next sentence or part','下一句或小段',!next);
+  const paused=plugin.pauseRequested;
+  paint('toggle',paused?'play':'pause',paused?'Resume':'Pause',paused?'继续':'暂停');
+  paint('skip','fast-forward','Skip pause','跳过间隔',paused || !p.waiting);
+  paint('exit','x','Exit shadowing','退出跟读');
+  b.counter.textContent=p.mode==='selection' ? (zh?'第 '+p.selectionPass+' 遍':'Pass '+p.selectionPass)
+    : p.pass+'/'+(p.mode==='loop'?'∞':p.mode);
+}
+
+module.exports = { beginPractice, practiceLabel, setUnit, missingSelection, showPractice, practiceScope, practiceClock, renderPracticeStrip };

@@ -113,11 +113,12 @@ async function enrichPdfSelection(context, getPage, ops) {
   return { ...context, selectionLayout };
 }
 
-function preparePdfSelection(context, settings) {
+function preparePdfSelection(context, settings, onChanges) {
   if (!context.selectionLayout?.length) return normalizePdfSpeechText(context.selectedText);
   return context.selectionLayout.map(page => {
     const layout = extractPdfTextLayout(page.items, { viewport: page.viewport, singleColumn:page.singleColumn });
     const changes = selectedPageMathChanges(page, layout, settings);
+    onChanges?.(changes);
     return normalizePdfSpeechText(applyPdfMathChanges(layout.text, changes));
   }).join('\n\n');
 }

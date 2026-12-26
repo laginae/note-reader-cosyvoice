@@ -58,7 +58,7 @@ const { PdfOutlineModal, addPdfOutlineSettings } = require('./pdf-outline-ui');
 const { readerRange } = require('./reader-selection');
 const { getSpeechParts, planSpeechParts, adjacentSpeechPart, getSpeechPartTiming } = require('./speech-parts');
 const { bindPracticeAudio } = require('@laginae/note-reader-core/practice');
-const { beginPractice, practiceLabel, setUnit, missingSelection, showPractice } = require('./practice-ui');
+const { beginPractice, practiceLabel, setUnit, missingSelection, showPractice, practiceClock, renderPracticeStrip } = require('./practice-ui');
 const { preparationStatusText, playbackStatusText } = require('./preparation-status');
 const { ReadingWait, MANUAL_RETRY, supportedEngine: supportsReadingWait } = require('./reading-wait');
 const { renderReadingWait } = require('./reading-wait-ui');
@@ -1672,6 +1672,7 @@ function createDefaultSettings() {
     floatingSeekButtons: false,
     floatingSpeedButtons: false,
     floatingRightClickVolume: false,
+    floatingExtra1:'', floatingExtra2:'', floatingExtra3:'', practicePreset:'',
     readingFloatingAction: 'selection',
     ...ACADEMIC_DEFAULTS,
     readingProfile: 'everyday',
@@ -2637,6 +2638,16 @@ class CosyVoiceReaderPlugin extends Plugin {
       },
     });
     this.addCommand({
+      id:'preview-pdf-selection-speech',
+      name:translateInterface(this.settings.settingsLanguage,'Preview selected PDF text','预览 PDF 选区朗读文本'),
+      checkCallback:checking=>{
+        const view=this.app.workspace.activeLeaf?.view;
+        if (!isPdfFile(view?.file)) return false;
+        if (!checking) this.openPdfPagePreview(view,true);
+        return true;
+      },
+    });
+    this.addCommand({
       id: 'pdf-outline-bookmarks', name: 'PDF outline and bookmarks',
       checkCallback: checking => {
         const file = this.getCurrentReadableFile();
@@ -3065,6 +3076,35 @@ class CosyVoiceReaderPlugin extends Plugin {
     showPractice(this, () => this.activeSession?.practice, () => this.renderReaderViews(), Modal, ObsidianSetting);
   }
 
+  practiceStep(delta) {
+    const s=this.activeSession, p=s?.practice;
+    if (!p?.sentences || !this.currentAudio || s.seekTarget || Number.isInteger(s.requestedChunkIndex)) return null;
+    const cue=p.binding?.adjacent(delta);
+    if (cue) return {time:cue.time};
+    const other=adjacentSpeechPart(s,s.currentChunkIndex,s.currentPartIndex || 0,delta);
+    if (!other) return null;
+    const key=other.index+':'+other.part;
+    if ((p.cacheOnly || delta<0) && s.preparationPool?.state(key)!=='ready') return null;
+    return {...other,time:delta<0 ? s.lastSentenceTimes?.get(key) || 0 : 0};
+  }
+
+  practiceAction(id,owner) {
+    const s=this.activeSession;
+    if (!owner || owner!==s?.practice || owner.mode==='off') return;
+    if (id==='toggle') return this.pauseOrResume();
+    if (id==='exit') { owner.configure({mode:'off'}); this.renderReaderViews(); return; }
+    if (id==='skip') return owner.skipGap();
+    const target=this.practiceStep(id==='prev'?-1:1);
+    if (!target) return;
+    if (target.index===undefined) return this.seekCurrentAudioToTime(target.time);
+    s.requestedChunkIndex=target.index;
+    s.requestedPartIndex=target.part;
+    s.seekTarget=null;
+    s.pendingJump=target;
+    this.notifySessionNavigation(s);
+    this.currentAudio?.noteReaderCancel?.();
+  }
+
   practiceStatus() {
     return practiceLabel(this.activeSession ? this.activeSession.practice : this.nextPractice, this.settings.settingsLanguage === 'chinese');
   }
@@ -3402,7 +3442,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     const index = session.currentChunkIndex;
     if (!Number.isInteger(index)) return null;
     const sentence = audio?.noteReaderSessionId === session.id && audio.noteReaderChunkIndex === index
-      ? sentenceAtTime(audio.noteReaderSentenceCues, audio.currentTime) : null;
+      ? session.practice?.binding?.heldCue || sentenceAtTime(audio.noteReaderSentenceCues, audio.currentTime) : null;
     return { index, sentence };
   }
 
@@ -5323,12 +5363,20 @@ class CosyVoiceReaderPlugin extends Plugin {
     }
   }
 
-  openPdfPagePreview(view) {
+  openPdfPagePreview(view, selected=false) {
     const { pdfPagePreviewRequest, PdfPagePreviewModal } = require('./pdf-page-preview');
     const request = pdfPagePreviewRequest(view);
     if (!request) {
       new Notice(translateInterface(this.settings.settingsLanguage, 'The PDF page is not ready.', 'PDF 页面尚未就绪。'));
       return;
+    }
+    if (selected) {
+      const selection=this.getPdfSelectionForFile(request.file);
+      if (!selection?.selectionLayout?.length || selection.filePath!==request.path || selection.fileMtime!==getFileMtime(request.file)) {
+        new Notice(translateInterface(this.settings.settingsLanguage,'Select the text in this PDF again.','请在本 PDF 中重新选中文字。')); return;
+      }
+      request.selection=selection;
+      request.pageNumber=selection.pageNumber;
     }
     this.pdfPagePreviewModal?.close();
     this.pdfPagePreviewModal = new PdfPagePreviewModal(this, request);
@@ -5715,6 +5763,12 @@ class CosyVoiceReaderPlugin extends Plugin {
           }
           const spokenChanges = mergePaperChanges(pageLayout, paper, mathChanges, pageText);
           if (session.kind === 'pdf-progressive') session.pdfHighlightPages.get(pageNumber).mathChanges = spokenChanges;
+          if (options.onReview) {
+            const header = line => skipHeaders && ancillary.headers.some(region=>insidePdfRegion(line,region));
+            const tables = omittedRegions.filter(region=>!ancillary.headers.includes(region) && !ancillary.glossary.includes(region));
+            options.onReview(spokenChanges.filter(c=>pageText.includes(c.source)), ancillary.layout.lines.filter(header),
+              ancillary.layout.lines.filter(line=>tables.some(region=>insidePdfRegion(line,region))));
+          }
           pageText = normalizePdfSpeechText(applyPdfMathChanges(pageText, spokenChanges));
           noteText = normalizePdfSpeechText(applyPdfMathChanges(noteText, mathChanges));
           if (footnoteMode === 'after' && noteText) delayedNotes.push({ text: noteText, pageNumber });
@@ -5980,7 +6034,7 @@ class CosyVoiceReaderPlugin extends Plugin {
       planSpeechParts(session, index, foreground && !session.seekTarget);
       const key = `${index}:${part}`;
       if (foreground) pool.select(key);
-      if (session.practice?.replayingSelection && pool.state(key) !== 'ready') {
+      if (session.practice?.cacheOnly && pool.state(key) !== 'ready') {
         throw new Error(missingSelection(this.settings.settingsLanguage === 'chinese'));
       }
       return pool.get(key, async () => {
@@ -6001,7 +6055,7 @@ class CosyVoiceReaderPlugin extends Plugin {
       });
     };
     session.prepareAvailableChunks = () => {
-      if (!this.isActive(session) || session.resumePosition || session.practice?.replayingSelection
+      if (!this.isActive(session) || session.resumePosition || session.practice?.cacheOnly
         || session.practice?.mode === 'loop' || Number.isInteger(session.requestedChunkIndex)
         || session.seekTarget || this.pauseRequested || !Number.isInteger(session.prefetchBaseIndex)) {
         return;
@@ -6131,7 +6185,7 @@ class CosyVoiceReaderPlugin extends Plugin {
           session.seekTarget = session.pendingJump;
           session.pendingJump = null;
         }
-        setUnit(session.practice, getSpeechParts(session,index)[part]);
+        setUnit(session.practice, getSpeechParts(session,index)[part],session.practiceSlices?.[index]?.[part]);
         await this.playPreparedAudio(prepared, session, index, session.totalChunks, part);
         this.bufferingHint.stop(session);
 
@@ -6146,6 +6200,7 @@ class CosyVoiceReaderPlugin extends Plugin {
           if (index === session.chunks.length && session.practice?.mode === 'selection' && this.isActive(session)) {
             const ready = () => session.chunks.every((_, i) => session.plannedAudioParts.has(i)
               && session.audioParts[i].every((__, p) => pool.state(i+':'+p) === 'ready'));
+            timings.suspend();
             const again = await session.practice.repeatSelection(ready,
               () => new Notice(missingSelection(this.settings.settingsLanguage === 'chinese')),
               () => this.setReaderState({ canPause:true }));
@@ -6176,7 +6231,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     } catch (error) {
       if (this.isActive(session)) {
         const message = session.kind === 'pdf-progressive'
-          ? getPdfExtractionErrorMessage(error)
+          ? messageFromError(getPdfExtractionErrorMessage(error))
           : messageFromError(error);
         session.previewResult = message;
         this.updateStatus(`${session.engineLabel} error`, {
@@ -7347,7 +7402,7 @@ class CosyVoiceReaderPlugin extends Plugin {
           if (!practiceAudio?.ended()) complete();
         };
         audio.onerror = () => {
-          finish(reject, new Error(`Unable to play ${prepared.outputPath}${describeMediaError(audio.error)}`));
+          finish(reject, new Error(`Unable to play the current audio part${describeMediaError(audio.error)}`));
         };
 
         if (session.seekTarget) {
@@ -7664,6 +7719,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     if (session?.practice?.waiting) {
       this.pauseRequested = !this.pauseRequested;
       session.practice.pause(this.pauseRequested);
+      if (this.pauseRequested) this.playbackTimings?.suspend();
       session.preparationPool?.pause(this.pauseRequested);
       this.updateStatus(this.pauseRequested ? 'CosyVoice paused' : 'CosyVoice playing', {
         canPause:true, isPaused:this.pauseRequested, phase:this.pauseRequested ? 'paused' : 'playing',
@@ -8176,6 +8232,7 @@ class CosyVoiceReaderView extends ItemView {
     const lang = settings.settingsLanguage, zh = lang === 'chinese', exporting = session?.kind === 'audio-export';
     const text = (el, value) => { if (el.textContent !== value) el.textContent = value; };
     const practice = plugin.practiceStatus?.();
+    renderPracticeStrip(r.header,plugin,session?.practice,setIcon);
     r.practice.disabled = !!session && !session.practice;
     r.practice.setAttribute('aria-pressed', String(!!practice));
     const label = [practice, playbackStatusText(state, lang, exporting)].filter(Boolean).join(' · ');
@@ -8212,7 +8269,7 @@ class CosyVoiceReaderView extends ItemView {
     r.totalTitle.hidden = r.total.hidden = r.remaining.hidden = !estimate; r.partial.hidden = !estimate?.partial;
     if (estimate) {
       text(r.total, formatDuration(estimate.total));
-      text(r.remaining, (zh ? '剩余约 ' : 'Remaining ~') + formatDuration(estimate.remaining));
+      text(r.remaining, practiceClock(session?.practice,zh,(zh ? '剩余约 ' : 'Remaining ~') + formatDuration(estimate.remaining)));
       r.remaining.title = (zh ? '预计总时长 ' : 'Estimated total ') + formatDuration(estimate.total)
         + (zh ? '，不含等待和暂停时间。' : '; excludes waits and pauses.');
     }
@@ -9635,9 +9692,5 @@ function messageFromError(error) {
     return 'unknown error';
   }
 
-  if (error.message) {
-    return String(error.message);
-  }
-
-  return String(error);
+  return require('./reader-message').readerMessage(error);
 }
