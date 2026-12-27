@@ -10,7 +10,7 @@ Select a passage to hear it read aloud, or pick a chapter from the mini outline 
 
 **Language:** English | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
-[New in 2.6.2](docs/release-2.6.2.md): Safer HTML parsing, tighter controls for local speech tools and more consistent mini outline controls. [Previous release](docs/release-2.6.1.md)
+[New in 2.6.3](docs/release-2.6.3.md): Cozy Read Aloud is now **CozyCat Read Aloud**. Update as usual to keep your settings. [Previous release](docs/release-2.6.2.md)
 
 ### Listen to a selection
 

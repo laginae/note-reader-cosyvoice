@@ -10,7 +10,7 @@
 
 **语言：** [English](README.md) | 简体中文 | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
-[2.6.2 更新说明](docs/release-2.6.2.md)：加强 HTML 解析和本地语音程序的安全检查，改进迷你目录的显示与操作。[上一版](docs/release-2.6.1.md)
+[2.6.3 更新说明](docs/release-2.6.3.md)：Cozy Read Aloud 更名为 **CozyCat Read Aloud**。直接更新即可保留原有设置，无需重装。[上一版](docs/release-2.6.2.md)
 
 ### 只听选中的一段
 
