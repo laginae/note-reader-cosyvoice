@@ -1668,6 +1668,7 @@ function createDefaultSettings() {
     readingContextMenu: true,
     readingFloatingToolbar: false,
     floatingPauseButton: false,
+    floatingButtonStyle: 'standard',
     floatingStopButton: true,
     floatingSeekButtons: false,
     floatingSpeedButtons: false,
@@ -2914,7 +2915,7 @@ class CosyVoiceReaderPlugin extends Plugin {
       (key) => !Object.prototype.hasOwnProperty.call(defaults, key)
     );
     const missingKnownSettings = Object.keys(defaults).some(
-      (key) => key !== 'readingProfile' && !Object.prototype.hasOwnProperty.call(source, key)
+      (key) => key !== 'readingProfile' && key !== 'floatingButtonStyle' && !Object.prototype.hasOwnProperty.call(source, key)
     );
     const hadAzureCredentialSource = Object.prototype.hasOwnProperty.call(source, 'azureSpeechCredentialSource');
     const hadOpenRouterCredentialSource = Object.prototype.hasOwnProperty.call(source, 'openRouterCredentialSource');
@@ -2922,6 +2923,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     normalizeComfort(this.settings);
     Object.assign(this.settings, storedReadingPreferences(source));
     Object.assign(this.settings, normalizeMiniSettings(this.settings));
+    this.settings.floatingButtonStyle = require('./cat-button').floatingStyle(this.settings.floatingButtonStyle);
     this.settings.ocrEnabled = this.settings.ocrEnabled === true;
     this.settings.ocrModel = this.settings.ocrModel === 'tiny' ? 'tiny' : 'small';
     this.settings.ocrExecutable = typeof this.settings.ocrExecutable === 'string' ? this.settings.ocrExecutable.trim().slice(0, 4096) : '';
@@ -2999,6 +3001,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     this.settings.readingFollow = this.settings.readingFollow === true;
     this.settings = selectKnownSettings(createDefaultSettings(), this.settings);
     Object.assign(this.settings, normalizeMiniSettings(this.settings));
+    this.settings.floatingButtonStyle = require('./cat-button').floatingStyle(this.settings.floatingButtonStyle);
     this.miniOutline?.sync();
     this.settings.persistentAudioCache = this.settings.persistentAudioCache === true;
     this.settings.openRouterContext = this.settings.openRouterContext === true;

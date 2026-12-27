@@ -10,7 +10,7 @@ Select a passage to hear it read aloud, or pick a chapter from the mini outline 
 
 **Language:** English | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
-[New in 2.4.0](docs/release-2.4.0.md): Move between practice sentences, skip a pause, or check the text of a PDF selection before reading.
+[New in 2.5.0](docs/release-2.5.0.md): Choose a static or animated orange cat for the floating pause and resume button.
 
 ### Reading toolbar and selected text
 
@@ -175,6 +175,8 @@ Use pause/resume, playback speed, volume, segment navigation and seeking without
 **Change the voice.** In [2.0.2](docs/release-2.0.2.md), choose the speech icon next to playback speed, or open **More** in a narrow pane. Pick a preset for the current engine. Audio already playing or buffered keeps its voice; the next synthesis uses your new choice. For a custom API, open **Voice settings** to review the profile and confirm the new voice.
 
 **Practice speaking.** Open **More controls → Shadowing** before you start. Try **Each sentence: 3 plays** with **Match playback length** to leave yourself time to speak. To practice a whole passage, choose **Loop selection**, select the text and play it. [How repeats work](docs/release-2.4.0.md)
+
+**An optional orange cat.** Turn on **Floating playback controls**, then open **More floating control options → Floating playback button style**. Choose **Orange cat · Static** or **Orange cat · Animated**. The cat listens with eyes closed and opens them when paused. The headphones stay still when reduced motion is enabled. The standard icon remains the default.
 
 **Practice without opening settings.** While shadowing, step between sentences or audio parts, pause, skip a wait or exit. Recalling the repeat count and pause is optional; a new reading never enters practice automatically. With floating controls enabled, pick up to three actions in **More floating control options**. Replay, Locate, Previous/Next segment and practice actions are available. The extra buttons stay hidden until selected or if space is tight.
 

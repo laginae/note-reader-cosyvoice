@@ -1,6 +1,6 @@
 {
   "name": "note-reader-cosyvoice",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
   "description": "Build and test tooling for the Cozy Read Aloud Obsidian plugin.",
   "scripts": {

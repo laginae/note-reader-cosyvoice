@@ -314,6 +314,7 @@ assert.deepStrictEqual(moduleObject.exports.__test.createDefaultSettings(), {
   readingContextMenu: true,
   readingFloatingToolbar: false,
   floatingPauseButton: false,
+  floatingButtonStyle: 'standard',
   floatingStopButton: true,
   floatingSeekButtons: false,
   floatingSpeedButtons: false,

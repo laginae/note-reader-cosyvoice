@@ -1,5 +1,6 @@
 'use strict';
 
+const { floatingStyle, floatingIconTarget } = require('./cat-button');
 const OBSTACLES = '.status-bar,.mobile-navbar,.mobile-toolbar,.mobile-bottom-bar,.note-reader-mobile-dock,.note-reader-native-toolbar,.pdf-toolbar,.view-header,.cozy-mini-panel';
 
 const EXTRAS = {
@@ -44,11 +45,12 @@ class PlaybackControls {
     this.plugin = plugin; this.adapter = adapter; this.setIcon = setIcon; this.buttons = new Set(); this.views = [];
   }
   state() { return this.adapter.playback?.() || { active: false, canToggle: false }; }
-  button(parent, action = 'toggle') {
+  button(parent, action = 'toggle', floating = false) {
     const button = parent.ownerDocument.createElement('button');
     const seek = action === 'back' || action === 'forward';
     const rate = action === 'slower' || action === 'faster';
     button.type = 'button'; button.className = `clickable-icon ${rate ? 'cozy-rate-control' : seek ? 'cozy-seek-control' : action === 'stop' ? 'cozy-stop-control' : 'cozy-pause-control'}`;
+    if (floating) button.classList.add('cozy-floating-playback');
     button.dataset.playbackAction = action; parent.append(button);
     let pointerSession, secondaryIntent;
     button.addEventListener('pointerdown', event => {
@@ -107,7 +109,11 @@ class PlaybackControls {
     const rateLimited = rate && (action === 'slower' ? speed.value <= speed.min : speed.value >= speed.max);
     const limitLabel = !rateLimited ? '' : zh ? `，已达${action === 'slower' ? '最低' : '最高'}倍速` : `, ${action === 'slower' ? 'minimum' : 'maximum'} speed reached`;
     const icon = rate ? (action === 'slower' ? 'minus' : 'plus') : seek ? (action === 'back' ? 'rotate-ccw' : 'rotate-cw') : stop ? 'square' : state.active && !state.paused ? 'pause' : 'play';
-    if (button.dataset.icon !== icon) { this.setIcon(button, icon); button.dataset.icon = icon; }
+    const target = button.classList.contains('cozy-floating-playback')
+      ? floatingIconTarget(button, this.plugin.settings.floatingButtonStyle,
+        state.paused ? 'paused' : state.preparing ? 'loading' : state.resting ? 'resting' : 'playing')
+      : button;
+    if (target.dataset.icon !== icon) { this.setIcon(target, icon); target.dataset.icon = icon; }
     const label = !state.active ? (zh ? '请先开始朗读' : 'Start reading first')
       : rate ? (zh ? `${action === 'slower' ? '减慢' : '加快'} 0.25x（当前 ${speed.value}x）` : `${action === 'slower' ? 'Slower' : 'Faster'} by 0.25x (current ${speed.value}x)`) + limitLabel
       : seek ? (!state.canSeek ? (zh ? '当前朗读不支持按秒跳转' : 'Seeking is unavailable for this reading')
@@ -221,7 +227,7 @@ class FloatingPauseButton {
     this.ownedClass = (!position || position === 'static') && !this.host.classList.contains('cozy-playback-host');
     if (this.ownedClass) this.host.classList.add('cozy-playback-host');
     this.root = this.doc.createElement('div'); this.root.className = 'cozy-floating-controls'; this.host.append(this.root);
-    this.button = controls.button(this.root); this.button.classList.add('cozy-floating-playback');
+    this.button = controls.button(this.root, 'toggle', true);
     this.stopSlot = this.doc.createElement('div'); this.stopSlot.className = 'cozy-floating-stop-slot'; this.root.append(this.stopSlot);
     this.stopButton = controls.button(this.stopSlot, 'stop'); this.stopButton.classList.add('cozy-floating-stop');
     this.seekSlots = ['back', 'forward'].map(action => {
@@ -393,6 +399,22 @@ function addFloatingPauseSetting(container, plugin, Setting) {
   const more = container.createEl('details', { cls: 'cozy-floating-settings' });
   more.hidden = plugin.settings.floatingPauseButton !== true;
   more.createEl('summary', { text: zh ? '更多悬浮按钮选项' : 'More floating control options' });
+  const styleRow = new Setting(more).setName(zh ? '悬浮播放按钮样式' : 'Floating playback button style');
+  const sample = styleRow.controlEl.createEl('span', { cls:'cozy-cat-sample' });
+  sample.setAttribute('aria-hidden','true');
+  const style = floatingStyle(plugin.settings.floatingButtonStyle);
+  floatingIconTarget(sample,style,'playing');
+  styleRow.addDropdown(drop => drop
+    .addOption('standard', zh ? '标准图标（默认）' : 'Standard icon (default)')
+    .addOption('cat-static', zh ? '小橘猫 · 静态' : 'Orange cat · Static')
+    .addOption('cat-animated', zh ? '小橘猫 · 动态' : 'Orange cat · Animated')
+    .setValue(style).onChange(async value => {
+      const next = floatingStyle(value);
+      plugin.settings.floatingButtonStyle = next;
+      floatingIconTarget(sample,next,'playing');
+      plugin.miniOutline?.sync();
+      await plugin.saveSettings();
+    }));
   new Setting(more).setName(zh ? '显示停止朗读按钮' : 'Show stop reading button')
     .setDesc(zh ? '在暂停／继续按钮上方提供停止朗读操作。鼠标悬停或键盘聚焦时显示，触屏端常显。'
       : 'Show Stop reading above pause/resume on hover or keyboard focus. Always visible on touch screens.')

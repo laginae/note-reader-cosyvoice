@@ -1228,6 +1228,7 @@ var require_settings_reset = __commonJS({
         "miniOutlinePlaybackDisplay",
         "miniOutlineCollapsedStyle",
         "floatingPauseButton",
+        "floatingButtonStyle",
         "floatingStopButton",
         "floatingSeekButtons",
         "floatingSpeedButtons",
@@ -1819,10 +1820,88 @@ var require_pronunciation2 = __commonJS({
   }
 });
 
+// src/cat-button.js
+var require_cat_button = __commonJS({
+  "src/cat-button.js"(exports2, module2) {
+    "use strict";
+    function floatingStyle(value) {
+      return value === "cat-static" || value === "cat-animated" ? value : "standard";
+    }
+    function catFace(doc) {
+      const ink = "#442831";
+      function node(parent, tag, attrs) {
+        const el = doc.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+        if (parent) parent.appendChild(el);
+        return el;
+      }
+      const face = node(null, "svg", {
+        viewBox: "0 0 64 64",
+        class: "cozy-cat-face",
+        "aria-hidden": "true",
+        focusable: "false",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round"
+      });
+      const path2 = (parent, d, fill, width = 0) => node(
+        parent,
+        "path",
+        { d, fill, stroke: width ? ink : "none", "stroke-width": width }
+      );
+      const band = "M7 35C7 -6 57 -6 57 35";
+      path2(face, band, "none", 8);
+      node(face, "path", { d: band, fill: "none", stroke: "#ff8071", "stroke-width": 3.4 });
+      path2(face, "M10 27Q7 8 12 8Q16 7 24 15Q32 13 40 15Q48 7 52 8Q57 8 54 27Q61 40 53 50Q46 59 32 59Q18 59 11 50Q3 40 10 27Z", "#ffb057", 3);
+      path2(face, "M13 23L12.5 13Q15 12 20 18Z M51 23L51.5 13Q49 12 44 18Z", "#ff8471");
+      path2(face, "M29 15.5Q32 15 35 15.5L34 23Q32 27 30 23Z M21 19L25 17L27 22Q26 26 23 23Z M43 19L39 17L37 22Q38 26 41 23Z", "#dc6728");
+      path2(face, "M14 48Q18 41 26 43Q32 37 38 43Q46 41 50 48Q45 57.5 32 57.5Q19 57.5 14 48Z", "#fff1d6");
+      path2(face, "M16 33Q20.5 39 25 33 M39 33Q43.5 39 48 33", "none", 3).setAttribute("class", "cozy-cat-listen");
+      const awake = node(face, "g", { class: "cozy-cat-awake" });
+      for (const x of [20.5, 43.5]) {
+        node(face, "ellipse", { cx: x, cy: 41, rx: 4, ry: 2, fill: "#f58357" });
+        node(awake, "ellipse", { cx: x, cy: 33, rx: 3.6, ry: 4.5, fill: ink });
+        node(awake, "circle", { cx: x - 1, cy: 31.5, r: 1.2, fill: "#fff" });
+      }
+      path2(face, "M29 40Q32 38.5 35 40Q35 42 32 43Q29 42 29 40Z", ink);
+      path2(face, "M25 45Q28 49 32 44Q36 49 39 45", "none", 2.35);
+      const pads = node(face, "g", { class: "cozy-cat-earphones" });
+      for (const x of [7, 57]) {
+        const pad = node(pads, "g", { transform: "rotate(" + (x < 32 ? 5 : -5) + " " + x + " 36)" });
+        node(pad, "rect", { x: x - 4.75, y: 25, width: 9.5, height: 22, rx: 4.6, fill: "#fa635e", stroke: ink, "stroke-width": 2.8 });
+        node(pad, "path", { d: "M" + (x - 1.5) + " 30v6", stroke: "#ffb5a0", "stroke-width": 2.1 });
+      }
+      return face;
+    }
+    function floatingIconTarget(button, value, phase) {
+      const style = floatingStyle(value);
+      if (style === "standard") {
+        if (button.dataset?.cozyCat) {
+          button.replaceChildren();
+          delete button.dataset.cozyCat;
+          delete button.dataset.catPhase;
+        }
+        return button;
+      }
+      if (!button.dataset.cozyCat) {
+        const badge = button.ownerDocument.createElement("span");
+        badge.className = "cozy-cat-action";
+        badge.setAttribute("aria-hidden", "true");
+        button.replaceChildren(catFace(button.ownerDocument), badge);
+        delete button.dataset.icon;
+      }
+      if (button.dataset.cozyCat !== style) button.dataset.cozyCat = style;
+      if (button.dataset.catPhase !== phase) button.dataset.catPhase = phase;
+      return button.lastElementChild;
+    }
+    module2.exports = { floatingStyle, floatingIconTarget };
+  }
+});
+
 // src/playback-controls.js
 var require_playback_controls = __commonJS({
   "src/playback-controls.js"(exports2, module2) {
     "use strict";
+    var { floatingStyle, floatingIconTarget } = require_cat_button();
     var OBSTACLES = ".status-bar,.mobile-navbar,.mobile-toolbar,.mobile-bottom-bar,.note-reader-mobile-dock,.note-reader-native-toolbar,.pdf-toolbar,.view-header,.cozy-mini-panel";
     var EXTRAS = {
       replay: ["repeat-1", "Replay sentence or part", "\u91CD\u542C\u672C\u53E5\u6216\u5C0F\u6BB5"],
@@ -1871,12 +1950,13 @@ var require_playback_controls = __commonJS({
       state() {
         return this.adapter.playback?.() || { active: false, canToggle: false };
       }
-      button(parent, action = "toggle") {
+      button(parent, action = "toggle", floating = false) {
         const button = parent.ownerDocument.createElement("button");
         const seek = action === "back" || action === "forward";
         const rate = action === "slower" || action === "faster";
         button.type = "button";
         button.className = `clickable-icon ${rate ? "cozy-rate-control" : seek ? "cozy-seek-control" : action === "stop" ? "cozy-stop-control" : "cozy-pause-control"}`;
+        if (floating) button.classList.add("cozy-floating-playback");
         button.dataset.playbackAction = action;
         parent.append(button);
         let pointerSession, secondaryIntent;
@@ -1949,9 +2029,14 @@ var require_playback_controls = __commonJS({
         const rateLimited = rate && (action === "slower" ? speed.value <= speed.min : speed.value >= speed.max);
         const limitLabel = !rateLimited ? "" : zh ? `\uFF0C\u5DF2\u8FBE${action === "slower" ? "\u6700\u4F4E" : "\u6700\u9AD8"}\u500D\u901F` : `, ${action === "slower" ? "minimum" : "maximum"} speed reached`;
         const icon = rate ? action === "slower" ? "minus" : "plus" : seek ? action === "back" ? "rotate-ccw" : "rotate-cw" : stop ? "square" : state.active && !state.paused ? "pause" : "play";
-        if (button.dataset.icon !== icon) {
-          this.setIcon(button, icon);
-          button.dataset.icon = icon;
+        const target = button.classList.contains("cozy-floating-playback") ? floatingIconTarget(
+          button,
+          this.plugin.settings.floatingButtonStyle,
+          state.paused ? "paused" : state.preparing ? "loading" : state.resting ? "resting" : "playing"
+        ) : button;
+        if (target.dataset.icon !== icon) {
+          this.setIcon(target, icon);
+          target.dataset.icon = icon;
         }
         const label = !state.active ? zh ? "\u8BF7\u5148\u5F00\u59CB\u6717\u8BFB" : "Start reading first" : rate ? (zh ? `${action === "slower" ? "\u51CF\u6162" : "\u52A0\u5FEB"} 0.25x\uFF08\u5F53\u524D ${speed.value}x\uFF09` : `${action === "slower" ? "Slower" : "Faster"} by 0.25x (current ${speed.value}x)`) + limitLabel : seek ? !state.canSeek ? zh ? "\u5F53\u524D\u6717\u8BFB\u4E0D\u652F\u6301\u6309\u79D2\u8DF3\u8F6C" : "Seeking is unavailable for this reading" : action === "back" ? zh ? "\u540E\u9000 5 \u79D2" : "Back 5 seconds" : zh ? "\u524D\u8FDB 5 \u79D2" : "Forward 5 seconds" : stop ? zh ? "\u505C\u6B62\u6717\u8BFB" : "Stop reading" : state.paused ? zh ? "\u7EE7\u7EED\u6717\u8BFB" : "Resume reading" : zh ? "\u6682\u505C\u6717\u8BFB" : "Pause reading";
         const dual = rate && state.active && this.plugin.settings.floatingRightClickVolume === true;
@@ -2095,8 +2180,7 @@ var require_playback_controls = __commonJS({
         this.root = this.doc.createElement("div");
         this.root.className = "cozy-floating-controls";
         this.host.append(this.root);
-        this.button = controls.button(this.root);
-        this.button.classList.add("cozy-floating-playback");
+        this.button = controls.button(this.root, "toggle", true);
         this.stopSlot = this.doc.createElement("div");
         this.stopSlot.className = "cozy-floating-stop-slot";
         this.root.append(this.stopSlot);
@@ -2311,6 +2395,18 @@ var require_playback_controls = __commonJS({
       const more = container.createEl("details", { cls: "cozy-floating-settings" });
       more.hidden = plugin.settings.floatingPauseButton !== true;
       more.createEl("summary", { text: zh ? "\u66F4\u591A\u60AC\u6D6E\u6309\u94AE\u9009\u9879" : "More floating control options" });
+      const styleRow = new Setting(more).setName(zh ? "\u60AC\u6D6E\u64AD\u653E\u6309\u94AE\u6837\u5F0F" : "Floating playback button style");
+      const sample = styleRow.controlEl.createEl("span", { cls: "cozy-cat-sample" });
+      sample.setAttribute("aria-hidden", "true");
+      const style = floatingStyle(plugin.settings.floatingButtonStyle);
+      floatingIconTarget(sample, style, "playing");
+      styleRow.addDropdown((drop) => drop.addOption("standard", zh ? "\u6807\u51C6\u56FE\u6807\uFF08\u9ED8\u8BA4\uFF09" : "Standard icon (default)").addOption("cat-static", zh ? "\u5C0F\u6A58\u732B \xB7 \u9759\u6001" : "Orange cat \xB7 Static").addOption("cat-animated", zh ? "\u5C0F\u6A58\u732B \xB7 \u52A8\u6001" : "Orange cat \xB7 Animated").setValue(style).onChange(async (value) => {
+        const next = floatingStyle(value);
+        plugin.settings.floatingButtonStyle = next;
+        floatingIconTarget(sample, next, "playing");
+        plugin.miniOutline?.sync();
+        await plugin.saveSettings();
+      }));
       new Setting(more).setName(zh ? "\u663E\u793A\u505C\u6B62\u6717\u8BFB\u6309\u94AE" : "Show stop reading button").setDesc(zh ? "\u5728\u6682\u505C\uFF0F\u7EE7\u7EED\u6309\u94AE\u4E0A\u65B9\u63D0\u4F9B\u505C\u6B62\u6717\u8BFB\u64CD\u4F5C\u3002\u9F20\u6807\u60AC\u505C\u6216\u952E\u76D8\u805A\u7126\u65F6\u663E\u793A\uFF0C\u89E6\u5C4F\u7AEF\u5E38\u663E\u3002" : "Show Stop reading above pause/resume on hover or keyboard focus. Always visible on touch screens.").addToggle((toggle) => toggle.setValue(plugin.settings.floatingStopButton !== false).onChange(async (value) => {
         plugin.settings.floatingStopButton = value;
         plugin.miniOutline?.sync();
@@ -21430,6 +21526,8 @@ var require_mini_outline_adapter = __commonJS({
           return {
             active,
             session,
+            preparing: state.preparationStatus === "loading" || ["synthesizing", "queued", "extracting PDF"].includes(state.phase),
+            resting: !!session?.practice?.waiting,
             paused: !!state.isPaused,
             canToggle: active && !!state.canPause,
             canStop: active && !!state.canStop,
@@ -47743,6 +47841,7 @@ function createDefaultSettings() {
     readingContextMenu: true,
     readingFloatingToolbar: false,
     floatingPauseButton: false,
+    floatingButtonStyle: "standard",
     floatingStopButton: true,
     floatingSeekButtons: false,
     floatingSpeedButtons: false,
@@ -48859,7 +48958,7 @@ var CosyVoiceReaderPlugin = class extends Plugin {
       (key) => !Object.prototype.hasOwnProperty.call(defaults, key)
     );
     const missingKnownSettings = Object.keys(defaults).some(
-      (key) => key !== "readingProfile" && !Object.prototype.hasOwnProperty.call(source, key)
+      (key) => key !== "readingProfile" && key !== "floatingButtonStyle" && !Object.prototype.hasOwnProperty.call(source, key)
     );
     const hadAzureCredentialSource = Object.prototype.hasOwnProperty.call(source, "azureSpeechCredentialSource");
     const hadOpenRouterCredentialSource = Object.prototype.hasOwnProperty.call(source, "openRouterCredentialSource");
@@ -48867,6 +48966,7 @@ var CosyVoiceReaderPlugin = class extends Plugin {
     normalizeComfort(this.settings);
     Object.assign(this.settings, storedReadingPreferences(source));
     Object.assign(this.settings, normalizeMiniSettings(this.settings));
+    this.settings.floatingButtonStyle = require_cat_button().floatingStyle(this.settings.floatingButtonStyle);
     this.settings.ocrEnabled = this.settings.ocrEnabled === true;
     this.settings.ocrModel = this.settings.ocrModel === "tiny" ? "tiny" : "small";
     this.settings.ocrExecutable = typeof this.settings.ocrExecutable === "string" ? this.settings.ocrExecutable.trim().slice(0, 4096) : "";
@@ -48938,6 +49038,7 @@ var CosyVoiceReaderPlugin = class extends Plugin {
     this.settings.readingFollow = this.settings.readingFollow === true;
     this.settings = selectKnownSettings(createDefaultSettings(), this.settings);
     Object.assign(this.settings, normalizeMiniSettings(this.settings));
+    this.settings.floatingButtonStyle = require_cat_button().floatingStyle(this.settings.floatingButtonStyle);
     this.miniOutline?.sync();
     this.settings.persistentAudioCache = this.settings.persistentAudioCache === true;
     this.settings.openRouterContext = this.settings.openRouterContext === true;

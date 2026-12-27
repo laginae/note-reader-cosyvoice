@@ -67,6 +67,29 @@ test('floating action hides immediately when disabled without discarding the sav
   await icon.control.change(true); assert.equal(action.control.value,'from-selection');
 });
 
+test('cat styles default to standard and can be previewed without starting playback',async t=>{
+  const f=fixture(false,{floatingPauseButton:true});t.after(()=>f.dom.window.close());
+  const choice=f.row('悬浮播放按钮样式');
+  assert.equal(choice.control.value,'standard');
+  assert.equal(f.container.querySelector('.cozy-cat-face'),null);
+  assert.deepEqual(Object.keys(choice.control.options),['standard','cat-static','cat-animated']);
+  assert.ok(f.container.querySelector('.cozy-floating-settings').contains(choice.settingEl));
+  await choice.control.change('cat-static');
+  const sample=choice.controlEl.querySelector('.cozy-cat-sample');
+  assert.equal(sample.dataset.cozyCat,'cat-static');
+  await choice.control.change('cat-animated');
+  assert.equal(sample.dataset.cozyCat,'cat-animated');
+  assert.equal(f.plugin.settings.floatingButtonStyle,'cat-animated');
+  assert.deepEqual(f.counts(),{saves:2,syncs:2});
+  await f.row('悬浮播放控制').control.change(false);
+  assert.equal(f.plugin.settings.floatingButtonStyle,'cat-animated');
+  const en=fixture(false,{...f.plugin.settings,settingsLanguage:'english'});
+  t.after(()=>en.dom.window.close());
+  assert.equal(en.row('Floating playback button style').control.value,'cat-animated');
+  await choice.control.change('standard');
+  assert.equal(sample.childElementCount,0);
+});
+
 test('independent pause button is opt-in and needs no Editing Toolbar plugin', async t=>{
   const f=fixture(false); t.after(()=>f.dom.window.close()); const row=f.row('悬浮播放控制');
   assert.equal(row.control.value,false); assert.notEqual(row.control.disabled,true);
