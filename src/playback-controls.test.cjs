@@ -75,6 +75,24 @@ test('only the floating button wears the cat; activity changes do not replace th
   assert.equal(f.controls.buttons.has(button),false);
 });
 
+test('full-body cat keeps both SVG layers opaque under icon dimming', t=>{
+  const f=fixture();t.after(f.cleanup);
+  const css=f.doc.createElement('style');
+  css.textContent='.clickable-icon svg {opacity:.85}'+require('node:fs').readFileSync(require('node:path').join(__dirname,'../styles.css'),'utf8');
+  f.doc.head.append(css);
+  Object.assign(f.plugin.settings,{floatingPauseButton:true,floatingButtonStyle:'cat-full'});
+  f.active(1,true);
+  const button=f.controls.floating.button;
+  for (const selector of ['.cozy-pet','.cozy-pet-portrait']) {
+    const style=f.dom.window.getComputedStyle(button.querySelector(selector));
+    assert.equal(style.opacity,'1',selector);
+    assert.equal(style.filter,'none',selector);
+  }
+  f.plugin.settings.floatingButtonStyle='cat-static';
+  f.controls.update();
+  assert.match(f.dom.window.getComputedStyle(button.querySelector('.cozy-cat-face')).filter,/drop-shadow/);
+});
+
 test('full pet keeps the action stable, exits without listeners and clamps its options',async t=>{
   const f=fixture();t.after(f.cleanup);
   Object.assign(f.plugin.settings,{floatingPauseButton:true,floatingButtonStyle:'cat-full',catSize:999,catDrag:true});

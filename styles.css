@@ -1253,6 +1253,14 @@ button[data-cozy-cat]:is(:hover,:focus-visible,.is-touch-control) > .cozy-cat-ac
 }
 @keyframes cozy-listen-wait { 0%, 100% { opacity:1; } 50% { opacity:.62; } }
 .cozy-pet svg.cozy-pet-portrait {width:52px; height:52px;}
+/* Obsidian dims nested icon SVGs separately, exposing the body through the face. */
+.cozy-floating-controls button.cozy-floating-playback[data-cozy-cat="cat-full"] {
+  background: transparent;
+}
+:is(.cozy-floating-playback, .cozy-cat-sample)[data-cozy-cat="cat-full"] :is(svg.cozy-pet, svg.cozy-pet-portrait) {
+  opacity: 1;
+  filter: none;
+}
 .cozy-floating-controls:has(> button.cozy-floating-playback[data-cozy-cat="cat-full"]),
 .cozy-floating-controls button.cozy-floating-playback.clickable-icon[data-cozy-cat="cat-full"],
 .cozy-quick button.cozy-tool[data-cozy-cat="cat-full"] {

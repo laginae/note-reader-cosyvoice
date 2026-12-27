@@ -10,7 +10,7 @@ Select a passage to hear it read aloud, or pick a chapter from the mini outline 
 
 **Language:** English | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
-[New in 2.6.0](docs/release-2.6.0.md): Full-body cat, natural pauses and a refreshable voice catalog.
+[2.6.1](docs/release-2.6.1.md) fixes the shadow on the full-body cat. [New in 2.6.0](docs/release-2.6.0.md): Full-body cat, natural pauses and a refreshable voice catalog.
 
 ### Reading toolbar and selected text
 
@@ -179,6 +179,10 @@ Use pause/resume, playback speed, volume, segment navigation and seeking without
 **Practice speaking.** Open **More controls → Shadowing** before you start. Try **Each sentence: 3 plays** with **Match playback length** to leave yourself time to speak. To practice a whole passage, choose **Loop selection**, select the text and play it. [How repeats work](docs/release-2.4.0.md)
 
 **Full-body orange cat.** Under More floating control options select the full-body style. Choose 48, 64 or 80 px, adjust the motion, allow dragging or rest after a 30-second pause. Dragging is off by default.
+
+<img src="docs/images/full-cat-demo.gif" width="336" alt="The orange cat listens, opens its eyes on pause, then rests on the book in light and dark themes">
+
+Light and dark backgrounds, with the playback indicator on the right. The demo shortens the wait. With rest enabled, the cat settles down after 30 seconds on pause.
 
 **Parentheses in prose.** Keep the words with natural pauses, leave punctuation unchanged, or omit asides. Check the local preview before omitting important details.
 
