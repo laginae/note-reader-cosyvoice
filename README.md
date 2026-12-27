@@ -10,7 +10,7 @@ Select a passage to hear it read aloud, or pick a chapter from the mini outline 
 
 **Language:** English | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
-[2.6.1](docs/release-2.6.1.md) fixes the shadow on the full-body cat. [New in 2.6.0](docs/release-2.6.0.md): Full-body cat, natural pauses and a refreshable voice catalog.
+[New in 2.6.2](docs/release-2.6.2.md): Safer HTML parsing, tighter controls for local speech tools and more consistent mini outline controls. [Previous release](docs/release-2.6.1.md)
 
 ### Reading toolbar and selected text
 
@@ -478,7 +478,7 @@ Every OpenRouter request forces `provider.zdr: true` and `provider.data_collecti
 ## Disclosures
 
 - Network use: local mode launches your wrapper; Edge mode uses `edge-tts`; Azure uses an official regional endpoint derived from the selected cloud and validated region; OpenRouter uses the fixed `https://openrouter.ai/api/v1/audio/speech` endpoint.
-- Shell execution: the plugin launches the configured PowerShell wrapper in local mode or the configured `edge-tts` executable in Edge mode. Azure and OpenRouter modes do not launch shell commands.
+- Local programs: Windows system speech uses Windows PowerShell, and macOS uses `say`. Local CosyVoice requires a trusted local `.ps1` file specified by absolute path and respects Windows execution policy. Edge TTS uses `edge-tts` from an absolute PATH entry or a full path to `edge-tts` (`edge-tts.exe` on Windows). OCR uses the optional local helper. The plugin passes arguments separately and limits inherited environment variables. These programs run with your permissions; use only trusted files.
 - Direct storage access: temporary files are written under the operating system temporary directory. The plugin checks the local wrapper path and reads Azure/OpenRouter credentials from Obsidian SecretStorage or a configured key file outside the vault.
 - Telemetry: the plugin does not include client-side or server-side telemetry.
 - Updates: the plugin does not include a self-update mechanism.

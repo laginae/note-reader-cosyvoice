@@ -89,6 +89,12 @@ test('selection capture is transient, belongs to the body, and rejects inaccessi
   assert.equal(captureHtmlSelection(doc, 'Articles/sample.html', 123), null);
 });
 
+test('HTML parsing bounds nesting even in omitted content without limiting normal sibling lists', () => {
+  const nested = '<nav>' + '<div>'.repeat(520) + 'hidden';
+  assert.throws(() => extractHtmlText(nested), /depth limit/);
+  assert.equal(extractHtmlText('<span></span>'.repeat(800) + '<p>Safe &amp; visible</p>'), 'Safe & visible');
+});
+
 test('HTML parsing bounds text and node counts rather than clipping a document silently', () => {
   assert.throws(() => extractHtmlText('<p>' + 'a'.repeat(5_000_001) + '</p>'), /size limit/);
   assert.throws(() => extractHtmlText('<span></span>'.repeat(200_001)), /too many elements/);

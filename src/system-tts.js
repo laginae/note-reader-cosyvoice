@@ -3,6 +3,7 @@ const path = require('path');
 const os = require('os');
 const { env: systemEnvironment } = require('process');
 const { spawn } = require('child_process');
+const { resolvePowerShellExecutable, speechEnvironment } = require('./local-process');
 const { parseWaveBuffer } = require('./audio-export');
 
 const MAX_COMMAND_OUTPUT = 128 * 1024;
@@ -90,8 +91,7 @@ function buildSystemSpeechCommand(options = {}) {
   if (platform === 'win32') {
     // Only fixed code is encoded. Paths and voice names are process-local data, never script source.
     return {
-      executable: path.win32.join(options.systemRoot || systemEnvironment.SystemRoot || 'C:\\Windows',
-        'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+      executable: resolvePowerShellExecutable(options.systemRoot),
       args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(WINDOWS_SCRIPT, 'utf16le').toString('base64')],
       env: { NOTE_READER_SYSTEM_ACTION: listing ? 'list' : 'speak', NOTE_READER_SYSTEM_VOICE: voice,
         NOTE_READER_SYSTEM_INPUT: listing ? '' : options.inputPath, NOTE_READER_SYSTEM_OUTPUT: listing ? '' : options.outputPath },
@@ -153,7 +153,7 @@ function runSystemSpeechCommand(command, options = {}) {
     try {
       child = (options.spawnImpl || spawn)(command.executable, command.args, {
         windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...systemEnvironment, ...command.env },
+        env: { ...speechEnvironment(), ...command.env },
       });
       options.signal?.addEventListener('abort', abort, { once: true });
       child.stdout.on('data', chunk => {
@@ -226,7 +226,7 @@ function startSystemNarrator(options = {}) {
     };
     try {
       child = (options.spawnImpl || spawn)(path.win32.join(options.systemRoot || systemEnvironment.SystemRoot || 'C:\\Windows',
-        'System32', 'Narrator.exe'), [], { shell: false, windowsHide: true, stdio: 'ignore' });
+        'System32', 'Narrator.exe'), [], { shell: false, windowsHide: true, stdio: 'ignore', env: speechEnvironment() });
       child.once('error', () => finish(true));
       child.once('exit', code => finish(code !== 0));
       child.once('spawn', () => { timer = setTimeout(() => finish(false), options.readyDelayMs || 500); });

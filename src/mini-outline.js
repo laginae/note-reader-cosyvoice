@@ -87,7 +87,7 @@ class MiniOutlinePanel {
     };
     addEdges(header, 'cozy-mini-edge-primary');
     this.optionsToggle = this.button(header, 'ellipsis', this.t('目录选项', 'Outline options'), () => {
-      this.tools.hidden = !this.tools.hidden; this.optionsToggle.setAttribute('aria-expanded', String(!this.tools.hidden));
+      this.tools.hidden = !this.tools.hidden; this.updateHeaderState();
       this.updateSectionControls(); this.layoutControls();
       this.scheduleCollapse();
     });
@@ -142,6 +142,7 @@ class MiniOutlinePanel {
     };
     this.outside = event => {
       this.keyboardControls = false;
+      this.panel.classList.remove('is-keyboard');
       this.pointerMode(event);
       if (this.actionMenu && event.target?.closest?.('.menu')) return;
       if (this.opened && !this.state?.pinned && !this.root.contains(event.target) && !event.target?.closest?.('[data-cozy-mini-toggle]')) this.close();
@@ -149,7 +150,10 @@ class MiniOutlinePanel {
     this.doc.addEventListener('pointerdown', this.outside, true);
     // Track input changes, not pointer coordinates or every movement. Hybrids may report both capabilities.
     this.doc.addEventListener('pointerover', this.pointerMode, { capture: true, passive: true });
-    this.keyboardMode = () => { this.keyboardControls = true; };
+    this.keyboardMode = () => {
+      this.keyboardControls = true;
+      if (this.opened && this.panel.contains(this.doc.activeElement)) this.panel.classList.add('is-keyboard');
+    };
     this.doc.addEventListener('keydown', this.keyboardMode, true);
     this.panel.addEventListener('keydown', event => this.keydown(event));
     this.launcher.addEventListener('pointerenter', event => {
@@ -166,7 +170,10 @@ class MiniOutlinePanel {
     this.root.addEventListener('pointerleave', () => {
       this.pointerInside = false; clearTimeout(this.hoverTimer); this.scheduleCollapse();
     });
-    this.root.addEventListener('focusin', () => { if (this.keyboardControls) clearTimeout(this.collapseTimer); });
+    this.root.addEventListener('focusin', () => {
+      this.panel.classList.toggle('is-keyboard', !!this.keyboardControls);
+      if (this.keyboardControls) clearTimeout(this.collapseTimer);
+    });
     this.root.addEventListener('focusout', () => {
       clearTimeout(this.focusTimer); this.focusTimer = setTimeout(() => this.scheduleCollapse(), 0);
     });
@@ -295,8 +302,13 @@ class MiniOutlinePanel {
       if (refresh) this.configure(); else this.layout();
     }, 40);
   }
+  updateHeaderState() {
+    this.searchToggle.setAttribute('aria-expanded', String(!this.search.hidden));
+    this.optionsToggle.setAttribute('aria-expanded', String(!this.tools.hidden));
+    this.panel.classList.toggle('has-open-tools', !this.search.hidden || !this.tools.hidden);
+  }
   toggleSearch() {
-    this.search.hidden = !this.search.hidden; this.searchToggle.setAttribute('aria-expanded', String(!this.search.hidden));
+    this.search.hidden = !this.search.hidden; this.updateHeaderState();
     if (this.state) this.state.searchOpen = !this.search.hidden;
     if (!this.search.hidden) this.search.focus({ preventScroll: true });
     else {
@@ -334,7 +346,7 @@ class MiniOutlinePanel {
     this.dismissMenu();
     this.opened = false; this.panel.hidden = true; this.launcher.setAttribute('aria-expanded', 'false');
     this.updateReadingWait(null);
-    this.tools.hidden = true; this.optionsToggle.setAttribute('aria-expanded', 'false');
+    this.tools.hidden = true; this.updateHeaderState();
     if (this.loading) { this.generation++; this.loading = false; this.invalid = true; }
     this.updateLauncher(); this.update();
     this.layout();
@@ -450,7 +462,7 @@ class MiniOutlinePanel {
       if (this.state.shape !== shape) { this.state.shape = shape; this.applyDepth(); }
       this.search.value = this.state.query; this.depth.value = String(this.state.depth);
       this.search.hidden = !this.state.query && !this.state.searchOpen;
-      this.searchToggle.setAttribute('aria-expanded', String(!this.search.hidden));
+      this.updateHeaderState();
       this.updatePin();
       this.setLoading(false);
       this.status.textContent = data.entries.length ? (data.entries.some(e => e.inferred || e.approximate)

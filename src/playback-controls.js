@@ -216,7 +216,11 @@ class PlaybackControls {
       this.floating?.destroy(); this.floating = null;
     }
     if (view && !this.floating) this.floating = new FloatingPauseButton(this, view);
-    this.floating?.updateVisibility();
+    if (this.floating) {
+      const isPet = this.plugin.settings.floatingButtonStyle === 'cat-full';
+      if (this.floating.root.classList.contains('has-full-pet') !== isPet) this.floating.layout();
+      this.floating.updateVisibility();
+    }
   }
   destroy() { this.destroyed = true; this.floating?.destroy(); this.floating = null; this.buttons.clear(); this.views = []; }
 }
@@ -315,6 +319,7 @@ class FloatingPauseButton {
     if (this.destroyed || !this.doc.defaultView || this.win.closed) return;
     const settings=this.controls.plugin.settings;
     const isPet=settings.floatingButtonStyle==='cat-full';
+    this.root.classList.toggle('has-full-pet', isPet);
     if(isPet)this.root.style.setProperty('--cozy-pet-size',petSettings(settings).catSize+'px');
     else this.root.style.removeProperty('--cozy-pet-size');
     if(!isPet || !settings.catDrag)this.petPosition=null;

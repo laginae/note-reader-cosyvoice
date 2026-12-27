@@ -22,21 +22,37 @@ test('Edge failures show actionable messages without subprocess paths, text or t
 
 test('Edge subprocess failures use sanitized errors in the actual plugin path', async () => {
   const loaded = { exports: {} };
-  let child;
+  let child, invocation;
   new Function('require', 'module', 'exports', fs.readFileSync(`${__dirname}/../main.js`, 'utf8'))(
     name => name === 'obsidian' ? { Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {} }
-      : name === 'child_process' ? { spawn: () => {
+      : name === 'child_process' ? { spawn: (executable, args, options) => {
+        invocation = { executable, args, options };
         child = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter(); child.kill = () => {};
         return child;
       } } : require(name), loaded, loaded.exports);
   const plugin = Object.create(loaded.exports.default.prototype);
-  plugin.settings = { settingsLanguage: 'chinese' }; plugin.isActive = () => true;
+  const path = require('node:path');
+  const edgeTtsExecutable = path.resolve(process.platform === 'win32' ? 'edge-tts.exe' : 'edge-tts');
+  plugin.settings = { settingsLanguage: 'chinese', edgeTtsExecutable }; plugin.isActive = () => true;
   const pending = plugin.runEdgeTts('public-input.txt', 'public-output.mp3', {});
+  await Promise.resolve();
+  assert.equal(invocation.executable, edgeTtsExecutable);
+  assert.equal(invocation.options.shell, false);
   child.stderr.emit('data', Buffer.from('WSServerHandshakeError: 403 PRIVATE_SENTINEL'));
   child.emit('close', 1);
   await assert.rejects(pending, error => /HTTP 403/.test(error.message) && !error.message.includes('PRIVATE_SENTINEL'));
   assert.equal(plugin.currentProcess, null);
   const missing = plugin.runEdgeTts('public-input.txt', 'public-output.mp3', {});
+  await Promise.resolve();
   child.emit('error', new Error('ENOENT PRIVATE_SENTINEL'));
   await assert.rejects(missing, error => /无法启动/.test(error.message) && !error.message.includes('PRIVATE_SENTINEL'));
+
+  const local = plugin.runCosyVoice('input file.txt', 'output file.wav',
+    { synthesisSettings: { scriptPath: path.resolve('public wrapper.ps1') } });
+  assert.equal(invocation.options.shell, false);
+  assert.equal(invocation.options.stdio, 'ignore');
+  assert.ok(!invocation.args.includes('-ExecutionPolicy'));
+  assert.ok(invocation.args.includes('input file.txt'));
+  child.emit('error', new Error('PRIVATE_SENTINEL'));
+  await assert.rejects(local, error => /CosyVoice/.test(error.message) && !error.message.includes('PRIVATE_SENTINEL'));
 });

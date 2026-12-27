@@ -37,6 +37,7 @@ function createSpeedMenu(parent, label, setIcon, onChange) {
   select.addEventListener('change', () => onChange(Number(select.value)));
   return speed => {
     const custom = !QUICK_SPEEDS.includes(speed);
+    parent.setAttribute('data-custom-rate', String(custom));
     wrap.setAttribute('data-custom', String(custom));
     value.textContent = custom ? speed + 'x' : '';
     showSpeed(select, speed);

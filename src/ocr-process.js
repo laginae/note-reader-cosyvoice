@@ -1,14 +1,14 @@
 'use strict';
 
 const { spawn } = require('node:child_process');
-const path = require('node:path');
+const { localPath } = require('./local-process');
 const { env: systemEnvironment } = require('process');
 const { MAX_PIXELS, validateResult } = require('./ocr-contract');
 
 // One bounded page at a time. Pixels travel over stdin, never a temporary file.
 class OcrProcess {
   constructor(executable, model, options = {}) {
-    if (!path.isAbsolute(executable) || /^\\\\/.test(executable) || /[\r\n\0]/.test(executable) || /\.(?:bat|cmd|ps1|sh)$/i.test(executable)) throw new Error('OCR_PATH');
+    if (!localPath(executable) || /\.(?:bat|cmd|ps1|sh)$/i.test(executable)) throw new Error('OCR_PATH');
     this.executable = executable; this.model = model === 'tiny' ? 'tiny' : 'small';
     this.spawn = options.spawn || spawn; this.timeout = options.timeout || 120000;
   }

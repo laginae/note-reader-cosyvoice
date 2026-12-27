@@ -837,6 +837,8 @@ assert.strictEqual(moduleObject.exports.__test.isOwnedCacheFileName('17500000000
 assert.strictEqual(moduleObject.exports.__test.isOwnedCacheFileName('1750000000000-7-0-0.txt'), true);
 assert.strictEqual(moduleObject.exports.__test.isOwnedCacheFileName('1750000000000-7-not-mine.wav'), false);
 assert.strictEqual(moduleObject.exports.__test.isOwnedCacheFileName('1750000000000-7-export.mp3'), true);
+assert.strictEqual(moduleObject.exports.__test.isOwnedCacheFileName('1750000000000-1234567890abcdef-7-2-0.wav'), true);
+assert.strictEqual(moduleObject.exports.__test.isOwnedCacheFileName('1750000000000-other-7-2-0.wav'), false);
 assert.strictEqual(moduleObject.exports.__test.isOwnedCacheFileName('diagnostic.log'), true);
 assert.strictEqual(moduleObject.exports.__test.isOwnedCacheFileName('keep-me.txt'), false);
 assert.strictEqual(moduleObject.exports.__test.getAudioExportExtension('local-cosyvoice'), 'wav');
@@ -1464,6 +1466,24 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
   assert.strictEqual(fs.existsSync(legacyLogFile), false);
   assert.strictEqual(fs.existsSync(staleTempFile), false);
   assert.strictEqual(fs.existsSync(staleDiagnosticLog), false);
+
+  const nestedDir = path.join(startupTempCacheDir, 'nested');
+  fs.mkdirSync(nestedDir);
+  const nestedFile = path.join(nestedDir, '1750000000002-1-0.mp3');
+  fs.writeFileSync(nestedFile, 'not a session file');
+  await startupPlugin.removeTempFile(nestedFile);
+  assert.ok(fs.existsSync(nestedFile));
+  const link = path.join(startupTempCacheDir, 'redirected');
+  fs.symlinkSync(nestedDir, link, 'junction');
+  await startupPlugin.cleanupOwnedFilesInDirectory(link);
+  assert.ok(fs.existsSync(nestedFile));
+  fs.unlinkSync(link);
+
+  const internal = path.join(startupVaultDir, '..internal');
+  fs.mkdirSync(internal);
+  const sample = path.join(internal, 'sample.txt');
+  fs.writeFileSync(sample, 'example');
+  await assert.rejects(startupPlugin.readSecretFileOutsideVault(sample, 'Test'), /outside the Obsidian vault/);
   await startupPlugin.onunload();
   fs.rmSync(startupTempCacheDir, { force: true, recursive: true });
   fs.rmSync(startupVaultDir, { force: true, recursive: true });

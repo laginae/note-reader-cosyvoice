@@ -10,7 +10,7 @@
 
 **语言：** [English](README.md) | 简体中文 | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
-[2.6.1](docs/release-2.6.1.md) 修正全身小橘猫的黑影。[2.6.0 更新说明](docs/release-2.6.0.md)：新增全身小橘猫、正文括号读法和语音目录刷新。
+[2.6.2 更新说明](docs/release-2.6.2.md)：加强 HTML 解析和本地语音程序的安全检查，改进迷你目录的显示与操作。[上一版](docs/release-2.6.1.md)
 
 ### 播放工具栏与选中文字朗读
 
@@ -478,7 +478,7 @@ Microsoft 说明其实时文本转语音接口不保留输入文本或生成音�
 需要注意：
 
 - 网络请求：本地模式启动你配置的包装脚本；Edge 模式使用 `edge-tts`；Azure 模式使用根据所选云环境和合法区域生成的官方地址；OpenRouter 模式固定使用 `https://openrouter.ai/api/v1/audio/speech`。
-- Shell 执行：本地模式启动配置的 PowerShell 包装脚本，Edge 模式启动配置的 `edge-tts` 可执行文件；Azure 和 OpenRouter 模式不启动 Shell 命令。
+- 本地程序：Windows 系统语音使用 Windows PowerShell，macOS 使用 `say`。本地 CosyVoice 需要填写可信的本机 `.ps1` 脚本绝对路径，并遵循 Windows 执行策略。Edge TTS 从 PATH 中的绝对路径查找 `edge-tts`，也可直接指定其完整路径（Windows 下为 `edge-tts.exe`）。OCR 使用可选的本机助手。插件单独传递参数并限制继承的环境变量。这些程序使用你的用户权限运行，请仅选择可信文件。
 - 存储访问：插件在操作系统临时目录下写入临时文件；本地模式检查包装脚本，Azure 与 OpenRouter 模式从 Obsidian SecretStorage 或配置的库外密钥文件读取凭据。
 - 遥测：插件不包含客户端或服务端遥测。
 - 自动更新：插件不包含自更新机制。

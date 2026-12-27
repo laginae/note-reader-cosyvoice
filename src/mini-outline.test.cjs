@@ -516,10 +516,31 @@ test('locate is separate from playback and section action preserves range choice
   assert.deepEqual(f.menus.at(-1).items.map(item=>item.disabled),[true,true,false]);
   await f.panel.read(1,true); assert.equal(f.calls.filter(c => c[0] === 'read').length,2);
 });
+test('outline toolbar follows open tools and keyboard focus without sticking on mouse clicks', async t => {
+  const f = fixture(); t.after(f.cleanup);
+  const p = f.panel;
+  await p.open({ pin: true, focus: true });
+  assert.ok(p.panel.classList.contains('is-keyboard'));
+  p.pin.dispatchEvent(new f.doc.defaultView.MouseEvent('pointerdown', { bubbles: true }));
+  assert.equal(p.panel.classList.contains('is-keyboard'), false);
+  p.optionsToggle.click(); await tick();
+  assert.ok(p.panel.classList.contains('has-open-tools'));
+  p.searchToggle.click(); await tick();
+  p.optionsToggle.click(); await tick();
+  assert.equal(p.tools.hidden, true);
+  assert.ok(p.panel.classList.contains('has-open-tools'));
+  p.searchToggle.click(); await tick();
+  assert.equal(p.panel.classList.contains('has-open-tools'), false);
+  p.searchToggle.dispatchEvent(new f.doc.defaultView.KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+  assert.ok(p.panel.classList.contains('is-keyboard'));
+});
 test('reading marker differs from browsing; playback ticks keep controls and focus stable', async t => {
   const f = fixture(); t.after(f.cleanup); await f.panel.open();
   f.setPositions({ reading: 1, browsing: 0 }); f.manager.update(); const row = f.panel.rows.get(1).row;
-  f.panel.search.focus(); for (let n=0;n<50;n++) f.manager.update();
+  f.panel.searchToggle.click(); await tick();
+  assert.equal(f.panel.search.hidden, false);
+  assert.equal(f.doc.activeElement, f.panel.search);
+  for (let n=0;n<50;n++) f.manager.update();
   assert.equal(f.panel.rows.get(1).row, row); assert.equal(f.doc.activeElement,f.panel.search);
   assert.equal(row.classList.contains('is-reading'),true);
   assert.equal(f.panel.rows.get(0).title.getAttribute('aria-current'),'location');

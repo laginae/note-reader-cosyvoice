@@ -83,6 +83,7 @@ test('full-body cat keeps both SVG layers opaque under icon dimming', t=>{
   Object.assign(f.plugin.settings,{floatingPauseButton:true,floatingButtonStyle:'cat-full'});
   f.active(1,true);
   const button=f.controls.floating.button;
+  assert.equal(f.controls.floating.root.classList.contains('has-full-pet'), true);
   for (const selector of ['.cozy-pet','.cozy-pet-portrait']) {
     const style=f.dom.window.getComputedStyle(button.querySelector(selector));
     assert.equal(style.opacity,'1',selector);
@@ -90,6 +91,7 @@ test('full-body cat keeps both SVG layers opaque under icon dimming', t=>{
   }
   f.plugin.settings.floatingButtonStyle='cat-static';
   f.controls.update();
+  assert.equal(f.controls.floating.root.classList.contains('has-full-pet'), false);
   assert.match(f.dom.window.getComputedStyle(button.querySelector('.cozy-cat-face')).filter,/drop-shadow/);
 });
 

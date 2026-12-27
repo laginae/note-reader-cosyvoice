@@ -23,6 +23,7 @@ test('OCR is opt-in, bounded and accepts only text-image formats', () => {
   const size = rasterSize(10000,10000); assert.ok(size.width * size.height <= 4_000_000);
   assert.equal(isOcrFile({ extension: 'svg' }), false); assert.equal(isOcrFile({ extension: 'PNG' }), true);
   assert.throws(() => new OcrProcess('helper.cmd','tiny'), /OCR_PATH/);
+  assert.throws(() => new OcrProcess('//host/helper.exe','tiny'), /OCR_PATH/);
   assert.throws(() => new OcrProcess('\\\\host\\helper.exe','tiny'), /OCR_PATH/);
 });
 test('reject malformed, oversized and invalid image headers before decode', () => {

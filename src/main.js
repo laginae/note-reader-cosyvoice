@@ -19,6 +19,7 @@ const https = require('https');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const { resolvePowerShellExecutable, speechEnvironment, validWrapper, edgeProgram } = require('./local-process');
 const { pathToFileURL } = require('url');
 const { extractPdfTextLayout, extractTextFromPdfItems } = require('./pdf-layout');
 const { partitionFootnotes, footnoteRules, normalizeFootnoteMode, addFootnoteSettings, splitFootnotesInRange } = require('./pdf-footnotes');
@@ -148,7 +149,7 @@ const RUNTIME_LOG_MAX_BYTES = 1024 * 1024;
 const PDF_MAX_BYTES = 200 * 1024 * 1024;
 const PDF_MAX_PAGES = 2000;
 const PDF_MAX_TEXT_CHARS = 5_000_000;
-const OWNED_CACHE_FILE_PATTERN = /^\d{10,}-\d+-(?:\d+(?:-\d+)?|export)\.(?:txt|wav|mp3)$/i;
+const OWNED_CACHE_FILE_PATTERN = /^\d{10,}-(?:[a-f0-9]{16}-)?\d+-(?:\d+(?:-\d+)?|export)\.(?:txt|wav|mp3)$/i;
 const MICROSOFT_VOICE_PRESETS = [
   ['zh-CN-XiaoxiaoNeural', 'Mandarin Chinese - Xiaoxiao (female, warm)', '中文普通话 - 小晓（女声，温暖）'],
   ['zh-CN-XiaoyiNeural', 'Mandarin Chinese - Xiaoyi (female, lively)', '中文普通话 - 小艺（女声，活泼）'],
@@ -299,7 +300,7 @@ const SETTINGS_UI_TEXT = {
     speechEngineAzure: 'Microsoft Azure Speech',
     speechEngineOpenRouter: 'OpenRouter TTS',
     localScriptName: 'CosyVoice script',
-    localScriptDesc: 'PowerShell wrapper used in Local CosyVoice mode.',
+    localScriptDesc: 'Absolute path to a trusted local .ps1 wrapper. Windows execution policy applies.',
     edgeConsentName: 'Allow Edge online processing',
     edgeConsentDesc: 'Required for Edge mode. Each text chunk is sent to Microsoft Edge TTS. The edge-tts interface used here does not provide an explicit ZDR guarantee for this plugin; keep this off for private or sensitive notes.',
     edgeExecutableName: 'Edge TTS executable',
@@ -424,7 +425,7 @@ const SETTINGS_UI_TEXT = {
     speechEngineAzure: 'Microsoft Azure Speech',
     speechEngineOpenRouter: 'OpenRouter TTS',
     localScriptName: 'CosyVoice 脚本',
-    localScriptDesc: '本地 CosyVoice 模式使用的 PowerShell 包装脚本。',
+    localScriptDesc: '填写可信的本机 .ps1 包装脚本绝对路径。遵循 Windows 脚本执行策略。',
     edgeConsentName: '允许 Edge 在线处理',
     edgeConsentDesc: 'Edge 模式必须开启。每个文本分段都会发送给 Microsoft Edge TTS。本插件使用的 edge-tts 调用接口未对本插件请求提供明确的 ZDR 保证；私密或敏感笔记建议保持关闭。',
     edgeExecutableName: 'Edge TTS 可执行文件',
@@ -1600,6 +1601,23 @@ function getPluginTempCacheDir(vaultBasePath, tempBasePath = os.tmpdir()) {
   return path.join(tempBasePath, PLUGIN_ID, vaultKey);
 }
 
+function temporaryPrefix(session) {
+  return `${Date.now()}-${crypto.randomBytes(8).toString('hex')}-${session.id}`;
+}
+
+async function ensureCacheDirectory(directory) {
+  try {
+    await fs.promises.mkdir(directory, { mode: 0o700 });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    const stat = await fs.promises.lstat(directory);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Unsafe audio cache directory.');
+    if (os.platform() !== 'win32' && (stat.uid !== os.userInfo().uid || (stat.mode & 0o022))) {
+      throw new Error('Audio cache must be owned by the current user and not writable by others.');
+    }
+  }
+}
+
 function isOwnedCacheFileName(fileName) {
   const name = String(fileName || '');
   return OWNED_CACHE_FILE_PATTERN.test(name) || name === 'diagnostic.log';
@@ -2085,8 +2103,10 @@ function describeMediaError(mediaError) {
   return code ? ` (media error ${code}: ${descriptions[code] || 'unknown media failure'})` : '';
 }
 
-function resolvePowerShellExecutable() {
-  return 'powershell.exe';
+function wrapperError(language) {
+  return language === 'chinese'
+    ? '无法运行本地 CosyVoice。请检查可信 .ps1 脚本的绝对路径、运行环境和系统执行策略。'
+    : 'Local CosyVoice failed. Check the trusted .ps1 path, runtime and system execution policy.';
 }
 
 function isMarkdownFile(file) {
@@ -3256,7 +3276,9 @@ class CosyVoiceReaderPlugin extends Plugin {
     this.legacyLogPath = path.join(this.vaultBasePath, '.obsidian', 'plugins', PLUGIN_ID, 'last-error.log');
     this.cacheDir = getPluginTempCacheDir(this.vaultBasePath);
     this.logPath = path.join(this.cacheDir, 'diagnostic.log');
-    await fs.promises.mkdir(this.cacheDir, { recursive: true });
+    // Never create or clean files through a redirected cache root or vault subdirectory.
+    await ensureCacheDirectory(path.dirname(this.cacheDir));
+    await ensureCacheDirectory(this.cacheDir);
 
     if (this.settings.cleanupCache) {
       // Playback awaits this job before creating files; registration need not wait for disk cleanup.
@@ -3273,6 +3295,7 @@ class CosyVoiceReaderPlugin extends Plugin {
 
     let entries;
     try {
+      if (!(await fs.promises.lstat(directoryPath)).isDirectory()) return;
       entries = await fs.promises.readdir(directoryPath, { withFileTypes: true });
     } catch (error) {
       if (error && error.code === 'ENOENT') {
@@ -3312,10 +3335,13 @@ class CosyVoiceReaderPlugin extends Plugin {
 
   async cleanupStaleTemporaryData() {
     await this.cleanupOwnedFilesInDirectory(this.cacheDir);
-    await this.cleanupOwnedFilesInDirectory(this.legacyCacheDir);
-    await this.removeLegacyRuntimeLog();
-
     if (this.legacyCacheDir) {
+      const parent = await fs.promises.lstat(path.dirname(this.legacyCacheDir)).catch(() => null);
+      if (!parent?.isDirectory()) return;
+      await this.removeLegacyRuntimeLog();
+      const legacy = await fs.promises.lstat(this.legacyCacheDir).catch(() => null);
+      if (!legacy?.isDirectory()) return;
+      await this.cleanupOwnedFilesInDirectory(this.legacyCacheDir);
       try {
         await fs.promises.rmdir(this.legacyCacheDir);
       } catch (error) {
@@ -4812,7 +4838,7 @@ class CosyVoiceReaderPlugin extends Plugin {
 
     const temporaryOutputPath = path.join(
       this.cacheDir,
-      `${Date.now()}-${session.id}-export.${extension}`
+      `${temporaryPrefix(session)}-export.${extension}`
     );
     session.files.push(temporaryOutputPath);
     const preparedPaths = [];
@@ -5190,8 +5216,8 @@ class CosyVoiceReaderPlugin extends Plugin {
         return null;
       }
     }
-    if (speechEngine === 'local-cosyvoice' && (!scriptPath || !fs.existsSync(scriptPath))) {
-      new Notice(`CosyVoice: script not found: ${scriptPath || '(empty)'}`, 8000);
+    if (speechEngine === 'local-cosyvoice' && (!validWrapper(scriptPath) || !fs.existsSync(scriptPath))) {
+      new Notice(wrapperError(this.settings.settingsLanguage), 8000);
       return null;
     }
 
@@ -6345,10 +6371,10 @@ class CosyVoiceReaderPlugin extends Plugin {
   }
 
   async materializeCachedAudio(cached, session, index, part) {
-    const outputPath = path.join(this.cacheDir, `${Date.now()}-${session.id}-${index}-${part}.${getAudioExportExtension(session.speechEngine, session.synthesisSettings)}`);
+    const outputPath = path.join(this.cacheDir, `${temporaryPrefix(session)}-${index}-${part}.${getAudioExportExtension(session.speechEngine, session.synthesisSettings)}`);
+    await fs.promises.writeFile(outputPath, Buffer.from(cached.arrayBuffer), { mode: 0o600, flag: 'wx' });
     session.files.push(outputPath);
     try {
-      await fs.promises.writeFile(outputPath, Buffer.from(cached.arrayBuffer), { mode: 0o600 });
       if (!this.isActive(session)) throw new Error('Reading stopped.');
       this.assertAudioCachePermission(session);
     } catch (error) {
@@ -6396,14 +6422,18 @@ class CosyVoiceReaderPlugin extends Plugin {
     if (session.synthesisSpeeds[index] !== speed) { session.synthesisSpeeds[index] = speed; invalidateEstimate(session, index); }
     const engineLabel = session.engineLabel || getSpeechEngineLabel(this.settings);
     const outputExtension = getAudioExportExtension(speechEngine, session.synthesisSettings || this.settings);
-    const basename = `${Date.now()}-${session.id}-${index}-${part}`;
+    const basename = `${temporaryPrefix(session)}-${index}-${part}`;
     const inputPath = path.join(this.cacheDir, `${basename}.txt`);
     const outputPath = path.join(this.cacheDir, `${basename}.${outputExtension}`);
 
-    session.files.push(inputPath, outputPath);
     const speechText = session.audioSpeechParts?.[index]?.[part] ?? applyTerms(chunkText, session.synthesisSettings || this.settings);
     const context = adjacentContext(getSpeechParts(session, index), part, session.chunks?.[index - 1] || '', session.chunks?.[index + 1] || '');
-    await fs.promises.writeFile(inputPath, speechText, { encoding: 'utf8', mode: 0o600 });
+    await fs.promises.writeFile(inputPath, speechText, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    session.files.push(inputPath, outputPath);
+    if (!this.isActive(session)) {
+      if (this.settings.cleanupCache) await this.removeTempFile(inputPath);
+      throw new Error('Reading stopped.');
+    }
 
     const isAudioExport = session.kind === 'audio-export';
     const isBackgroundPrefetch = Boolean(
@@ -6439,8 +6469,8 @@ class CosyVoiceReaderPlugin extends Plugin {
       }
     }
 
-    const outputStat = await fs.promises.stat(outputPath);
-    if (outputStat.size <= 44) {
+    const outputStat = await fs.promises.lstat(outputPath);
+    if (!outputStat.isFile() || outputStat.size <= 44) {
       throw new Error(`${engineLabel} generated an invalid audio file: ${outputStat.size} bytes.`);
     }
 
@@ -6547,11 +6577,12 @@ class CosyVoiceReaderPlugin extends Plugin {
 
   runCosyVoice(inputPath, outputPath, session) {
     const settings = session.synthesisSettings || this.settings;
-    const scriptPath = settings.scriptPath.trim();
+    const scriptPath = String(settings.scriptPath || '').trim();
+    const failure = () => new Error(wrapperError(this.settings.settingsLanguage));
+    if (!validWrapper(scriptPath)) return Promise.reject(failure());
     const args = [
       '-NoProfile',
-      '-ExecutionPolicy',
-      'Bypass',
+      '-NonInteractive',
       '-File',
       scriptPath,
       '-InputPath',
@@ -6565,10 +6596,8 @@ class CosyVoiceReaderPlugin extends Plugin {
     return new Promise((resolve, reject) => {
       const child = spawn(resolvePowerShellExecutable(), args, {
         cwd: path.dirname(scriptPath),
-        windowsHide: true,
+        shell: false, windowsHide: true, stdio: 'ignore', env: speechEnvironment(true),
       });
-      let stdout = '';
-      let stderr = '';
       let settled = false;
 
       this.currentProcess = child;
@@ -6582,15 +6611,7 @@ class CosyVoiceReaderPlugin extends Plugin {
         reject(new Error('CosyVoice synthesis timed out after 10 minutes.'));
       }, 10 * 60 * 1000);
 
-      child.stdout.on('data', (data) => {
-        stdout += data.toString();
-      });
-
-      child.stderr.on('data', (data) => {
-        stderr += data.toString();
-      });
-
-      child.on('error', (error) => {
+      child.on('error', () => {
         if (settled) {
           return;
         }
@@ -6599,7 +6620,7 @@ class CosyVoiceReaderPlugin extends Plugin {
         if (this.currentProcess === child) {
           this.currentProcess = null;
         }
-        reject(error);
+        reject(failure());
       });
 
       child.on('close', (code) => {
@@ -6622,21 +6643,21 @@ class CosyVoiceReaderPlugin extends Plugin {
           return;
         }
 
-        const detail = [stderr.trim(), stdout.trim()].filter(Boolean).join('\n');
-        reject(new Error(detail || `CosyVoice exited with code ${code}.`));
+        reject(failure());
       });
     });
   }
 
-  runEdgeTts(inputPath, outputPath, session, settings = session.synthesisSettings || this.settings) {
+  async runEdgeTts(inputPath, outputPath, session, settings = session.synthesisSettings || this.settings) {
     const args = buildEdgeTtsArgs(inputPath, outputPath, settings);
-    const executable = normalizeEdgeTtsExecutable(settings.edgeTtsExecutable);
+    const executable = await edgeProgram(normalizeEdgeTtsExecutable(settings.edgeTtsExecutable));
+    if (!this.isActive(session)) throw new Error('Reading stopped.');
+    if (!executable) throw new Error(edgeTtsError('', this.settings.settingsLanguage, 'command'));
 
     return new Promise((resolve, reject) => {
       const child = spawn(executable, args, {
-        windowsHide: true,
+        shell: false, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], env: speechEnvironment(),
       });
-      let stdout = '';
       let stderr = '';
       let settled = false;
 
@@ -6651,12 +6672,8 @@ class CosyVoiceReaderPlugin extends Plugin {
         reject(new Error(edgeTtsError('', this.settings.settingsLanguage, 'timeout')));
       }, 10 * 60 * 1000);
 
-      child.stdout.on('data', (data) => {
-        stdout += data.toString();
-      });
-
       child.stderr.on('data', (data) => {
-        stderr += data.toString();
+        stderr = (stderr + data.toString()).slice(-16384);
       });
 
       child.on('error', (error) => {
@@ -6691,8 +6708,7 @@ class CosyVoiceReaderPlugin extends Plugin {
           return;
         }
 
-        const detail = [stderr.trim(), stdout.trim()].filter(Boolean).join('\n');
-        reject(new Error(edgeTtsError(detail, this.settings.settingsLanguage)));
+        reject(new Error(edgeTtsError(stderr, this.settings.settingsLanguage)));
       });
     });
   }
@@ -7938,7 +7954,7 @@ class CosyVoiceReaderPlugin extends Plugin {
   }
 
   async removeTempFile(filePath) {
-    if (!this.cacheDir || !isInsideDirectory(filePath, this.cacheDir)) {
+    if (!this.cacheDir || path.dirname(path.resolve(filePath)) !== path.resolve(this.cacheDir)) {
       return;
     }
 
@@ -7978,12 +7994,13 @@ class CosyVoiceReaderPlugin extends Plugin {
     const line = `${JSON.stringify(event)}\n`;
 
     try {
-      const stat = await fs.promises.stat(this.logPath).catch((error) => {
+      const stat = await fs.promises.lstat(this.logPath).catch((error) => {
         if (error && error.code === 'ENOENT') {
           return null;
         }
         throw error;
       });
+      if (stat && (!stat.isFile() || stat.nlink !== 1)) return;
       if (stat && stat.size + Buffer.byteLength(line, 'utf8') > RUNTIME_LOG_MAX_BYTES) {
         await fs.promises.unlink(this.logPath);
       }
@@ -9730,7 +9747,7 @@ module.exports = {
 
 function isInsideDirectory(filePath, directoryPath) {
   const relative = path.relative(path.resolve(directoryPath), path.resolve(filePath));
-  return Boolean(relative && !relative.startsWith('..') && !path.isAbsolute(relative));
+  return Boolean(relative && relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative));
 }
 
 function messageFromError(error) {

@@ -1,6 +1,6 @@
 'use strict';
 
-const { parseDocument } = require('htmlparser2');
+const { parseBoundedHtml } = require('./html-parser.mjs');
 const { skipTable, omission } = require('./academic-speech');
 const { formatTableForSpeech } = require('../core');
 
@@ -136,7 +136,7 @@ function extractHtmlTreeText(root, range = null, options = {}) {
 function extractHtmlText(source, options = {}) {
   const value = String(source || '');
   if (Buffer.byteLength(value, 'utf8') > MAX_HTML_BYTES) throw new Error('HTML file exceeds the 50 MiB size limit.');
-  return extractHtmlTreeText(parseDocument(value, { decodeEntities: true }), null, options).text;
+  return extractHtmlTreeText(parseBoundedHtml(value, MAX_HTML_NODES), null, options).text;
 }
 
 function getHtmlReaderDocument(view) {
