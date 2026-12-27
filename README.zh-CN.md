@@ -10,7 +10,7 @@
 
 **语言：** [English](README.md) | 简体中文 | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
-[2.5.0 更新说明](docs/release-2.5.0.md)：悬浮播放按钮可选静态或动态小橘猫。
+[2.6.0 更新说明](docs/release-2.6.0.md)：新增全身小橘猫、正文括号读法和语音目录刷新。
 
 ### 播放工具栏与选中文字朗读
 
@@ -105,6 +105,8 @@ MiMo 会将文字发送给小米。[隐私政策](https://privacy.mi.com/XiaomiM
 
 ### OpenRouter
 
+可手动刷新公开目录，新增 Qwen3 TTS（serena）、Chatterbox、Voxtral 3.1、Inworld Flash、MAI-Voice 2.1。刷新不会发送朗读内容或密钥。严格筛选需一小时内的目录，只允许明确标为不含安全留存的端点。请在 [OpenRouter 账户](https://openrouter.ai/settings/privacy) 对 Google 和其他模型都选 ZDR only，并关闭输入输出日志和共享。[ZDR 请求仍受账户设置影响](https://openrouter.ai/docs/guides/features/zdr)，不训练不等于不留存。
+
 1. 创建 [OpenRouter API 密钥](https://openrouter.ai/settings/keys)，设置消费上限，并确保账户有可用额度。
 2. 在在线语音服务中选 **OpenRouter**，通过 **Obsidian SecretStorage** 保存密钥，开启“允许 OpenRouter 在线处理”。
 3. 选择模型及其对应音色。长篇朗读或导出前，先用一小段文字试听。
@@ -175,6 +177,10 @@ MiMo 会将文字发送给小米。[隐私政策](https://privacy.mi.com/XiaomiM
 **切换音色。** 从 [2.0.2](docs/release-2.0.2.md) 起，点击倍速旁的「选择音色」即可切换当前引擎的预设音色。窗口较窄时，入口在「更多」里。已播放和已缓冲的音频保留原音色，新选择从下一次合成开始生效。自定义 API 请进入「音色设置」核对配置并重新确认授权。
 
 **练习跟读。** 开始前打开「更多控制 → 跟读模式」，试试「每句播放 3 遍」和「与朗读时长相同」，听一句，留出时间自己说一遍。想反复练一段话，可以选「循环选区」，再选中文字播放。[跟读说明](docs/release-2.4.0.md)
+
+**全身小橘猫。** 展开“更多悬浮按钮选项”，选择“全身小橘猫”。可选 48、64 或 80 像素及关闭、轻柔或活泼动画。拖动默认关闭，只在当前视图内移动；暂停 30 秒后可趴下休息。静态、动态头像仍可用。
+
+**正文括号读法。** 在朗读方式旁选择自然停顿、保留原始标点或跳过括号及内容。默认保留补充信息，建议先在“实际读法预览”中检查，特别是带例外条件的文本。
 
 **小橘猫悬浮播放按钮。** 在「朗读快捷入口」打开「悬浮播放控制」，展开「更多悬浮按钮选项」，把「悬浮播放按钮样式」设为「小橘猫 · 静态」或「小橘猫 · 动态」。播放时闭眼，暂停时睁眼。动态版的耳机会轻轻律动，系统开启减少动态效果时保持静止。默认仍是标准图标。
 
@@ -636,7 +642,7 @@ OpenRouter 提供与 OpenAI Audio Speech 兼容的专用 TTS 接口，输入文�
 4. 选择内置的 ZDR 兼容模型及其音色，或填写自定义模型 ID 与音色 ID。
 5. 确认 OpenRouter 账户中的输入输出日志和输入输出数据共享保持关闭。
 
-整体默认模型为 `fish-audio/s2.1-pro`，默认使用英式英语女声。Fish 提供六个精选预设，覆盖中文、美式英语和英式英语的男女声。其他内置模型默认选择女声：MAI-Voice-2.1 Flash 为英式英语 `Emily`，旧版 MAI 为美式英语 `Harper`，ElevenLabs 为 `Sarah`，Gemini 为 `Sulafat`。更新不会覆盖已保存的音色；切换模型时使用新模型的默认音色。不同模型的音色 ID 不能混用。
+新安装时的 OpenRouter 预设为 MAI-Voice 2.1 Flash，旧版 Fish 预设仍保留，但当前目录未列出其符合条件的端点。Fish 提供六个精选预设，覆盖中文、美式英语和英式英语的男女声。其他内置模型默认选择女声：MAI-Voice-2.1 Flash 为英式英语 `Emily`，旧版 MAI 为美式英语 `Harper`，ElevenLabs 为 `Sarah`，Gemini 为 `Sulafat`。更新不会覆盖已保存的音色；切换模型时使用新模型的默认音色。不同模型的音色 ID 不能混用。
 
 - `microsoft/mai-voice-2.1-flash`：默认使用英式英语女声 `en-GB-Emily:MAI-Voice-2.1-Flash`。提供 10 个 OpenRouter 已列出的精选音色，覆盖中文、英式英语和美式英语的男女声。OpenRouter 列出 23 种语言、97 个音色，价格为每百万字符 `$15`；该模型在 2026-10-02 的 speech + ZDR 目录中有出现。参见[模型页面](https://openrouter.ai/microsoft/mai-voice-2.1-flash)。
 

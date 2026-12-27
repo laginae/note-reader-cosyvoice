@@ -75,6 +75,29 @@ test('only the floating button wears the cat; activity changes do not replace th
   assert.equal(f.controls.buttons.has(button),false);
 });
 
+test('full pet keeps the action stable, exits without listeners and clamps its options',async t=>{
+  const f=fixture();t.after(f.cleanup);
+  Object.assign(f.plugin.settings,{floatingPauseButton:true,floatingButtonStyle:'cat-full',catSize:999,catDrag:true});
+  f.active();
+  const floating=f.controls.floating,button=floating.button;
+  assert.equal(button.style.getPropertyValue('--cozy-pet-size'),'64px');
+  assert.ok(button.querySelector('.cozy-pet-book'));
+  const fire=(name,x,y)=>button.dispatchEvent(new f.dom.window.MouseEvent(name,{button:0,detail:1,clientX:x,clientY:y}));
+  fire('pointerdown',40,60);fire('pointermove',105,180);fire('pointerup',105,180);fire('click',105,180);
+  assert.equal(f.counts().calls,0);
+  assert.ok(floating.petPosition);
+  button.click();await tick();assert.equal(f.counts().calls,1);
+  assert.equal(button.dataset.catPhase,'paused');
+  Object.assign(f.plugin.settings,{catSize:80,catMotion:'off',catDrag:false});
+  f.controls.sync([f.first]);
+  assert.equal(button.dataset.petMotion,'off');
+  assert.equal(floating.petPosition,null);
+  assert.equal(button.style.getPropertyValue('--cozy-pet-size'),'80px');
+  f.plugin.settings.floatingButtonStyle='standard';f.controls.update();
+  assert.equal(button.querySelector('svg.cozy-pet'),null);
+  assert.equal(button.dataset.icon,'play');
+});
+
 test('floating control allocates no UI or observers unless opted in and a reading session exists', t=>{
   const f=fixture();t.after(f.cleanup);let observers=0;
   f.dom.window.ResizeObserver=class{constructor(){observers++;}observe(){}disconnect(){}};

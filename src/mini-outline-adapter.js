@@ -49,7 +49,7 @@ function desktopMiniAdapter(plugin) {
     playback: () => {
       const session = plugin.activeSession, state = plugin.readerState || {};
       const active = !!session && session.kind !== 'audio-export' && !['complete', 'error', 'stopped'].includes(state.status);
-      return { active, session, preparing: state.preparationStatus === 'loading' || ['synthesizing','queued','extracting PDF'].includes(state.phase),
+      return { active, completed:state.status==='complete', session, preparing: state.preparationStatus === 'loading' || ['synthesizing','queued','extracting PDF'].includes(state.phase),
         resting: !!session?.practice?.waiting, paused: !!state.isPaused, canToggle: active && !!state.canPause,
         canStop: active && !!state.canStop, canSeek: active && (!!state.canSeek || !!session?.seekTarget),
         canRate: session?.speechEngine !== 'system-tts', canVolume: active && session?.speechEngine !== 'system-tts',

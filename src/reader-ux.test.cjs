@@ -71,13 +71,15 @@ test('local academic preview follows real settings; closing it does not synthesi
   const {dom,doc,rows,plugin}=settingsFixture('english', 'mimo-tts', { readingProfile:'custom', academicTableRepeatHeaders:true });t.after(()=>dom.window.close());
   const details=doc.querySelector('.cozy-academic-preview');
   const results=()=>Array.from(details.querySelectorAll('dd'),el=>el.textContent);
-  assert.deepEqual(results(),['','','']); details.open=true;details.dispatchEvent(new dom.window.Event('toggle'));
+  assert.deepEqual(results(),['','','','']); details.open=true;details.dispatchEvent(new dom.window.Event('toggle'));
   const initial=results();assert.match(initial[0],/f of x/i);assert.match(initial[1],/excluding/i);
   const change=async(name,v)=>rows.find(r=>r.nameEl.textContent===name).change(v);
   await change('Simple function speech','compact'); await change('Interval speech (concise style)','range');
   await change('Repeat table headers for each row',false);
-  const changed=results();assert.doesNotMatch(changed[0],/ of /);assert.doesNotMatch(changed[1],/excluding/);
-  assert.notEqual(changed[2],initial[2]);assert.equal(plugin.saves,3);
+  assert.match(initial[3],/meeting, tentative, is/);
+  await change('Parentheses in prose','omit');
+  const changed=results();assert.doesNotMatch(changed[3],/tentative/);assert.doesNotMatch(changed[0],/ of /);assert.doesNotMatch(changed[1],/excluding/);
+  assert.notEqual(changed[2],initial[2]);assert.equal(plugin.saves,4);
   details.open=false;await change('Repeat table headers for each row',true);
   assert.deepEqual(results(),changed);
 });

@@ -162,8 +162,11 @@ const MICROSOFT_VOICE_PRESETS = [
   ['en-GB-SoniaNeural', 'English (UK) - Sonia (female)', '英式英语 - Sonia（女声）'],
   ['en-GB-RyanNeural', 'English (UK) - Ryan (male)', '英式英语 - Ryan（男声）'],
 ];
+const routerCatalog = require('@laginae/note-reader-core/speech-catalog');
 const OPENROUTER_TTS_MODELS = [
   ...ELEVENLABS_MODELS,
+  ...routerCatalog.PRESETS.map(p=>[p.id,p.voices[0],p.name+' (preview)',p.name+'（试用）',
+    'Catalog preset. Test with public sample text first.','目录预设，建议先用公开样例试听。']),
   [
     'microsoft/mai-voice-2.1-flash',
     'en-GB-Emily:MAI-Voice-2.1-Flash',
@@ -218,6 +221,7 @@ const OPENROUTER_TTS_MODELS = [
 // Fish voice IDs point to public Fish Audio voices powered by S2.1 Pro.
 // MAI compatibility IDs follow Microsoft's official MAI voice catalog on 2026-08-27.
 const OPENROUTER_TTS_PRESETS = [
+  ...routerCatalog.PRESETS.flatMap(p=>p.voices.map(id=>[p.id,id,id,id])),
   ...ELEVENLABS_MODELS.flatMap(([model]) => ELEVENLABS_VOICES.map(voice => [model, ...voice])),
   // IDs verified in OpenRouter's speech + ZDR catalog on 2026-10-02.
   ['microsoft/mai-voice-2.1-flash', 'en-GB-Harry:MAI-Voice-2.1-Flash', 'Harry (UK English male)', 'Harry（英式英语男声）'],
@@ -337,8 +341,8 @@ const SETTINGS_UI_TEXT = {
     openRouterKeyFileDesc: 'Compatibility fallback: absolute path to a one-line OpenRouter API key file outside the Obsidian vault. The key itself is not saved in data.json.',
     openRouterSecretName: 'OpenRouter API secret',
     openRouterSecretDesc: 'Select or create an Obsidian secret containing the OpenRouter API key. Only the secret name is saved in data.json.',
-    openRouterModelsName: 'ZDR-compatible OpenRouter TTS models',
-    openRouterModelsDesc: 'Built-in choices verified against OpenRouter\'s speech and ZDR model filter for this release. Availability can change; every request still enforces ZDR.',
+    openRouterModelsName: 'OpenRouter speech models',
+    openRouterModelsDesc: 'Includes legacy presets. Refresh the catalog to check voice availability and retention.',
     customModelOption: 'Custom model ID',
     openRouterModelName: 'OpenRouter TTS model',
     openRouterModelDesc: 'Speech-output model ID. A custom model works only when OpenRouter has an eligible ZDR endpoint for it.',
@@ -358,7 +362,7 @@ const SETTINGS_UI_TEXT = {
     openRouterVoiceCatalogButton: 'Voice catalog',
     openRouterVoiceHelpTooltip: 'Open the official reference for the currently selected model',
     openRouterPrivacyName: 'OpenRouter privacy routing',
-    openRouterPrivacyDesc: 'Always enforced: provider.zdr is true and provider data collection is denied. The plugin never falls back to a non-ZDR endpoint. Keep OpenRouter account-level input/output logging and data sharing disabled for private content.',
+    openRouterPrivacyDesc: 'Requests require provider.zdr and deny data collection. This is not a guarantee of zero retention: account policy can allow safety retention. Disable logging and data sharing.',
     speedName: 'Synthesis speed',
     speedDesc: 'Synthesis speed for new segments only; playing and already prepared audio remain unchanged. MiMo treats speed as an instruction, not an exact rate.',
     chunkLimitsName: 'Local chunk limits',
@@ -462,8 +466,8 @@ const SETTINGS_UI_TEXT = {
     openRouterKeyFileDesc: '兼容回退方式：填写 Obsidian 库外单行 OpenRouter API 密钥文件的绝对路径。密钥本身不会保存到 data.json。',
     openRouterSecretName: 'OpenRouter API 秘密',
     openRouterSecretDesc: '选择或创建一个保存 OpenRouter API 密钥的 Obsidian 秘密。data.json 只保存秘密名称，不保存密钥值。',
-    openRouterModelsName: '支持 ZDR 的 OpenRouter TTS 模型',
-    openRouterModelsDesc: '内置选项已按本版本发布时 OpenRouter 的语音与 ZDR 模型过滤结果核对。可用性可能变化，但每次请求仍会强制使用 ZDR。',
+    openRouterModelsName: 'OpenRouter 语音模型',
+    openRouterModelsDesc: '包含旧版预设。可手动刷新模型与音色，核对当前端点留存策略。',
     customModelOption: '自定义模型 ID',
     openRouterModelName: 'OpenRouter TTS 模型',
     openRouterModelDesc: '支持语音输出的模型 ID。自定义模型只有在 OpenRouter 存在符合条件的 ZDR 端点时才能使用。',
@@ -483,7 +487,7 @@ const SETTINGS_UI_TEXT = {
     openRouterVoiceCatalogButton: '音色目录',
     openRouterVoiceHelpTooltip: '打开当前所选模型的官方查询资料',
     openRouterPrivacyName: 'OpenRouter 隐私路由',
-    openRouterPrivacyDesc: '始终强制执行：provider.zdr 为 true，并拒绝供应商收集数据。插件不会降级到非 ZDR 端点。朗读私密内容时，还应关闭 OpenRouter 账户级输入输出日志和数据共享。',
+    openRouterPrivacyDesc: '请求始终要求 provider.zdr 并拒绝数据收集。账户设置仍可能允许安全留存，不等于绝对零留存。请关闭输入输出日志和数据共享。',
     speedName: '合成语速',
     speedDesc: '仅对新合成的分段生效，正在播放及已预合成的音频不变。MiMo 将速度作为指令理解，并非精确倍速。',
     chunkLimitsName: '本地分段长度',
@@ -1137,6 +1141,8 @@ function sanitizeTextForSpeech(text, options = {}) {
   value = value.replace(/[ \t]+([，。、；：！？,.])/g, '$1');
   value = value.replace(/([，。、；：！？])[ \t]+/g, '$1');
 
+  if (options.proseBrackets || options.readingProfile)
+    value = require('@laginae/note-reader-core/prose').proseSpeech(value,options);
   return value
     .split('\n')
     .map((line) => line.trim())
@@ -1535,8 +1541,7 @@ function buildOpenRouterTtsRequestBody(text, settings = {}, context = {}) {
     response_format: 'mp3',
     speed: isElevenLabsModel(settings.openRouterModel) ? 1 : normalizeSpeed(settings.speed),
     provider: {
-      data_collection: 'deny',
-      zdr: true,
+      ...routerCatalog.routerPolicy(model,settings.strictSpeechRoutes),
       ...contextOptions(settings, context),
     },
   });
@@ -1669,6 +1674,8 @@ function createDefaultSettings() {
     readingFloatingToolbar: false,
     floatingPauseButton: false,
     floatingButtonStyle: 'standard',
+    ...require('./cat-button').petSettings(),
+    proseBrackets:'natural', strictSpeechRoutes:false,
     floatingStopButton: true,
     floatingSeekButtons: false,
     floatingSpeedButtons: false,
@@ -2915,7 +2922,7 @@ class CosyVoiceReaderPlugin extends Plugin {
       (key) => !Object.prototype.hasOwnProperty.call(defaults, key)
     );
     const missingKnownSettings = Object.keys(defaults).some(
-      (key) => key !== 'readingProfile' && key !== 'floatingButtonStyle' && !Object.prototype.hasOwnProperty.call(source, key)
+      (key) => key !== 'readingProfile' && !['floatingButtonStyle','proseBrackets','strictSpeechRoutes','catSize','catMotion','catSleep','catDrag'].includes(key) && !Object.prototype.hasOwnProperty.call(source, key)
     );
     const hadAzureCredentialSource = Object.prototype.hasOwnProperty.call(source, 'azureSpeechCredentialSource');
     const hadOpenRouterCredentialSource = Object.prototype.hasOwnProperty.call(source, 'openRouterCredentialSource');
@@ -2924,11 +2931,16 @@ class CosyVoiceReaderPlugin extends Plugin {
     Object.assign(this.settings, storedReadingPreferences(source));
     Object.assign(this.settings, normalizeMiniSettings(this.settings));
     this.settings.floatingButtonStyle = require('./cat-button').floatingStyle(this.settings.floatingButtonStyle);
+    Object.assign(this.settings, require('./cat-button').petSettings(this.settings));
+    this.settings.proseBrackets = require('@laginae/note-reader-core/prose').proseMode(this.settings.proseBrackets);
+    this.settings.strictSpeechRoutes = this.settings.strictSpeechRoutes === true;
     this.settings.ocrEnabled = this.settings.ocrEnabled === true;
     this.settings.ocrModel = this.settings.ocrModel === 'tiny' ? 'tiny' : 'small';
     this.settings.ocrExecutable = typeof this.settings.ocrExecutable === 'string' ? this.settings.ocrExecutable.trim().slice(0, 4096) : '';
     this.settings.persistentAudioCache = this.settings.persistentAudioCache === true;
     if (this.firstInstallation) {
+      this.settings.openRouterModel='microsoft/mai-voice-2.1-flash';
+      this.settings.openRouterVoice=getDefaultOpenRouterVoiceForModel(this.settings.openRouterModel);
       this.settings.speechEngine = systemSpeechAvailable() ? 'system-tts' : 'unconfigured';
       this.settings.settingsLanguage = firstSettingsLanguage();
     }
@@ -3002,6 +3014,9 @@ class CosyVoiceReaderPlugin extends Plugin {
     this.settings = selectKnownSettings(createDefaultSettings(), this.settings);
     Object.assign(this.settings, normalizeMiniSettings(this.settings));
     this.settings.floatingButtonStyle = require('./cat-button').floatingStyle(this.settings.floatingButtonStyle);
+    Object.assign(this.settings, require('./cat-button').petSettings(this.settings));
+    this.settings.proseBrackets = require('@laginae/note-reader-core/prose').proseMode(this.settings.proseBrackets);
+    this.settings.strictSpeechRoutes = this.settings.strictSpeechRoutes === true;
     this.miniOutline?.sync();
     this.settings.persistentAudioCache = this.settings.persistentAudioCache === true;
     this.settings.openRouterContext = this.settings.openRouterContext === true;
@@ -3962,7 +3977,8 @@ class CosyVoiceReaderPlugin extends Plugin {
   }
 
   prepareHtmlSpeechText(text, settings = this.settings) {
-    return verbalizeNumericCitationsForSpeech(sanitizeLatexForSpeech(normalizeLineBreaks(text), academicOptions(settings))).trim();
+    const formatted=verbalizeNumericCitationsForSpeech(sanitizeLatexForSpeech(normalizeLineBreaks(text), academicOptions(settings)));
+    return require('@laginae/note-reader-core/prose').proseSpeech(formatted,settings).trim();
   }
 
   async readCurrentHtml(file, scope = 'entire', options = {}) {
@@ -3980,7 +3996,12 @@ class CosyVoiceReaderPlugin extends Plugin {
       text = scope === 'selection' ? context.selectedText : context.text.slice(context.startOffset);
     }
     if (options.resumePosition) {
-      const resumed = sliceOriginalTextFromReadingPosition(this.prepareHtmlSpeechText(text), options.resumePosition);
+      let resumed = sliceOriginalTextFromReadingPosition(this.prepareHtmlSpeechText(text), options.resumePosition);
+      if (!resumed.matched && this.settings.proseBrackets!=='keep') {
+        // Older checkpoints kept prose punctuation. Locate before formatting, never reuse stale audio.
+        resumed = sliceOriginalTextFromReadingPosition(this.prepareHtmlSpeechText(text,{...this.settings,proseBrackets:'keep'}),options.resumePosition);
+        if (resumed.matched) options={...options,resumePosition:null};
+      }
       if (!resumed.matched) {
         new Notice('Saved position changed. Read from the beginning or select a new starting point.', 8000);
         return;
@@ -4990,7 +5011,12 @@ class CosyVoiceReaderPlugin extends Plugin {
     const clean = value => this.settings.stripMarkdown
       ? sanitizeTextForSpeech(value, academicOptions(this.settings)) : normalizeLineBreaks(value).trim();
     const fullText = clean(rawText);
-    const resumeSlice = sliceOriginalTextFromReadingPosition(fullText, position);
+    let resumeSlice = sliceOriginalTextFromReadingPosition(fullText, position);
+    if (!resumeSlice.matched && this.settings.stripMarkdown && this.settings.proseBrackets!=='keep') {
+      const spokenAnchor=require('@laginae/note-reader-core/prose').proseSpeech(position.anchor || '',this.settings);
+      if (spokenAnchor && spokenAnchor!==position.anchor)
+        resumeSlice=sliceOriginalTextFromReadingPosition(fullText,{anchor:spokenAnchor});
+    }
     if (!resumeSlice.matched) {
       new Notice(this.settings.settingsLanguage === 'chinese'
         ? '原朗读位置已变化，无法可靠定位。请从头朗读或重新选择起点。'
@@ -9052,7 +9078,11 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
 
       const currentOpenRouterModel = normalizeOpenRouterModel(this.plugin.settings.openRouterModel);
       const currentOpenRouterVoice = normalizeOpenRouterVoice(this.plugin.settings.openRouterVoice, currentOpenRouterModel);
+      require('./catalog-settings').addCatalogSettings(containerEl,this.plugin,Setting,()=>this.display());
       const openRouterModels = getOpenRouterTtsModels(settingsLanguage);
+      for(const {id,name,voices} of require('./catalog-client').catalogChoices()) {
+        if(!openRouterModels.some(row=>row[0]===id))openRouterModels.push([id,voices[0],name,'']);
+      }
       const selectedOpenRouterModel = openRouterModels.find(([model]) => model === currentOpenRouterModel);
       let openRouterPriceSetting;
       new Setting(containerEl)
@@ -9068,7 +9098,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
             .onChange(async (value) => {
               if (value === '__custom__') { engineAdvanced.open = true; engineAdvanced.querySelector('input')?.focus(); return; }
               this.plugin.settings.openRouterModel = value;
-              this.plugin.settings.openRouterVoice = getDefaultOpenRouterVoiceForModel(value);
+              this.plugin.settings.openRouterVoice = openRouterModels.find(row=>row[0]===value)?.[1] || getDefaultOpenRouterVoiceForModel(value);
               await this.plugin.saveSettings();
               this.display();
             });
@@ -9103,6 +9133,8 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
         }));
 
       const openRouterVoicePresets = getOpenRouterTtsVoicePresets(currentOpenRouterModel, settingsLanguage);
+      for (const id of routerCatalog.currentCatalog()?.get(currentOpenRouterModel)?.voices || [])
+        if(!openRouterVoicePresets.some(row=>row[1]===id))openRouterVoicePresets.push([currentOpenRouterModel,id,id]);
       const voiceHelpFamily = currentOpenRouterModel.startsWith('microsoft/mai-voice-')
         ? 'Mai' : isElevenLabsModel(currentOpenRouterModel) ? 'ElevenLabs' : '';
       addSpeechContextSetting(engineAdvanced, this.plugin);
@@ -9393,6 +9425,17 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
     const refreshPreview = require('./academic-preview').addAcademicPreview(containerEl, this.plugin.settings.settingsLanguage,
       sample => this.plugin.settings.stripMarkdown ? sanitizeTextForSpeech(sample, academicOptions(this.plugin.settings)) : sample);
     const saveAcademic = () => { refreshPreview(); return this.plugin.saveSettings(); };
+    const zhProse=this.plugin.settings.settingsLanguage==='chinese';
+    new Setting(containerEl).setName(zhProse?'正文括号读法':'Parentheses in prose')
+      .setDesc(zhProse?'默认保留内容并自然停顿。跳过内容可能丢失重要条件。公式另按公式设置处理。下次朗读生效。'
+        :'Natural pauses keep the words. Omitting asides may remove important conditions. Math has separate rules. Applies next reading.')
+      .addDropdown(d=>d.addOption('natural',zhProse?'自然停顿（默认）':'Natural pauses')
+        .addOption('omit',zhProse?'跳过括号及内容':'Omit asides')
+        .addOption('keep',zhProse?'保留原始标点':'Keep punctuation')
+        .setValue(this.plugin.settings.proseBrackets || 'natural').onChange(async value=>{
+          this.plugin.settings.proseBrackets=require('@laginae/note-reader-core/prose').proseMode(value);
+          await saveAcademic();
+        }));
     addSpeechTermsSettings(containerEl, this.plugin);
     new Setting(containerEl)
       .setName(ui.stripMarkdownName)

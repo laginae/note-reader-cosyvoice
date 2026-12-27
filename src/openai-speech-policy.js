@@ -17,7 +17,9 @@ function openAiSpeechNotice(profile, chinese = false, now = Date.now()) {
   return `${now >= SPEECH_SHUTDOWN ? 'The announced shutdown date has passed. ' : ''}OpenAI schedules this model for shutdown on 2027-01-06. Create a separate OpenAI Realtime (experimental) profile or choose another speech service; changing the model ID alone is not a migration. Existing settings and consent are not migrated automatically.`;
 }
 
-function realtimeConfigurationError(profile) {
+function realtimeConfigurationError(profile,now=Date.now()) {
+  if (now>=SPEECH_SHUTDOWN && openAiSpeechNotice(profile,false,now))
+    return 'OpenAI: legacy Speech reached its shutdown date. Use a separate Realtime profile. / 官方旧语音模型已到停用日期，请另建 Realtime 配置。';
   if (isOfficialLegacySpeech(profile) && /^gpt-realtime/.test(profile.model)) return 'BYOK: Realtime models require the OpenAI Realtime API type, not /audio/speech. / Realtime 模型须选择 OpenAI Realtime 接口类型，不能使用 /audio/speech。';
   if (profile?.provider !== 'openai-realtime') return '';
   if (profile.endpoint !== REALTIME_ENDPOINT) return 'BYOK: OpenAI Realtime requires its fixed official endpoint. / OpenAI Realtime 仅允许预设的官方接口。';

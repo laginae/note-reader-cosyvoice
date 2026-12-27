@@ -72,7 +72,7 @@ test('cat styles default to standard and can be previewed without starting playb
   const choice=f.row('悬浮播放按钮样式');
   assert.equal(choice.control.value,'standard');
   assert.equal(f.container.querySelector('.cozy-cat-face'),null);
-  assert.deepEqual(Object.keys(choice.control.options),['standard','cat-static','cat-animated']);
+  assert.deepEqual(Object.keys(choice.control.options),['standard','cat-static','cat-animated','cat-full']);
   assert.ok(f.container.querySelector('.cozy-floating-settings').contains(choice.settingEl));
   await choice.control.change('cat-static');
   const sample=choice.controlEl.querySelector('.cozy-cat-sample');

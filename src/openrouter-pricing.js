@@ -5,6 +5,7 @@
 const CHECKED = '2026-10-08';
 const OFFER_END = Date.parse('2026-10-19T15:00:00Z');
 const RATES = Object.freeze({
+  ...Object.fromEntries(require('@laginae/note-reader-core/speech-catalog').PRESETS.map(p=>[p.id,p.rate])),
   'elevenlabs/eleven-multilingual-v2': 80,
   'elevenlabs/eleven-flash-v2.5': 40,
   'elevenlabs/eleven-v4': 80,
@@ -43,9 +44,10 @@ function getOpenRouterPricing(modelId, language = 'english', now = Date.now()) {
     price = label('Last checked list price: USD $' + list + '/million characters. The recorded launch offer is not active; verify the current price.',
       '上次核对的原价：' + list + ' 美元/百万字符。已记录的优惠不在有效期内，请核对现价。');
   }
+  const checked = require('@laginae/note-reader-core/speech-catalog').PRESETS.some(p=>p.id===model) ? '2026-12-27' : CHECKED;
   result.description = price + ' ' + label(
-    'Checked ' + CHECKED + ', not a live quote. Per character, not per word. Repeat synthesis can add cost; fees and taxes excluded. Final charges follow OpenRouter.',
-    '核对日期 ' + CHECKED + '，非实时报价。按字符而非英文单词计费；重复合成可能增加费用，不含手续费及税费，以 OpenRouter 实际账单为准。');
+    'Checked ' + checked + ', not a live quote. Per character, not per word. Repeat synthesis can add cost; fees and taxes excluded. Final charges follow OpenRouter.',
+    '核对日期 ' + checked + '，非实时报价。按字符而非英文单词计费；重复合成可能增加费用，不含手续费及税费，以 OpenRouter 实际账单为准。');
   return result;
 }
 

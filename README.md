@@ -10,7 +10,7 @@ Select a passage to hear it read aloud, or pick a chapter from the mini outline 
 
 **Language:** English | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
-[New in 2.5.0](docs/release-2.5.0.md): Choose a static or animated orange cat for the floating pause and resume button.
+[New in 2.6.0](docs/release-2.6.0.md): Full-body cat, natural pauses and a refreshable voice catalog.
 
 ### Reading toolbar and selected text
 
@@ -105,6 +105,8 @@ The helper is third-party software, not bundled with the plugin. Speech is onlin
 
 ### OpenRouter
 
+Refresh the public voice list manually. Strict endpoint filtering uses a catalog less than one hour old and excludes safety retention. Also choose ZDR only for Google and other models in [account settings](https://openrouter.ai/settings/privacy), with content logging and sharing disabled. [ZDR requests depend on account policy](https://openrouter.ai/docs/guides/features/zdr); no training does not mean no retention.
+
 1. Create an [OpenRouter API key](https://openrouter.ai/settings/keys), set a spending limit, and ensure the account has usable credit.
 2. Choose **OpenRouter** under **Speech service**, store the key in **Obsidian SecretStorage**, and enable **Allow OpenRouter online processing**.
 3. Choose a model and one of its compatible voices. Test a short selection before a long reading or export.
@@ -175,6 +177,10 @@ Use pause/resume, playback speed, volume, segment navigation and seeking without
 **Change the voice.** In [2.0.2](docs/release-2.0.2.md), choose the speech icon next to playback speed, or open **More** in a narrow pane. Pick a preset for the current engine. Audio already playing or buffered keeps its voice; the next synthesis uses your new choice. For a custom API, open **Voice settings** to review the profile and confirm the new voice.
 
 **Practice speaking.** Open **More controls → Shadowing** before you start. Try **Each sentence: 3 plays** with **Match playback length** to leave yourself time to speak. To practice a whole passage, choose **Loop selection**, select the text and play it. [How repeats work](docs/release-2.4.0.md)
+
+**Full-body orange cat.** Under More floating control options select the full-body style. Choose 48, 64 or 80 px, adjust the motion, allow dragging or rest after a 30-second pause. Dragging is off by default.
+
+**Parentheses in prose.** Keep the words with natural pauses, leave punctuation unchanged, or omit asides. Check the local preview before omitting important details.
 
 **An optional orange cat.** Turn on **Floating playback controls**, then open **More floating control options → Floating playback button style**. Choose **Orange cat · Static** or **Orange cat · Animated**. The cat listens with eyes closed and opens them when paused. The headphones stay still when reduced motion is enabled. The standard icon remains the default.
 
@@ -604,7 +610,7 @@ Then open `Settings -> Cozy Read Aloud`:
 4. Choose a built-in ZDR-compatible model and one of its voices, or enter custom IDs.
 5. Keep OpenRouter account-level input/output logging and input/output data sharing disabled.
 
-The overall default is `fish-audio/s2.1-pro` with a UK English female voice. Fish has six curated voice presets covering Mandarin Chinese, US English, and UK English, with one male and one female option for each. Other built-in models default to female voices: MAI-Voice-2.1 Flash uses UK English `Emily`, older MAI models use US English `Harper`, ElevenLabs uses `Sarah`, and Gemini uses `Sulafat`. Existing saved choices are preserved; selecting a different model chooses its default. Voice IDs are model-specific and are not interchangeable.
+New installations start with MAI-Voice 2.1 Flash for OpenRouter. The retained Fish preset currently lacks an eligible public route. Fish has six curated voice presets covering Mandarin Chinese, US English, and UK English, with one male and one female option for each. Other built-in models default to female voices: MAI-Voice-2.1 Flash uses UK English `Emily`, older MAI models use US English `Harper`, ElevenLabs uses `Sarah`, and Gemini uses `Sulafat`. Existing saved choices are preserved; selecting a different model chooses its default. Voice IDs are model-specific and are not interchangeable.
 
 - `microsoft/mai-voice-2.1-flash`: defaults to UK English female `en-GB-Emily:MAI-Voice-2.1-Flash`. Ten curated OpenRouter-listed voices cover Mandarin Chinese, UK English and US English, with male and female choices. OpenRouter lists 97 voices across 23 languages at `$15/M characters`; this model appeared in its speech + ZDR directory on 2026-10-02. See the [model page](https://openrouter.ai/microsoft/mai-voice-2.1-flash).
 

@@ -1,6 +1,6 @@
 'use strict';
 
-const { floatingStyle, floatingIconTarget } = require('./cat-button');
+const { floatingStyle, floatingIconTarget, petSettings, bindPetDrag } = require('./cat-button');
 const OBSTACLES = '.status-bar,.mobile-navbar,.mobile-toolbar,.mobile-bottom-bar,.note-reader-mobile-dock,.note-reader-native-toolbar,.pdf-toolbar,.view-header,.cozy-mini-panel';
 
 const EXTRAS = {
@@ -111,7 +111,7 @@ class PlaybackControls {
     const icon = rate ? (action === 'slower' ? 'minus' : 'plus') : seek ? (action === 'back' ? 'rotate-ccw' : 'rotate-cw') : stop ? 'square' : state.active && !state.paused ? 'pause' : 'play';
     const target = button.classList.contains('cozy-floating-playback')
       ? floatingIconTarget(button, this.plugin.settings.floatingButtonStyle,
-        state.paused ? 'paused' : state.preparing ? 'loading' : state.resting ? 'resting' : 'playing')
+        state.paused ? 'paused' : state.preparing ? 'loading' : state.resting ? 'resting' : 'playing',this.plugin.settings)
       : button;
     if (target.dataset.icon !== icon) { this.setIcon(target, icon); target.dataset.icon = icon; }
     const label = !state.active ? (zh ? '请先开始朗读' : 'Start reading first')
@@ -212,6 +212,7 @@ class PlaybackControls {
       if (this.views.includes(candidate) && candidate.containerEl.isConnected && candidate.containerEl.ownerDocument.defaultView) view = candidate;
     }
     if (view !== this.floating?.view || (view && this.floating.doc !== view.containerEl.ownerDocument)) {
+      if (!view && state.completed) require('./cat-button').finishPet(this.floating?.button);
       this.floating?.destroy(); this.floating = null;
     }
     if (view && !this.floating) this.floating = new FloatingPauseButton(this, view);
@@ -228,6 +229,7 @@ class FloatingPauseButton {
     if (this.ownedClass) this.host.classList.add('cozy-playback-host');
     this.root = this.doc.createElement('div'); this.root.className = 'cozy-floating-controls'; this.host.append(this.root);
     this.button = controls.button(this.root, 'toggle', true);
+    bindPetDrag(this.button,pos=>{this.petPosition=pos;this.layout();});
     this.stopSlot = this.doc.createElement('div'); this.stopSlot.className = 'cozy-floating-stop-slot'; this.root.append(this.stopSlot);
     this.stopButton = controls.button(this.stopSlot, 'stop'); this.stopButton.classList.add('cozy-floating-stop');
     this.seekSlots = ['back', 'forward'].map(action => {
@@ -311,6 +313,11 @@ class FloatingPauseButton {
   }
   layout() {
     if (this.destroyed || !this.doc.defaultView || this.win.closed) return;
+    const settings=this.controls.plugin.settings;
+    const isPet=settings.floatingButtonStyle==='cat-full';
+    if(isPet)this.root.style.setProperty('--cozy-pet-size',petSettings(settings).catSize+'px');
+    else this.root.style.removeProperty('--cozy-pet-size');
+    if(!isPet || !settings.catDrag)this.petPosition=null;
     const host = this.host.getBoundingClientRect(), viewport = this.win.visualViewport;
     const top = Math.max(host.top, viewport?.offsetTop || 0);
     const end = Math.min(host.bottom, (viewport?.offsetTop || 0) + (viewport?.height || this.win.innerHeight));
@@ -336,17 +343,26 @@ class FloatingPauseButton {
       && right - left - safeRight >= 3 * width + 40;
     // Reserve both side buttons before hover so the pause target never moves under the pointer.
     const reserve = seekRoom ? width + 8 : 0;
-    const x = right - 16 - safeRight - width - reserve; let bottom = end - 12 - safeBottom;
+    const maxX = right - 16 - safeRight - width - reserve, maxBottom=end-12-safeBottom;
+    const x = Math.min(maxX,Math.max(left+reserve+10,this.petPosition?.x ?? maxX));
+    let bottom = Math.min(maxBottom,Math.max(top+height+14,this.petPosition?.bottom ?? maxBottom));
     const bars = (this.obstacles || []).map(el => {
       if (el.classList.contains('cozy-mini-panel')) return null;
       const rect = el.getBoundingClientRect(), css = this.win.getComputedStyle(el);
       return rect.width && rect.height && css.display !== 'none' && css.visibility !== 'hidden' ? rect : null;
     }).filter(Boolean).sort((a, b) => b.bottom - a.bottom);
+    if (this.petPosition) {
+      for(const bar of bars)if(bar.bottom<top+height+110 && bar.top<=top+height && bar.left<x+width && bar.right>x)
+        bottom=Math.min(maxBottom,Math.max(bottom,bar.bottom+height+12));
+    }
     for (const rect of bars) {
       if (rect.left < x + width + reserve && rect.right > x - reserve && rect.top < bottom + 12 && rect.bottom > bottom - height - 12) bottom = rect.top - 12;
     }
     const outline = this.host.querySelector('.cozy-mini-panel:not([hidden])');
     const panel = outline?.getBoundingClientRect();
+    if(this.petPosition && panel?.width && panel.left<x+width+8 && panel.right>x-8 && panel.top<bottom+8 && panel.bottom>bottom-height-8){
+      this.petPosition=null;return this.layout();
+    }
     const overlapsOutline = panel?.width && panel?.height && panel.left < x + width + 8 && panel.right > x - 8
       && panel.top < bottom + 8 && panel.bottom > bottom - height - 8;
     // On a very short viewport the outline's own pause control is available; do not cover its headings.
@@ -408,13 +424,34 @@ function addFloatingPauseSetting(container, plugin, Setting) {
     .addOption('standard', zh ? '标准图标（默认）' : 'Standard icon (default)')
     .addOption('cat-static', zh ? '小橘猫 · 静态' : 'Orange cat · Static')
     .addOption('cat-animated', zh ? '小橘猫 · 动态' : 'Orange cat · Animated')
+    .addOption('cat-full',zh?'全身小橘猫':'Orange cat · Full body')
     .setValue(style).onChange(async value => {
       const next = floatingStyle(value);
       plugin.settings.floatingButtonStyle = next;
-      floatingIconTarget(sample,next,'playing');
+      syncPet();
       plugin.miniOutline?.sync();
       await plugin.saveSettings();
     }));
+  const petRows=[];
+  const syncPet = ()=>{
+    for (const row of petRows) row.settingEl.hidden=plugin.settings.floatingButtonStyle!=='cat-full';
+    floatingIconTarget(sample,plugin.settings.floatingButtonStyle,'playing',plugin.settings);
+  };
+  const updatePet = async (key,value)=>{
+    plugin.settings[key]=value;syncPet();plugin.miniOutline?.sync();await plugin.saveSettings();
+  };
+  const prefs=petSettings(plugin.settings);
+  petRows.push(new Setting(more).setName(zh?'小猫大小':'Cat size')
+    .addDropdown(d=>d.addOption('48','48 px').addOption('64','64 px').addOption('80','80 px')
+      .setValue(String(prefs.catSize)).onChange(v=>updatePet('catSize',Number(v)))));
+  petRows.push(new Setting(more).setName(zh?'小猫动画':'Cat motion')
+    .addDropdown(d=>d.addOption('off',zh?'关闭':'Off').addOption('gentle',zh?'轻柔':'Gentle').addOption('lively',zh?'活泼':'Lively')
+      .setValue(prefs.catMotion).onChange(v=>updatePet('catMotion',v))));
+  petRows.push(new Setting(more).setName(zh?'允许拖动小猫':'Drag cat in this view')
+    .addToggle(t=>t.setValue(prefs.catDrag).onChange(v=>updatePet('catDrag',v))));
+  petRows.push(new Setting(more).setName(zh?'暂停 30 秒后休息':'Rest after 30 seconds paused')
+    .addToggle(t=>t.setValue(prefs.catSleep).onChange(v=>updatePet('catSleep',v))));
+  syncPet();
   new Setting(more).setName(zh ? '显示停止朗读按钮' : 'Show stop reading button')
     .setDesc(zh ? '在暂停／继续按钮上方提供停止朗读操作。鼠标悬停或键盘聚焦时显示，触屏端常显。'
       : 'Show Stop reading above pause/resume on hover or keyboard focus. Always visible on touch screens.')

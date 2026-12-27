@@ -315,6 +315,8 @@ assert.deepStrictEqual(moduleObject.exports.__test.createDefaultSettings(), {
   readingFloatingToolbar: false,
   floatingPauseButton: false,
   floatingButtonStyle: 'standard',
+  catSize:64,catMotion:'gentle',catDrag:false,catSleep:true,
+  proseBrackets:'natural', strictSpeechRoutes:false,
   floatingStopButton: true,
   floatingSeekButtons: false,
   floatingSpeedButtons: false,
@@ -415,7 +417,9 @@ const reportedMarkdownTable = `**Table I. Coverage**
 | Branch | Catalog | Books on loan [%] |
 | :----: | :-----: | ----------------: |
 | AA-BB  | 2001    | 2.5               |`;
-const sanitizedMarkdownTable = moduleObject.exports.__test.sanitizeTextForSpeech(reportedMarkdownTable, { readingProfile: 'custom' });
+const sanitizedMarkdownTable = moduleObject.exports.__test.sanitizeTextForSpeech(reportedMarkdownTable, { readingProfile: 'custom', proseBrackets:'keep' });
+const naturalTable = moduleObject.exports.__test.sanitizeTextForSpeech(reportedMarkdownTable,{readingProfile:'everyday'});
+assert.match(naturalTable,/Books on loan, %/);
 assert.ok(sanitizedMarkdownTable.includes('Table columns: Branch; Catalog; Books on loan [%].'));
 assert.ok(sanitizedMarkdownTable.includes('Row 1. Branch: AA-BB; Catalog: 2001; Books on loan [%]: 2.5.'));
 assert.ok(!/[|]/.test(sanitizedMarkdownTable));
@@ -653,6 +657,11 @@ assert.deepStrictEqual(openRouterModelIds, [
   'elevenlabs/eleven-flash-v2.5',
   'elevenlabs/eleven-v4',
   'elevenlabs/eleven-v4-turbo',
+  'qwen/qwen3-tts-1.7b',
+  'resembleai/chatterbox-multilingual',
+  'mistralai/voxtral-mini-tts-3-1',
+  'inworld/inworld-tts-2-flash',
+  'microsoft/mai-voice-2.1',
   'microsoft/mai-voice-2.1-flash',
   'microsoft/mai-voice-2-flash',
   'microsoft/mai-voice-2',
@@ -660,7 +669,7 @@ assert.deepStrictEqual(openRouterModelIds, [
   'fish-audio/s2.1-pro',
   'hexgrad/kokoro-82m',
 ]);
-assert.ok(!openRouterModelIds.some((model) => model.startsWith('qwen/')));
+assert.equal(moduleObject.exports.__test.getDefaultOpenRouterVoiceForModel('qwen/qwen3-tts-1.7b'),'serena');
 assert.ok(!openRouterModelIds.some((model) => model.startsWith('x-ai/')));
 assert.ok(moduleObject.exports.__test.getOpenRouterTtsPresets().every(
   ([model]) => openRouterModelIds.includes(model)
