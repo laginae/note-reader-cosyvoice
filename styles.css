@@ -761,7 +761,16 @@
 .note-reader-native-toolbar .clickable-icon { width: 28px; height: 28px; flex: 0 0 28px; }
 .note-reader-native-toolbar .clickable-icon svg { width: 16px; height: 16px; }
 .note-reader-native-toolbar button:disabled { opacity: 0.4; }
-.note-reader-native-toolbar select { min-width: 0; max-width: 100%; font-size: var(--font-ui-small); }
+.note-reader-native-toolbar select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding-block: 0;
+  line-height: normal;
+  align-items: center;
+  font-size: var(--font-ui-small);
+}
 .note-reader-native-toolbar select.note-reader-native-speed { width: 78px; padding-inline-start: 8px; box-shadow: none; font-variant-numeric: tabular-nums; }
 .note-reader-native-progress { flex: 1 1 156px; min-width: 140px; display: flex; align-items: center; gap: 10px; margin: 0 6px; }
 .note-reader-native-progress input[type="range"] { flex: 1; min-width: 40px; width: auto; margin: 0; accent-color: var(--interactive-accent); }

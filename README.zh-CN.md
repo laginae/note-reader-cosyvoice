@@ -1,6 +1,6 @@
-<img src="docs/images/cozy-cat.png" alt="Cozy Read Aloud：戴着耳机、抱着书本的小猫" width="88" align="right">
+<img src="docs/images/cozy-cat.png" alt="CozyCat Read Aloud：戴着耳机、抱着书本的小猫" width="88" align="right">
 
-# Cozy Read Aloud
+# CozyCat Read Aloud
 
 **在 Obsidian 里听笔记和 PDF，边听边看原文。**
 
@@ -12,27 +12,29 @@
 
 [2.6.2 更新说明](docs/release-2.6.2.md)：加强 HTML 解析和本地语音程序的安全检查，改进迷你目录的显示与操作。[上一版](docs/release-2.6.1.md)
 
-### 播放工具栏与选中文字朗读
+### 只听选中的一段
 
-[![打开工具栏并选中文字，在播放键旁选择「仅选中文字」，开始朗读、暂停与继续](docs/images/toolbar-quick-start.gif)](docs/media/toolbar-quick-start.mp4)
+打开朗读工具栏，选中一段文字，在播放键旁选择**仅选中文字**，再点播放。
 
-[观看 18 秒操作演示（无声 MP4）](docs/media/toolbar-quick-start.mp4) · [早期有声演示](docs/media/cozy-quick-tour.mp4) · [录制说明](docs/media/README.md)
+![展开朗读范围菜单，选择仅选中文字。开始播放后，选中的段落变为黄色高亮。](docs/images/cozycat-selection.gif)
 
-### 用迷你目录控制朗读
+[原版 18 秒视频](docs/media/toolbar-quick-start.mp4) · [早期有声演示](docs/media/cozy-quick-tour.mp4)
 
-**选章节、开始朗读、暂停或继续，不必打开顶部播放栏。** 正文始终在眼前；还可搜索标题、回到朗读位置，或取消固定，把目录收起。
+### 在迷你目录里切换章节
 
-[![仅用迷你目录完成章节朗读、暂停、搜索与定位、继续、收起为短线，以及双击另一标题起读](docs/images/mini-outline-demo.gif)](docs/media/mini-outline-demo.mp4)
+右键点击标题，选择**只朗读本节**或**从本节朗读**。不用打开顶部播放栏，也可以在目录里暂停或继续。
 
-[观看约一分钟操作演示（无声 MP4）](docs/media/mini-outline-demo.mp4) · [静态预览](docs/media/mini-outline-demo-poster.png) · [录制说明](docs/media/README.md#mini-outline-playback-demo)
+![在透明迷你目录里右键朗读本节，暂停与继续，双击切换章节，最后取消固定并收起目录。](docs/images/cozycat-mini-outline.gif)
 
-单击标题只定位；右键标题可选择“只朗读本节”或“从本节朗读”。动图已为双击操作加上字幕：该快捷方式**默认关闭**，需先在“迷你目录 > 更多目录选项 > 双击标题开始朗读”中开启。触屏请使用顶部“目录选项”中的章节操作。
+单击标题只跳转。要像动图中那样双击切换朗读章节，请在「迷你目录 → 更多目录选项」中开启「双击标题开始朗读」。右下角的小猫是可选的悬浮播放器。
+
+[完整一分钟演示](docs/media/mini-outline-demo.mp4) · [静态预览](docs/media/mini-outline-demo-poster.png) · [演示说明](docs/media/README.md)
 
 其他起读方式：[Editing Toolbar 动图](#editing-toolbar-动图) · [鼠标右键菜单动图](#鼠标右键菜单动图)。
 
 ## 快速开始
 
-1. **安装插件。** 在 Obsidian 桌面版的「设置 → 第三方插件 → 浏览」中搜索并启用 [Cozy Read Aloud](https://community.obsidian.md/plugins/note-reader-cosyvoice)。
+1. **安装插件。** 在 Obsidian 桌面版的「设置 → 第三方插件 → 浏览」中搜索并启用 [CozyCat Read Aloud](https://community.obsidian.md/plugins/note-reader-cosyvoice)。2.6.2 版仍使用旧名 **Cozy Read Aloud**。
 2. **试听一句。** 已有 OpenAI API 额度，可以试试 [OpenAI Realtime](#openai-realtime)。不想申请密钥也没关系，Windows 和 macOS 新安装默认使用系统语音，在「语音引擎」中点**测试朗读**即可。Linux 需先配置一种可用的引擎。
 3. **听一段或听全文。** 打开笔记或能选中文字的 PDF，点击标题栏的朗读图标。听全文直接点**播放**。只听一段，先选中文字，在播放键旁选**仅选中文字**，再点**播放**。选区失效时会提示重选，不会改读全文。
 
@@ -54,7 +56,7 @@
 
 **OCR 平台：** 当前提供并验证 Windows x64 包。macOS/Linux 源码移植理论上可行，但本项目尚未测试，需有经验的用户自行构建和验证；问题反馈与隐私注意事项见[平台说明](docs/local-ocr.zh-CN.md#macos--linux未验证的自行构建)。
 
-原名 **Note and PDF Voice Reader**。已有设置和更新路径保持不变，无需重新安装。
+原名 **Cozy Read Aloud**，早期名为 **Note and PDF Voice Reader**。插件 ID、设置和更新路径不变，无需重新安装。
 
 ## 先选一种适合你的语音方式
 
@@ -74,7 +76,7 @@
 
 ## 语音配置与操作
 
-在「设置 → Cozy Read Aloud → 语音引擎」中选择一种方式即可。**测试朗读**只读界面上的示例短句，不读取当前笔记。若正在朗读或导出，请先停止；试听过程中可点**停止测试**。在线试听也可能计费。
+在「设置 → CozyCat Read Aloud → 语音引擎」中选择一种方式即可。**测试朗读**只读界面上的示例短句，不读取当前笔记。若正在朗读或导出，请先停止；试听过程中可点**停止测试**。在线试听也可能计费。
 
 ### 系统语音
 
@@ -228,7 +230,7 @@ MiMo 会将文字发送给小米。[隐私政策](https://privacy.mi.com/XiaomiM
 
 #### Editing Toolbar 动图
 
-选中一段文字，再点击扬声器图标即可朗读选区。演示需启用可选的 **Editing Toolbar** 插件及其选区悬浮布局，并在 Cozy Read Aloud 中开启“悬浮工具栏朗读图标”。
+选中一段文字，再点击扬声器图标即可朗读选区。演示需启用可选的 **Editing Toolbar** 插件及其选区悬浮布局，并在 CozyCat Read Aloud 中开启“悬浮工具栏朗读图标”。
 
 ![选中文字，点击 Editing Toolbar 扬声器图标，开始朗读并高亮原文](docs/images/editing-toolbar-demo.gif)
 
@@ -509,7 +511,7 @@ INSTALL.md
 LICENSE
 ```
 
-4. 重新打开 Obsidian，进入 `Settings -> Community plugins`，启用 `Cozy Read Aloud`。
+4. 重新打开 Obsidian，进入 `Settings -> Community plugins`，启用 `CozyCat Read Aloud`。
 5. 进入插件设置，先用系统语音播放测试短句。本地模型模式需要填写 CosyVoice 包装脚本路径；Edge 模式需要安装 `edge-tts`；Azure 模式需要 Azure Speech 资源及 SecretStorage 或库外密钥文件；OpenRouter 模式需要 OpenRouter 账户、额度及 SecretStorage 或库外 API 密钥文件。
 
 ## 本地 CosyVoice 要求
@@ -575,7 +577,7 @@ edge-tts --help
 edge-tts --list-voices
 ```
 
-然后进入 `Settings -> Cozy Read Aloud`：
+然后进入 `Settings -> CozyCat Read Aloud`：
 
 1. 把 `Speech engine` 改为 `Microsoft Edge online voice`。
 2. 开启 `Allow Edge online processing`。
@@ -613,7 +615,7 @@ Azure 模式使用官方实时 Speech REST 接口，支持 Azure 公有云和由
 %LOCALAPPDATA%\note-reader-cosyvoice\azure-speech-key.txt
 ```
 
-然后进入 `Settings -> Cozy Read Aloud`：
+然后进入 `Settings -> CozyCat Read Aloud`：
 
 1. 把 `Speech engine` 改为 `Microsoft Azure Speech`。
 2. 开启 `Allow Azure online processing`。
@@ -638,7 +640,7 @@ OpenRouter 提供与 OpenAI Audio Speech 兼容的专用 TTS 接口，输入文�
 %LOCALAPPDATA%\note-reader-cosyvoice\openrouter-api-key.txt
 ```
 
-然后进入 `Settings -> Cozy Read Aloud`：
+然后进入 `Settings -> CozyCat Read Aloud`：
 
 1. 把 `Speech engine` 改为 `OpenRouter TTS`。
 2. 开启 `Allow OpenRouter online processing`。

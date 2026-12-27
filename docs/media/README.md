@@ -1,5 +1,14 @@
 # Demo Recordings
 
+## CozyCat Read Aloud previews
+
+- [Selected text](../images/cozycat-selection.gif) (18 s): open the toolbar, choose **Selection only**, play, pause and resume.
+- [Mini outline](../images/cozycat-mini-outline.gif) (21 s): read a section, pause and resume, double-click a different heading, then unpin. Transparent background, double-click reading and the full-body cat are enabled for this example.
+
+These silent GIFs use the plugin's toolbar, outline and floating controls in a light browser preview with a fictional sample note. The surrounding app, menu presentation, highlighting and playback timing are simulated. The pointer and bilingual captions are visual guides. The original Obsidian recordings and full videos are available below.
+
+两张无声动图使用插件的真实控件和虚构的公开示例。应用外框、菜单外观、高亮与播放时间为浏览器模拟，不能用于判断合成速度。下方保留了早期的 Obsidian 实录与完整视频。
+
 ## Toolbar quick start (1.8.5)
 
 [Looping GIF](../images/toolbar-quick-start.gif) · [Silent MP4](toolbar-quick-start.mp4). Recorded in Obsidian's light theme with an original public note in an isolated Windows vault and the local system voice. It shows the pane-header audio icon, an actual text selection, the idle toolbar's scope picker, playback highlighting, pause and resume. The selected passage alone was sent to the local speech engine.

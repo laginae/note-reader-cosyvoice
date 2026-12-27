@@ -3268,7 +3268,7 @@ class CosyVoiceReaderPlugin extends Plugin {
     const adapter = this.app.vault.adapter;
 
     if (!adapter || typeof adapter.getBasePath !== 'function') {
-      throw new Error('Cozy Read Aloud requires the desktop FileSystemAdapter.');
+      throw new Error('CozyCat Read Aloud requires the desktop FileSystemAdapter.');
     }
 
     this.vaultBasePath = adapter.getBasePath();
@@ -5160,8 +5160,8 @@ class CosyVoiceReaderPlugin extends Plugin {
     const scriptPath = String(this.settings.scriptPath || '').trim();
     if (speechEngine === 'unconfigured') {
       new Notice(translateInterface(this.settings.settingsLanguage,
-        'Choose and configure a speech engine in Cozy Read Aloud settings before reading.',
-        '请先在 Cozy Read Aloud 设置中选择并配置语音引擎。'), 8000);
+        'Choose and configure a speech engine in CozyCat Read Aloud settings before reading.',
+        '请先在 CozyCat Read Aloud 设置中选择并配置语音引擎。'), 8000);
       return null;
     }
     if (speechEngine === 'byok-tts') {

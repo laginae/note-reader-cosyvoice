@@ -1,6 +1,6 @@
-<img src="docs/images/cozy-cat.png" alt="Cozy Read Aloud: a cat listening with headphones and an open book" width="88" align="right">
+<img src="docs/images/cozy-cat.png" alt="CozyCat Read Aloud: a cat listening with headphones and an open book" width="88" align="right">
 
-# Cozy Read Aloud
+# CozyCat Read Aloud
 
 **Listen to your notes and PDFs without leaving Obsidian.**
 
@@ -12,27 +12,29 @@ Select a passage to hear it read aloud, or pick a chapter from the mini outline 
 
 [New in 2.6.2](docs/release-2.6.2.md): Safer HTML parsing, tighter controls for local speech tools and more consistent mini outline controls. [Previous release](docs/release-2.6.1.md)
 
-### Reading toolbar and selected text
+### Listen to a selection
 
-[![Open the toolbar, select a passage, choose Selection only beside Play, then listen, pause and resume](docs/images/toolbar-quick-start.gif)](docs/media/toolbar-quick-start.mp4)
+Open the reading toolbar, select a passage, then choose **Selection only** and press **Play**.
 
-[Watch the 18-second walkthrough (silent MP4)](docs/media/toolbar-quick-start.mp4) · [Earlier tour with audio](docs/media/cozy-quick-tour.mp4) · [Recording notes](docs/media/README.md)
+![Open the toolbar, select a paragraph and play it. The paragraph turns yellow as playback starts.](docs/images/cozycat-selection.gif)
 
-### Read from the mini outline
+[Original 18-second video](docs/media/toolbar-quick-start.mp4) · [Earlier tour with audio](docs/media/cozy-quick-tour.mp4)
 
-**Choose a chapter, start reading, and pause or resume without opening the main playback bar.** Keep the original page in view, search headings, return to your reading position, and unpin the outline to tuck it away.
+### Change chapters from the mini outline
 
-[![Use only the mini outline to read a section, pause, search and navigate, resume, collapse to chapter lines, and double-click another heading to start reading](docs/images/mini-outline-demo.gif)](docs/media/mini-outline-demo.mp4)
+Right-click a heading to **Read this section only** or **Read from this section**. Pause and resume in the outline, even with the playback bar closed.
 
-[Watch the one-minute walkthrough (silent MP4)](docs/media/mini-outline-demo.mp4) · [Still preview](docs/media/mini-outline-demo-poster.png) · [Recording details](docs/media/README.md#mini-outline-playback-demo)
+![Right-click to read a section, pause and resume, double-click a different heading, then unpin the transparent outline.](docs/images/cozycat-mini-outline.gif)
 
-Single-click a heading to navigate; right-click it for **Read this section only** or **Read from this section**. The captioned double-click shortcut is **off by default**: enable **Mini outline > More outline options > Double-click heading to read**. On touch screens, use the section actions in **Outline options** instead.
+A single click only navigates. To start reading with a double-click, enable **Mini outline → More outline options → Double-click heading to read**. The cat is an optional floating player.
+
+[Full one-minute walkthrough](docs/media/mini-outline-demo.mp4) · [Still preview](docs/media/mini-outline-demo-poster.png) · [How the demos were made](docs/media/README.md)
 
 More ways to start: [Editing Toolbar demo](#editing-toolbar-demo) · [Right-click menu demo](#right-click-menu-demo).
 
 ## Quick start
 
-1. **Install the plugin.** In Obsidian on desktop, open **Settings → Community plugins → Browse**. Search for [Cozy Read Aloud](https://community.obsidian.md/plugins/note-reader-cosyvoice), then click **Install** and **Enable**.
+1. **Install the plugin.** In Obsidian on desktop, open **Settings → Community plugins → Browse**. Search for [CozyCat Read Aloud](https://community.obsidian.md/plugins/note-reader-cosyvoice), then click **Install** and **Enable**. Version 2.6.2 is listed as **Cozy Read Aloud**.
 2. **Try a voice.** Have OpenAI API credits? [Set up OpenAI Realtime](#openai-realtime). To listen without a key on Windows or macOS, leave the default system voice selected and click **Test voice** under **Speech engine**. On Linux, configure an engine first.
 3. **Listen.** Open a note or a PDF with selectable text. Click the audio icon in the pane header, then **Play** for the whole document. For a passage, select the text, choose **Selection only** beside Play, then press **Play**. If the selection is lost, the plugin asks you to select it again.
 
@@ -54,7 +56,7 @@ New installations follow Obsidian's interface language when supported. Updates k
 
 **OCR platforms:** Windows x64 is packaged and validated. macOS/Linux source builds are theoretically feasible but untested by this project; advanced users must build and validate them independently. See the [platform notes and privacy-safe issue reporting guide](docs/local-ocr.md#macos--linux-untested-source-builds).
 
-Formerly **Note and PDF Voice Reader**. Existing settings and updates are preserved; no reinstall is needed.
+Previously **Cozy Read Aloud**, originally **Note and PDF Voice Reader**. The plugin ID, settings and update path are unchanged. No need to reinstall.
 
 ## Choose a voice service
 
@@ -74,7 +76,7 @@ To keep text on your computer, choose an installed offline voice or a local mode
 
 ## Voice setup and reading
 
-Choose one service under **Settings → Cozy Read Aloud → Speech engine**. **Test voice** reads the short sample on screen, not your note. Stop any active reading or export first. Use **Stop test** to cancel. Online tests may incur charges.
+Choose one service under **Settings → CozyCat Read Aloud → Speech engine**. **Test voice** reads the short sample on screen, not your note. Stop any active reading or export first. Use **Stop test** to cancel. Online tests may incur charges.
 
 ### System speech
 
@@ -228,7 +230,7 @@ The context menu and floating icon have independent switches in **Playback and i
 
 #### Editing Toolbar demo
 
-Select a passage, then click the speaker icon to read the selection. This demo uses the optional **Editing Toolbar** plugin in its selection-following layout, with **Floating toolbar reading icon** enabled in Cozy Read Aloud.
+Select a passage, then click the speaker icon to read the selection. This demo uses the optional **Editing Toolbar** plugin in its selection-following layout, with **Floating toolbar reading icon** enabled in CozyCat Read Aloud.
 
 ![Select a passage and click the Editing Toolbar speaker to start reading and highlight the text](docs/images/editing-toolbar-demo.gif)
 
@@ -543,7 +545,7 @@ To list available voices:
 edge-tts --list-voices
 ```
 
-Then open `Settings -> Cozy Read Aloud`:
+Then open `Settings -> CozyCat Read Aloud`:
 
 1. Set `Speech engine` to `Microsoft Edge online voice`.
 2. Enable `Allow Edge online processing`.
@@ -581,7 +583,7 @@ If you select the external key-file fallback, a suitable path is:
 %LOCALAPPDATA%\note-reader-cosyvoice\azure-speech-key.txt
 ```
 
-Then open `Settings -> Cozy Read Aloud`:
+Then open `Settings -> CozyCat Read Aloud`:
 
 1. Set `Speech engine` to `Microsoft Azure Speech`.
 2. Enable `Allow Azure online processing`.
@@ -606,7 +608,7 @@ Create a dedicated API key in [OpenRouter API Keys](https://openrouter.ai/settin
 %LOCALAPPDATA%\note-reader-cosyvoice\openrouter-api-key.txt
 ```
 
-Then open `Settings -> Cozy Read Aloud`:
+Then open `Settings -> CozyCat Read Aloud`:
 
 1. Set `Speech engine` to `OpenRouter TTS`.
 2. Enable `Allow OpenRouter online processing`.

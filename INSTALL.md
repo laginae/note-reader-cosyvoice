@@ -11,7 +11,7 @@
 
 3. In Obsidian, open `Settings -> Community plugins`.
 4. Turn off Restricted mode if required.
-5. Enable `Cozy Read Aloud`.
+5. Enable `CozyCat Read Aloud`.
 6. Run `Open voice reader controls` from the command palette, or click the ribbon icon.
 
 ## Read Local HTML
@@ -26,7 +26,7 @@ With the toolbar or one of its buttons focused, press **Space** to pause/resume 
 
 ## Choose Speech Engine
 
-Open `Settings -> Cozy Read Aloud` and choose `Speech engine`.
+Open `Settings -> CozyCat Read Aloud` and choose `Speech engine`.
 
 For direct OpenAI accounts, **Custom speech API (BYOK) -> OpenAI Realtime (experimental)** uses a separate protocol with explicit new authorization and WAV output. It is not a model-ID-only migration from the deprecated Speech models. Read the [setup and validation limits](docs/openai-realtime.md) before enabling; real OpenAI account validation is still pending.
 
@@ -40,7 +40,7 @@ On Obsidian 1.11.4 or later, Azure and OpenRouter use Obsidian SecretStorage by 
 
 ## Configure Local CosyVoice
 
-Open `Settings -> Cozy Read Aloud` and set `CosyVoice script` if your wrapper is not at:
+Open `Settings -> CozyCat Read Aloud` and set `CosyVoice script` if your wrapper is not at:
 
 ```text
 %LOCALAPPDATA%\note-reader-cosyvoice\cosyvoice-wrapper.ps1

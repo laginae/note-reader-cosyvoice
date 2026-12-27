@@ -1109,7 +1109,7 @@ var require_settings_pages = __commonJS({
       const header = doc.createElement("div");
       header.className = "note-reader-settings-header";
       const title = doc.createElement("h2");
-      title.textContent = "Cozy Read Aloud";
+      title.textContent = "CozyCat Read Aloud";
       const select = doc.createElement("select");
       select.className = "note-reader-settings-language";
       const label = translate(language, "Settings language", "\u8BBE\u7F6E\u8BED\u8A00");
@@ -6785,7 +6785,7 @@ var require_pdf_ancillary = __commonJS({
 var require_preferences_storage = __commonJS({
   "src/preferences-storage.js"(exports2, module2) {
     "use strict";
-    var recovery = "Cozy Read Aloud: existing settings could not be verified. Restore your settings and reload the plugin. \u65E0\u6CD5\u786E\u8BA4\u5DF2\u6709\u8BBE\u7F6E\uFF0C\u672A\u5199\u5165\u9ED8\u8BA4\u503C\u3002\u8BF7\u68C0\u67E5\u6216\u6062\u590D\u8BBE\u7F6E\u540E\u91CD\u65B0\u52A0\u8F7D\u63D2\u4EF6\u3002";
+    var recovery = "CozyCat Read Aloud: existing settings could not be verified. Restore your settings and reload the plugin. \u65E0\u6CD5\u786E\u8BA4\u5DF2\u6709\u8BBE\u7F6E\uFF0C\u672A\u5199\u5165\u9ED8\u8BA4\u503C\u3002\u8BF7\u68C0\u67E5\u6216\u6062\u590D\u8BBE\u7F6E\u540E\u91CD\u65B0\u52A0\u8F7D\u63D2\u4EF6\u3002";
     var emptyRecord = (value) => value == null || typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0;
     function conflict(plugin) {
       plugin.settingsReadBlocked = true;
@@ -48410,7 +48410,7 @@ var CosyVoiceReaderPlugin = class extends Plugin {
   async ensureCacheDir() {
     const adapter = this.app.vault.adapter;
     if (!adapter || typeof adapter.getBasePath !== "function") {
-      throw new Error("Cozy Read Aloud requires the desktop FileSystemAdapter.");
+      throw new Error("CozyCat Read Aloud requires the desktop FileSystemAdapter.");
     }
     this.vaultBasePath = adapter.getBasePath();
     this.legacyCacheDir = path.join(this.vaultBasePath, ".obsidian", "plugins", PLUGIN_ID, "cache");
@@ -50211,8 +50211,8 @@ ${embed}
     if (speechEngine === "unconfigured") {
       new Notice(translateInterface(
         this.settings.settingsLanguage,
-        "Choose and configure a speech engine in Cozy Read Aloud settings before reading.",
-        "\u8BF7\u5148\u5728 Cozy Read Aloud \u8BBE\u7F6E\u4E2D\u9009\u62E9\u5E76\u914D\u7F6E\u8BED\u97F3\u5F15\u64CE\u3002"
+        "Choose and configure a speech engine in CozyCat Read Aloud settings before reading.",
+        "\u8BF7\u5148\u5728 CozyCat Read Aloud \u8BBE\u7F6E\u4E2D\u9009\u62E9\u5E76\u914D\u7F6E\u8BED\u97F3\u5F15\u64CE\u3002"
       ), 8e3);
       return null;
     }

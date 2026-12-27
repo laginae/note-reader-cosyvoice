@@ -1,6 +1,6 @@
 'use strict';
 
-const recovery = 'Cozy Read Aloud: existing settings could not be verified. Restore your settings and reload the plugin. 无法确认已有设置，未写入默认值。请检查或恢复设置后重新加载插件。';
+const recovery = 'CozyCat Read Aloud: existing settings could not be verified. Restore your settings and reload the plugin. 无法确认已有设置，未写入默认值。请检查或恢复设置后重新加载插件。';
 const emptyRecord = value => value == null || (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0);
 function conflict(plugin) {
   plugin.settingsReadBlocked = true;

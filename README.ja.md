@@ -1,4 +1,4 @@
-# Cozy Read Aloud
+# CozyCat Read Aloud
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | 日本語 | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
