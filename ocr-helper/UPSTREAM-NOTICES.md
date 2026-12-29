@@ -9,7 +9,7 @@ respective upstream terms.
 The ONNX model files and dictionaries in `models/` are derived from the
 PaddleOCR/PP-OCR model distribution. The upstream model metadata identifies
 these assets as Apache-2.0. The Apache License 2.0 text is included in the
-repository root as [`LICENSE`](LICENSE).
+repository root as [`LICENSE`](APACHE-LICENSE.txt).
 
 Upstream attribution: Copyright (c) 2016 PaddlePaddle Authors. All Rights
 Reserved.

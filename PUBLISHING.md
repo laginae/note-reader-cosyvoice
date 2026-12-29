@@ -8,7 +8,8 @@ later versions are discovered from GitHub releases.
 
 - Confirm the version is updated in both `manifest.json` and `versions.json`.
 - Run `npm test`; it rebuilds the root `main.js` and runs the complete test suite.
-- Confirm the local CosyVoice wrapper path in the README is only an example and not a personal path.
+- Write the release notes in `docs/releases/<version>.md`. Add a row for the version to [CHANGELOG.md](CHANGELOG.md) and keep only the latest release summary in the English and Chinese READMEs. Use the actual GitHub tag for the release link.
+- Confirm the local CosyVoice wrapper path in the [desktop reference](docs/reference.md#local-cosyvoice-requirements) is only an example and not a personal path.
 - Confirm `data.json`, API keys, temporary audio, logs, and local test files are not tracked or packaged.
 - Confirm the release assets are built from the tested commit and contain only `main.js`, `manifest.json`, and `styles.css`.
 

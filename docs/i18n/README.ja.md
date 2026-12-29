@@ -1,6 +1,6 @@
 # CozyCat Read Aloud
 
-[English](README.md) | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | 日本語 | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
+[English](../../README.md) | [简体中文](../../README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | 日本語 | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
 Obsidian のノート、PDF、HTML ファイル、ウェブページを読み上げます。プライバシーを優先し、本文はローカルで抽出します。オンライン音声へのテキスト送信には明示的な同意が必要です。
 
@@ -16,7 +16,7 @@ Obsidian のノート、PDF、HTML ファイル、ウェブページを読み上
 ## クイックスタート
 
 1. Obsidian デスクトップ版でプラグインをインストールして有効にし、**Settings language** で日本語を選びます。
-2. OpenAI API のクレジットがあれば、[OpenAI Realtime（試験提供）](README.md#openai-realtime) を試せます。API キーと、OpenAI へのテキスト送信の許可が必要です。 **System local speech** は API キーなしで対応するインストール済みシステム音声を使用します。**Xiaomi MiMo** と **OpenRouter** は API キーとオンライン処理への同意が必要です。キーの保存には Obsidian SecretStorage を推奨します。
+2. OpenAI API のクレジットがあれば、[OpenAI Realtime（試験提供）](../guide.md#openai-realtime) を試せます。API キーと、OpenAI へのテキスト送信の許可が必要です。 **System local speech** は API キーなしで対応するインストール済みシステム音声を使用します。**Xiaomi MiMo** と **OpenRouter** は API キーとオンライン処理への同意が必要です。キーの保存には Obsidian SecretStorage を推奨します。
 3. **Edge TTS** にはサードパーティーの `edge-tts` を別途インストールします。この接続先には明示的な ZDR 保証がありません。OpenRouter は ZDR ルーティングを強制しますが、テキスト自体はサービスに送信します。
 4. 文書を開き、音声アイコンでツールバーを表示します。再生、一時停止、速度、読み上げ範囲を操作できます。
 
@@ -26,4 +26,4 @@ Obsidian のノート、PDF、HTML ファイル、ウェブページを読み上
 
 PDF には選択可能なテキストが必要です。スキャン文書は先に OCR を行ってください。ローカル HTML には HTML Reader などの対応ビューアーが必要です。表示言語と音声は独立しており、数式の変換は現在中国語と英語に対応しています。一部の詳細な説明や補助ダイアログは英語です。
 
-機密性の高い文書にはローカルのシステム音声や CosyVoice を使用してください。[英語の完全ガイド](README.md) · [不具合の報告](https://github.com/laginae/note-reader-cosyvoice/issues)。キーや非公開文書を添付しないでください。
+機密性の高い文書にはローカルのシステム音声や CosyVoice を使用してください。[英語の完全ガイド](../guide.md) · [不具合の報告](https://github.com/laginae/note-reader-cosyvoice/issues)。キーや非公開文書を添付しないでください。

@@ -1,6 +1,6 @@
 # CozyCat Read Aloud
 
-[English](README.md) | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | Français | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
+[English](../../README.md) | [简体中文](../../README.zh-CN.md) | [Deutsch](README.de.md) | Français | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
 Écoutez vos notes, PDF, fichiers HTML et pages web dans Obsidian. La confidentialité passe en premier : le texte est extrait localement et n’est envoyé à un service vocal en ligne qu’avec votre accord explicite.
 
@@ -16,7 +16,7 @@
 ## Démarrage rapide
 
 1. Installer et activer le plugin sur Obsidian Desktop. Choisir Français dans **Settings language**.
-2. Si vous disposez de crédits pour l’API OpenAI, essayez [OpenAI Realtime (expérimental)](README.md#openai-realtime). Une clé API et votre accord pour envoyer le texte à OpenAI sont nécessaires. **System local speech** utilise les voix système compatibles déjà installées, sans clé API. **Xiaomi MiMo** et **OpenRouter** nécessitent une clé API et l’autorisation du traitement en ligne. Préférer Obsidian SecretStorage pour les clés.
+2. Si vous disposez de crédits pour l’API OpenAI, essayez [OpenAI Realtime (expérimental)](../guide.md#openai-realtime). Une clé API et votre accord pour envoyer le texte à OpenAI sont nécessaires. **System local speech** utilise les voix système compatibles déjà installées, sans clé API. **Xiaomi MiMo** et **OpenRouter** nécessitent une clé API et l’autorisation du traitement en ligne. Préférer Obsidian SecretStorage pour les clés.
 3. **Edge TTS** nécessite le programme tiers `edge-tts` ; son interface ne garantit pas explicitement le ZDR. OpenRouter impose le routage ZDR, mais reçoit toujours le texte à traiter.
 4. Ouvrir un document et cliquer sur l’icône audio pour afficher la barre de lecture : lecture, pause, vitesse et portée.
 
@@ -26,4 +26,4 @@ La section **Lecture scientifique** regroupe les réglages des formules et table
 
 Les PDF doivent contenir du texte sélectionnable ; les scans nécessitent un OCR. Pour les fichiers HTML locaux, installer un lecteur compatible, par exemple HTML Reader. La langue de l’interface ne change pas la voix. La conversion des formules prend actuellement en charge le chinois et l’anglais ; certaines aides détaillées et boîtes de dialogue restent en anglais.
 
-Pour les documents sensibles, utiliser les voix système locales ou CosyVoice local. [Guide complet en anglais](README.md) · [Signaler un problème](https://github.com/laginae/note-reader-cosyvoice/issues), sans clé ni document privé.
+Pour les documents sensibles, utiliser les voix système locales ou CosyVoice local. [Guide complet en anglais](../guide.md) · [Signaler un problème](https://github.com/laginae/note-reader-cosyvoice/issues), sans clé ni document privé.

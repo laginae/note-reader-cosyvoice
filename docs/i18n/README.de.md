@@ -1,6 +1,6 @@
 # CozyCat Read Aloud
 
-[English](README.md) | [简体中文](README.zh-CN.md) | Deutsch | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
+[English](../../README.md) | [简体中文](../../README.zh-CN.md) | Deutsch | [Français](README.fr.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md)
 
 Notizen, PDFs, HTML-Dateien und Webseiten in Obsidian vorlesen lassen. Datenschutz zuerst: Der Text wird lokal extrahiert; Online-Stimmen erhalten ihn nur nach ausdrücklicher Zustimmung.
 
@@ -16,7 +16,7 @@ Notizen, PDFs, HTML-Dateien und Webseiten in Obsidian vorlesen lassen. Datenschu
 ## Schnellstart
 
 1. Das Plugin auf Obsidian Desktop installieren und aktivieren. Unter **Settings language** Deutsch wählen.
-2. Mit OpenAI-API-Guthaben können Sie [OpenAI Realtime (experimentell)](README.md#openai-realtime) testen. Dafür sind ein API-Schlüssel und die Zustimmung zur Online-Verarbeitung erforderlich. **System local speech** nutzt kompatible installierte Systemstimmen ohne API-Schlüssel. **Xiaomi MiMo** oder **OpenRouter** benötigen einen API-Schlüssel und die jeweilige Online-Zustimmung. Für Schlüssel möglichst Obsidian SecretStorage nutzen.
+2. Mit OpenAI-API-Guthaben können Sie [OpenAI Realtime (experimentell)](../guide.md#openai-realtime) testen. Dafür sind ein API-Schlüssel und die Zustimmung zur Online-Verarbeitung erforderlich. **System local speech** nutzt kompatible installierte Systemstimmen ohne API-Schlüssel. **Xiaomi MiMo** oder **OpenRouter** benötigen einen API-Schlüssel und die jeweilige Online-Zustimmung. Für Schlüssel möglichst Obsidian SecretStorage nutzen.
 3. **Edge TTS** benötigt das separate Drittanbieterprogramm `edge-tts`; seine Schnittstelle bietet keine ausdrückliche ZDR-Garantie. OpenRouter-Anfragen erzwingen ZDR-Routing, senden Text aber weiterhin an den Dienst.
 4. Ein Dokument öffnen und die Vorleseleiste über das Audiosymbol einblenden. Wiedergabe, Pause, Geschwindigkeit und Lesebereich dort steuern.
 
@@ -26,4 +26,4 @@ Unter **Wissenschaftliches Lesen** Formeln und Tabellen konfigurieren. Der intel
 
 PDFs benötigen auswählbaren Text; Scans benötigen OCR. Für lokale HTML-Dateien einen passenden Viewer wie HTML Reader installieren. Oberflächensprache und Stimme sind unabhängig; Formelumwandlung unterstützt derzeit Englisch und Chinesisch. Einige detaillierte Hilfetexte und Dialoge bleiben auf Englisch.
 
-Für besonders sensible Texte lokale Systemstimmen oder lokales CosyVoice verwenden. Vollständige Konfiguration: [englische Anleitung](README.md). Fehler melden: [GitHub Issues](https://github.com/laginae/note-reader-cosyvoice/issues), ohne Schlüssel oder private Dokumente.
+Für besonders sensible Texte lokale Systemstimmen oder lokales CosyVoice verwenden. Vollständige Konfiguration: [englische Anleitung](../guide.md). Fehler melden: [GitHub Issues](https://github.com/laginae/note-reader-cosyvoice/issues), ohne Schlüssel oder private Dokumente.
