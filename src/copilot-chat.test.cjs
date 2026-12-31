@@ -39,6 +39,65 @@ test('a new pending question does not get paired with an older answer', () => {
   assert.equal(selectChatText(parsed).awaitingReply, true);
 });
 
+for (const [open, close] of [['%%', '%%'], ['<!--', '-->']]) {
+  test('whole-chat masking keeps message ownership across ' + open + ' and never returns hidden timestamps', () => {
+    const raw = transcript(message('user', 'Question. ' + open + ' PRIVATE').replace('2026/10/05 10:00:00', 'PRIVATE'),
+      message('ai', 'PRIVATE ' + close + ' Answer. <think>PRIVATE</think>'),
+      message('ai', 'Next. ' + open + ' PRIVATE'), message('system', 'PRIVATE ' + close + ' System only.'),
+      message('tool', 'Tool only.'));
+    const parsed = parseChatTranscript(raw.replace(/\n/g, '\r\n'));
+    assert.doesNotMatch(JSON.stringify(parsed), /PRIVATE/);
+    assert.equal(selectChatText(parsed).text, 'Next.');
+    assert.equal(selectChatText(parsed, 'two', true).text, 'Question: Question.\n\nAnswer: Answer.\n\nAnswer: Next.');
+  });
+
+  test('unfinished ' + open + ' hides all subsequent saved replies and questions', () => {
+    const parsed = parseChatTranscript(transcript(message('ai', 'Public.'), message('user', open + ' PRIVATE'),
+      message('ai', 'PRIVATE'), message('user', 'PRIVATE'), message('assistant', 'PRIVATE')));
+    assert.doesNotMatch(JSON.stringify(parsed), /PRIVATE/);
+    assert.equal(selectChatText(parsed, 'two', true).text, 'Answer: Public.');
+    assert.throws(() => selectChatText(parseChatTranscript(transcript(message('ai', open + ' PRIVATE')))), /CHAT_NO_REPLY/);
+  });
+
+  test('a fully hidden last turn preserves the previous saved reply: ' + open, () => {
+    const parsed = parseChatTranscript(transcript(message('ai', 'Saved.'), open,
+      message('ai', 'PRIVATE'), close));
+    assert.equal(parsed.awaitingReply, false);
+    assert.equal(selectChatText(parsed).text, 'Saved.');
+    assert.doesNotMatch(JSON.stringify(parsed), /PRIVATE/);
+  });
+
+  test('a standalone hidden timestamp cannot complete a pending reply: ' + open, () => {
+    const parsed = parseChatTranscript(transcript(message('ai', 'Saved.'),
+      '**ai**: Pending.\n' + open + '\n[Timestamp: PRIVATE]\n' + close));
+    assert.equal(parsed.awaitingReply, true);
+    assert.equal(selectChatText(parsed).text, 'Saved.');
+  });
+}
+
+for (const tag of ['think', 'analysis']) {
+  test('nested ' + tag + ' stays private until the outer closing tag, including across messages', () => {
+    const block = '<' + tag + ' source="example">PRIVATE <' + tag.toUpperCase() + '>PRIVATE</' + tag + '>PRIVATE';
+    const close = '</' + tag + '>';
+    for (const raw of [message('ai', block + close + 'Public.'),
+      transcript(message('ai', block), message('assistant', 'PRIVATE' + close + 'Public.')),
+      transcript(message('ai', 'Public.'), message('ai', block), message('ai', 'PRIVATE'))]) {
+      const parsed = parseChatTranscript(raw);
+      assert.doesNotMatch(JSON.stringify(parsed), /PRIVATE/);
+      assert.equal(selectChatText(parsed, 'two').text, 'Public.');
+    }
+  });
+}
+
+test('provider envelopes cannot leak through apparent timestamps or roles in the payload', () => {
+  for (const tag of ['think', 'thinking', 'analysis', 'tool_call', 'tool_results', 'system']) {
+    const parsed = parseChatTranscript(transcript(message('ai', '<' + tag + '>PRIVATE'),
+      message('assistant', 'PRIVATE</' + tag + '> Visible.')));
+    assert.equal(selectChatText(parsed).text, 'Visible.');
+    assert.doesNotMatch(JSON.stringify(parsed), /PRIVATE/);
+  }
+});
+
 test('conversation discovery is metadata-only and stays in explicit folders or standard Copilot directories', () => {
   const files = ['copilot/copilot-conversations/A.md', 'Archive/copilot-conversations/B.md', 'Other/Ordinary.md',
     '.obsidian/copilot-conversations/Hidden.md', 'Custom/Chats/C.md', 'Custom/Chats-extra/D.md']

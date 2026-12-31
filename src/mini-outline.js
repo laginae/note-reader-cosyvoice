@@ -1,5 +1,6 @@
 'use strict';
 
+const { workspaceFocus } = require('./workspace-focus');
 const { renderReadingWait } = require('./reading-wait-ui');
 
 // UI preferences only. Document text, paths and heading titles stay in memory.
@@ -249,7 +250,7 @@ class MiniOutlinePanel {
       mark.classList.toggle('is-reading', this.reading >= index && this.reading < end);
     }
   }
-  t(zh, en) { return this.plugin.settings.settingsLanguage === 'chinese' ? zh : en; }
+  t(zh, en) { return require('./i18n').translate(this.plugin.settings.settingsLanguage, en, zh); }
   el(parent, tag, cls) { const el = this.doc.createElement(tag); if (cls) el.className = cls; parent.appendChild(el); return el; }
   button(parent, icon, label, action) {
     const el = this.el(parent, 'button', 'clickable-icon'); el.type = 'button'; this.manager.setIcon(el, icon);
@@ -349,6 +350,10 @@ class MiniOutlinePanel {
     this.tools.hidden = true; this.updateHeaderState();
     if (this.loading) { this.generation++; this.loading = false; this.invalid = true; }
     this.updateLauncher(); this.update();
+    if (cancelStartup && this.manager.lazyPanels()) {
+      this.manager.removePanel(this);
+      return;
+    }
     this.layout();
     if (focus && !this.launcher.hidden) this.launcher.focus({ preventScroll: true });
   }
@@ -751,10 +756,13 @@ class MiniOutlineManager {
   schedule() { if (this.destroyed || this.timer) return; this.timer = setTimeout(() => { this.timer = null; this.sync(); }, 150); }
   ready() { if (!this.destroyed) { this.layoutReady = true; this.schedule(); } }
   cancelStartup() { clearTimeout(this.startupTimer); this.startupTimer = null; this.startupPending = false; }
-  startupView() {
+  activePane() {
     // Automatic opening never falls back to a reader's last document in a background pane.
     const workspace = this.plugin.app.workspace;
-    const view = workspace ? workspace.activeLeaf?.view : this.adapter.activeView();
+    return workspace ? workspaceFocus(workspace).view : this.adapter.activeView();
+  }
+  startupView() {
+    const view = this.activePane();
     return this.panels.has(view) && view.containerEl.isConnected ? view : null;
   }
   queueStartup() {
@@ -775,7 +783,16 @@ class MiniOutlineManager {
     try { await panel.open({ pin: true }); }
     catch { if (!panel.destroyed && panel.opened && view.file === file) panel.error(); }
   }
-  sync(closedDoc = null) {
+  lazyPanels() {
+    return this.plugin.settings.miniOutlineMode === 'off' && this.plugin.settings.miniOutlineStartup !== true;
+  }
+  removePanel(panel) {
+    if (this.panels.get(panel.view) !== panel) return;
+    this.panels.delete(panel.view);
+    if (this.currentPanel === panel) this.currentPanel = this.currentFile = null;
+    panel.destroy();
+  }
+  sync(closedDoc = null, requestedView = null) {
     if (this.destroyed) return;
     const previousPanel = this.currentPanel, previousFile = this.currentFile;
     const followPinned = this.pendingPin || (previousPanel?.opened && previousPanel.state?.pinned);
@@ -783,25 +800,35 @@ class MiniOutlineManager {
     if (startup !== this.startupEnabled) {
       this.cancelStartup(); this.startupEnabled = startup; this.startupPending = startup;
     }
-    const views = this.adapter.views().filter(view => {
+    const views = new Set(this.adapter.views().filter(view => {
       const doc = view?.containerEl?.ownerDocument;
       return view?.file && view.containerEl?.isConnected && doc !== closedDoc && doc?.defaultView && !doc.defaultView.closed;
-    });
-    for (const [view, panel] of this.panels) if (!views.includes(view) || view.containerEl.ownerDocument !== panel.doc) {
-      panel.destroy(); this.panels.delete(view);
+    }));
+    const lazy = this.lazyPanels(), active = this.activePane();
+    for (const [view, panel] of this.panels) {
+      if (!views.has(view) || view.containerEl.ownerDocument !== panel.doc
+        || panel.language !== this.plugin.settings.settingsLanguage) this.removePanel(panel);
     }
     for (const view of views) {
       const previous = this.panels.get(view);
-      if (previous && previous.language !== this.plugin.settings.settingsLanguage) { previous.destroy(); this.panels.delete(view); }
-      if (!this.panels.has(view)) this.panels.set(view, new MiniOutlinePanel(this, view));
-      const panel = this.panels.get(view); panel.configure();
-      const sourceFile = panel.loading ? panel.loadingFile : panel.file;
+      const sourceFile = previous?.loading ? previous.loadingFile : previous?.file;
+      if (lazy && view !== requestedView && !(followPinned && view === active)
+        && !(previous?.opened && (!sourceFile || sourceFile === view.file))) {
+        if (previous?.data && !previous.launcher.hidden && view === active) {
+          // Keep the loaded outline through this settings change in case a command reopens it.
+          previous.updateLauncher(); this.schedule();
+        } else if (previous) this.removePanel(previous);
+        continue;
+      }
+      const panel = previous || new MiniOutlinePanel(this, view);
+      if (previous) panel.configure();
+      else this.panels.set(view, panel);
       if (sourceFile && sourceFile !== view.file) {
         panel.close(false, false); panel.file = panel.loadingFile = null; panel.invalidate();
       }
     }
     // Carry an open pin to the active document only, never a remembered reading source.
-    const view = this.startupView(), panel = this.panels.get(view);
+    const view = active, panel = this.panels.get(view);
     if (panel) {
       if (panel !== previousPanel || view.file !== previousFile) panel.collapsedAttempt = null;
       this.pendingPin = false; this.currentPanel = panel; this.currentFile = view.file;
@@ -816,16 +843,19 @@ class MiniOutlineManager {
       this.pendingPin = Boolean(followPinned);
       this.currentPanel = this.currentFile = null;
     }
-    this.playback.sync([...this.panels.keys()]); this.queueStartup();
+    // Floating playback controls also belong to panes without an outline.
+    this.playback.sync([...views]); this.queueStartup();
   }
   toggle(view = this.adapter.activeView()) {
-    this.sync(); const panel = this.panels.get(view);
-    for (const other of this.panels.values()) if (other !== panel && !other.state?.pinned) other.close();
-    if (panel) return panel.toggle();
+    const wasOpen = this.panels.get(view)?.opened;
+    this.sync(null, view); const panel = this.panels.get(view);
+    for (const other of this.panels.values()) if (other !== panel && other.opened && !other.state?.pinned) other.close();
+    // A pending pin may have just opened the requested pane during sync.
+    if (panel && (wasOpen || !panel.opened)) return panel.toggle();
   }
   invalidate(file) {
     for (const [view, panel] of this.panels) if (!file || view.file?.path === file.path) panel.invalidate();
-    if (this.collapsedEntryRequested) this.schedule();
+    if (this.collapsedEntryRequested && !this.lazyPanels()) this.schedule();
   }
   updateReadingWait(model) { for (const panel of this.panels.values()) panel.updateReadingWait(model); }
   update() {
@@ -841,7 +871,8 @@ function registerMiniOutline(plugin, adapter) {
   const manager = plugin.miniOutline = new MiniOutlineManager(plugin, adapter, { setIcon, Menu });
   plugin.register(() => manager.destroy());
   plugin.registerEvent(plugin.app.workspace.on('window-close', (_container, win) => manager.sync(win?.document)));
-  plugin.addCommand({ id: 'toggle-mini-outline', name: plugin.settings.settingsLanguage === 'chinese' ? '打开/关闭迷你目录' : 'Toggle mini outline', icon: 'list-tree', callback: () => manager.toggle() });
+  require('./command-language').localizedCommands(plugin, require('./i18n').translate)('打开/关闭迷你目录', {
+    id: 'toggle-mini-outline', name: 'Toggle mini outline', icon: 'list-tree', callback: () => manager.toggle() });
   for (const event of ['layout-change', 'active-leaf-change', 'file-open']) plugin.registerEvent(plugin.app.workspace.on(event, () => manager.schedule()));
   plugin.registerEvent(plugin.app.workspace.on('editor-change', (_editor, view) => manager.invalidate(view?.file)));
   if (plugin.app.metadataCache?.on) plugin.registerEvent(plugin.app.metadataCache.on('changed', file => manager.invalidate(file)));
@@ -850,10 +881,11 @@ function registerMiniOutline(plugin, adapter) {
   return manager;
 }
 function addMiniOutlineSettings(plugin, container, Setting) {
-  const zh = plugin.settings.settingsLanguage === 'chinese', t = (cn, en) => zh ? cn : en;
+  const { translate } = require('./i18n');
+  const t = (cn, en) => translate(plugin.settings.settingsLanguage, en, cn);
   const options = (dropdown, entries) => { for (const [key, label] of Object.entries(entries)) dropdown.addOption(key, label); return dropdown; };
   const save = async (key, value) => { plugin.settings[key] = value; await plugin.saveSettings(); plugin.miniOutline?.sync(); };
-  container.createEl('h3', { cls: 'cozy-reader-settings-heading', text: t('迷你目录', 'Mini outline') });
+  require('./settings-heading').settingsHeading(container, Setting, t('迷你目录', 'Mini outline'));
   new Setting(container).setName(t('启动时打开迷你目录', 'Open mini outline on startup'))
     .setDesc(t('默认关闭。工作区恢复后，为当前文档自动打开并固定目录，展开时不显示侧边入口。不启动朗读；手动收起后不再自动弹出，是否显示入口由下面的设置决定。', 'Off by default. After the workspace restores, open and pin the current document outline, hiding its edge entry while expanded. Does not start speech. After manual dismissal it stays collapsed; the setting below controls its entry.'))
     .addToggle(toggle => toggle.setValue(plugin.settings.miniOutlineStartup === true).onChange(value => save('miniOutlineStartup', value)));

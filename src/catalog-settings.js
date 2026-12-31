@@ -17,8 +17,8 @@ function addCatalogSettings(root,plugin,Setting,refresh) {
       } finally {info.busy=false;b.setDisabled?.(false);}
     }));
   new Setting(root).setName(zh?'严格筛选端点':'Strict endpoint filter')
-    .setDesc(zh?'需手动刷新公开目录，1 小时内有效。只允许目录明确标记为不含安全留存的路由。刷新不带密钥或正文。'
-      :'Manually refresh the public catalog (valid for one hour). Only listed routes without safety retention qualify. Refresh sends no key or document.')
+    .setDesc(zh?'首次需手动刷新，朗读时目录满 1 小时自动复查，不带密钥或正文。只允许目录明确标记为不含安全留存的路由；无法确认即停止。'
+      :'Refresh once manually. During reading, recheck an expired catalog after one hour without keys or text. Only confirmed routes without safety retention qualify.')
     .addToggle(t=>t.setValue(plugin.settings.strictSpeechRoutes===true).onChange(async value=>{
       if(!current() || plugin.settings.strictSpeechRoutes===value)return;
       if(plugin.activeSession?.speechEngine==='openrouter-tts' || plugin.queue?.items?.length) await plugin.stopReading({silent:true,quiet:true});

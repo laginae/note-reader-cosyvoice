@@ -210,27 +210,27 @@ class CopilotChatModal extends Modal {
   }
 }
 
-function addCopilotChatSettings(container, plugin) {
+function addCopilotChatSettings(container, plugin, Row = Setting) {
   const label = (zh, en) => t(plugin, zh, en);
-  new Setting(container).setName(label('Copilot 聊天朗读', 'Copilot chat reading'))
+  new Row(container).setName(label('Copilot 聊天朗读', 'Copilot chat reading'))
     .setDesc(label('朗读已保存的 Copilot Markdown 对话，使用当前语音引擎。在线引擎会收到所选文字。', 'Read saved Copilot Markdown conversations using the selected speech engine. Online engines receive the selected text.'))
     .addToggle(toggle => toggle.setValue(plugin.settings.copilotChatEnabled !== false).onChange(async value => {
       plugin.settings.copilotChatEnabled = value;
       if (!value) plugin.copilotChatModal?.close();
       await plugin.saveSettings(); plugin.renderReaderViews(); plugin.nativeToolbars?.render();
     }));
-  new Setting(container).setName(label('Copilot 对话目录', 'Copilot conversation folder'))
+  new Row(container).setName(label('Copilot 对话目录', 'Copilot conversation folder'))
     .setDesc(label('留空自动查找仓库中名为 copilot-conversations 的目录。自定义路径以仓库根目录为起点。', 'Leave empty to find copilot-conversations folders in the vault. Custom paths are relative to the vault root.'))
     .addText(input => input.setPlaceholder('copilot/copilot-conversations').setValue(plugin.settings.copilotChatFolder || '').onChange(async value => {
       try { plugin.settings.copilotChatFolder = normalizeChatFolder(value); await plugin.saveSettings(); }
       catch (_) { new Notice(label(...ERRORS.CHAT_FOLDER)); }
     }));
-  new Setting(container).setName(label('聊天默认朗读范围', 'Default chat reading scope'))
+  new Row(container).setName(label('聊天默认朗读范围', 'Default chat reading scope'))
     .addDropdown(dropdown => {
       for (const value of CHAT_SCOPES) dropdown.addOption(value, label(...SCOPE_LABELS[value]));
       dropdown.setValue(plugin.settings.copilotChatScope).onChange(async value => { plugin.settings.copilotChatScope = value; await plugin.saveSettings(); });
     });
-  new Setting(container).setName(label('聊天朗读包含我的提问', 'Include my questions in chat reading'))
+  new Row(container).setName(label('聊天朗读包含我的提问', 'Include my questions in chat reading'))
     .addToggle(toggle => toggle.setValue(plugin.settings.copilotIncludeQuestions === true).onChange(async value => {
       plugin.settings.copilotIncludeQuestions = value; await plugin.saveSettings();
     }));

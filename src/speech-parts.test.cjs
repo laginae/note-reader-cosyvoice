@@ -3,6 +3,32 @@ const assert = require('node:assert/strict');
 const { getSpeechParts, planSpeechParts, adjacentSpeechPart, getSpeechPartTiming } = require('./speech-parts');
 const { splitOpeningAudioParts } = require('./semantic-chunker');
 
+test('the continuous budget leaves provider, practice, balanced, on-demand and export rules intact',()=>{
+  const text='例'.repeat(1199)+'。';
+  const base={chunks:[text],bufferMode:'continuous',speechPartLimit:1500,smartQuickStart:false};
+  for (const options of [{bufferMode:'on-demand'},{bufferMode:'balanced'},{kind:'audio-export'},
+    {practice:{sentences:true}},{practice:{mode:'selection'}}]) {
+    assert.deepEqual(planSpeechParts({...base,...options},0,true),[text]);
+  }
+  const capped={...base,speechPartLimit:200};
+  assert.deepEqual(planSpeechParts(capped,0,true).map(p=>p.length),[200,200,200,200,200,200]);
+  const exact={...base,chunks:[text.slice(0,900)]};
+  assert.deepEqual(planSpeechParts(exact,0,true),exact.chunks);
+});
+
+test('natural pause insertion cannot push an eligible part beyond 900 speech characters',()=>{
+  const source='字'.repeat(450)+'\n\n'+'文'.repeat(448);
+  const s={chunks:[source],bufferMode:'continuous',smartQuickStart:false,speechPartLimit:1400,
+    synthesisSettings:{naturalPauses:true}};
+  // Without Intl segmentation the paragraph break stays inside the part.
+  const segmenter=Intl.Segmenter;
+  try {
+    Intl.Segmenter=undefined;
+    assert.deepEqual(planSpeechParts(s,0),[source]);
+    assert.deepEqual(s.audioSpeechParts[0],[source]);
+  } finally { Intl.Segmenter=segmenter; }
+});
+
 test('rapid start releases only an eligible complete opening sentence without adding a tier', () => {
   for (const first of ['这是第一句。', 'Ready to read.', '字'.repeat(4) + '。', '字'.repeat(18) + '。']) {
     const text = first + '文'.repeat(39) + '。' + '余'.repeat(40) + '。';

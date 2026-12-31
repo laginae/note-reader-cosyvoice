@@ -30,6 +30,16 @@ test('activation bursts remeasure only the current source and do not clear a bro
   await settle(); assert.equal(calls.length, 4);
 });
 
+test('WebViewer remeasures the HTML highlight controller without resuming follow', async t => {
+  const { plugin, handlers, calls } = fixture(t);
+  plugin.activeSession = { sourceKind: 'web', followPaused: true };
+  plugin.htmlHighlights = { resetFollowing() { calls.push('measure'); }, update() { calls.push('web'); } };
+  handlers['layout-change']();
+  await settle();
+  assert.deepEqual(calls, ['measure', 'web', 'measure', 'web']);
+  assert.equal(plugin.activeSession.followPaused, true);
+});
+
 test('popout focus and visibility refresh a paused source; closed windows and unload cancel callbacks', async t => {
   const { plugin, handlers, calls, docs, pop, dispose } = fixture(t);
   plugin.activeSession = { sourceKind: 'pdf' };

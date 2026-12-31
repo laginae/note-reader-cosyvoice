@@ -26,7 +26,9 @@ function fixture(options = {}) {
         if (options.events) { for (const event of options.events) this.emit('message', event); return; }
         const base = { response_id: 'resp_public', item_id: 'item_public', output_index: 0, content_index: 0 };
         this.emit('message', { type: 'response.created', response: { id: base.response_id } });
-        this.emit('message', { type: 'response.output_audio.delta', ...base, delta: (options.pcm || pcm).toString('base64') });
+        for (const delta of options.deltas || [(options.pcm || pcm).toString('base64')]) {
+          this.emit('message', { type: 'response.output_audio.delta', ...base, delta });
+        }
         if (!options.omitAudioDone) this.emit('message', { type: 'response.output_audio.done', ...base });
         this.emit('message', { type: 'response.output_audio_transcript.done', ...base, transcript: options.transcript ?? text });
         this.emit('message', { type: 'response.done', response: { id: base.response_id, status: options.status || 'completed', output: [
@@ -74,6 +76,7 @@ test('Realtime uses only an ephemeral credential, isolated input and no tools or
   assert.deepEqual(session.tools, []); assert.equal(session.tool_choice, 'none');
   assert.equal(session.audio.input.turn_detection, null);
   assert.equal(session.audio.output.format.rate, 24000);
+  assert.equal(session.max_output_tokens, 4096);
   const socket = f.sockets[0];
   assert.equal(socket.url.includes('fake-api-key'), false);
   assert.deepEqual(socket.protocols, ['realtime', 'openai-insecure-api-key.ek_public_fake_token']);
@@ -89,6 +92,86 @@ test('transcript checks ignore casing and ordinary punctuation, but retain numbe
   assert.notEqual(transcriptKey('A + B'), transcriptKey('A - B'));
   assert.notEqual(transcriptKey('x < y'), transcriptKey('x > y'));
   assert.notEqual(transcriptKey('2 samples'), transcriptKey('two samples'));
+  assert.notEqual(transcriptKey('value 1.2.'), transcriptKey('value 12.'));
+  assert.notEqual(transcriptKey('.5'), transcriptKey('5'));
+  assert.equal(transcriptKey('Value １．２!'), 'value1.2');
+});
+
+test('Realtime permits exact English readings without rewriting the input or relaxing the transcript key', async () => {
+  const source = 'Year 2026: 2 samples, x = 1.20.';
+  const spoken = 'Year twenty twenty-six: two samples, x = one point two zero.';
+  assert.notEqual(transcriptKey(source), transcriptKey(spoken));
+  const f = fixture({ overrides:{text:source}, transcript:spoken });
+  assert.deepEqual(await synthesizeRealtimePcm(f.options),new Uint8Array(pcm));
+  assert.equal(f.sockets[0].sent[0].response.input[0].content[0].text,source);
+  assert.equal(f.requests.length,1);
+  assert.equal(f.sockets[0].sent.length,1);
+});
+
+test('Realtime rejects decimal shifts, invented or repeated words, and changed signs', async () => {
+  for (const [source,transcript] of [
+    ['x = 1.2','x = 12'], ['x = 1.20','x = one point two'], ['year 2026','year twenty twenty-five'],
+    ['year 2026','year twenty twenty-six six'], ['year 2026','year twenty twenty-six today'],
+    ['2 + 6','two - six'], ['26','twenty - six'], ['X > 0.05','X < zero point zero five'],
+  ]) {
+    const f = fixture({ overrides:{text:source}, transcript });
+    await assert.rejects(synthesizeRealtimePcm(f.options),/transcript does not match/);
+    assert.equal(f.requests.length,1);
+    assert.equal(f.sockets.length,1);
+  }
+});
+
+test('incomplete responses never play partial PCM or request another response', async () => {
+  for (const reason of ['max_output_tokens','max_tokens','unknown']) {
+    const id = 'response-test';
+    const f = fixture({events:[
+      { type:'response.created', response:{id} },
+      { type:'response.output_audio.delta', response_id:id, item_id:'item', output_index:0, content_index:0, delta:'AQI=' },
+      { type:'response.done', response:{id,status:'incomplete',status_details:{reason,message:'PRIVATE_DETAIL'}} },
+    ]});
+    await assert.rejects(synthesizeRealtimePcm(f.options),error=>{
+      assert.match(error.message,reason === 'unknown' ? /incomplete/i : /4096/);
+      assert.match(error.message,/shorter/i);
+      assert.match(error.message,/No automatic retry/);
+      assert.doesNotMatch(error.message,/PRIVATE_DETAIL/);
+      return true;
+    });
+    assert.equal(f.requests.length,1);
+    assert.equal(f.sockets.length,1);
+    assert.deepEqual(f.sockets[0].sent.map(e=>e.type),['response.create']);
+    assert.equal(f.sockets[0].readyState,3);
+  }
+});
+
+test('base64 padding counts only decoded PCM bytes at the limit and rejects invalid padding bits', async () => {
+  const block = Buffer.alloc(1024*1024,37).toString('base64');
+  const deltas = Array(MAX_PCM_BYTES/(1024*1024)).fill(block);
+  const f = fixture({deltas,overrides:{timeoutMs:5000}});
+  const bytes = await synthesizeRealtimePcm(f.options);
+  assert.equal(bytes.length,MAX_PCM_BYTES);
+  assert.equal(bytes.at(-1),37);
+  for (const delta of ['AQJ=', 'AB==', 'AA==AA==', 'AA-_']) {
+    await assert.rejects(synthesizeRealtimePcm(fixture({deltas:[delta,delta]}).options),/unsupported Realtime/);
+  }
+});
+
+test('native and fallback base64 decoders preserve the order of uneven chunks', async () => {
+  const saved = Object.getOwnPropertyDescriptor(Uint8Array,'fromBase64');
+  const calls = [];
+  try {
+    for (const native of [false,true]) {
+      Object.defineProperty(Uint8Array,'fromBase64',{configurable:true,value:native ? (str,options)=>{
+        calls.push(options.lastChunkHandling);
+        return new Uint8Array(Buffer.from(str,'base64'));
+      } : undefined});
+      const f = fixture({deltas:['AQ==','AAIA']});
+      assert.deepEqual(await synthesizeRealtimePcm(f.options),new Uint8Array(pcm));
+    }
+    assert.deepEqual(calls,['strict','strict']);
+  } finally {
+    if (saved) Object.defineProperty(Uint8Array,'fromBase64',saved);
+    else delete Uint8Array.fromBase64;
+  }
 });
 
 test('Realtime rejects mismatches, incomplete output, unsupported formats and server errors without leaking text', async () => {

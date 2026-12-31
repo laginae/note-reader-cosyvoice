@@ -1,9 +1,10 @@
 'use strict';
 
 const { setIcon, Notice } = require('obsidian');
+const { workspaceFocus } = require('./workspace-focus');
 const { translate } = require('./i18n');
 const { outlineSections } = require('./reader-selection');
-const { currentPlaybackRanges } = require('./markdown-source');
+const { currentPlaybackRanges, markdownReadingHighlight } = require('./markdown-source');
 const { estimatePlayback, formatDuration } = require('./playback-estimate');
 const { isElevenLabsModel } = require('./openrouter-elevenlabs');
 const { getHtmlReaderDocument } = require('./html-text');
@@ -20,6 +21,25 @@ const { ALL_SPEEDS } = require('./playback-speeds');
 function readingStatus(label, source, heading) {
   const key = text => String(text || '').trim().replace(/\.md$/i, '').replace(/\s+/g, ' ').toLowerCase();
   return [label, source, key(source) !== key(heading) && heading].filter(Boolean).join(' · ');
+}
+
+// Share the timeline's verified headings instead of parsing the editor for a hidden selector.
+function sessionHeading(plugin, session) {
+  const source = session.markdownSource;
+  if (!source.blocks || !(source.mappingValid || source.partialMapping)) return '';
+  const highlight = plugin.getCurrentReadingHighlight?.() || { index: session.currentChunkIndex };
+  const range = source.ranges?.[highlight.index];
+  if (!range) return '';
+  const headings = source.previewHeadings ||= source.blocks.filter(b => b.kind === 'heading' && (source.mappingValid || b.verified));
+  if (!headings.length) return '';
+  const offset = range.start + (markdownReadingHighlight(session, highlight, plugin.settings).speechRange?.start || 0);
+  let lo = 0, hi = headings.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (headings[mid].start <= offset) lo = mid + 1;
+    else hi = mid;
+  }
+  return headings[lo - 1]?.text?.replace(/^\s*#+\s*/, '').trim() || '';
 }
 
 function visiblePlaybackStatus(plugin) {
@@ -48,7 +68,7 @@ class NativeReaderToolbar {
       if (this.view.getMode?.() !== 'preview' || this.plugin.activeSession?.sourceKind === 'pdf' || this.root.contains(event.target)) return;
       const doc = this.root.ownerDocument;
       const inReadingPane = this.view.contentEl.contains(event.target)
-        || (event.target === doc.body && this.plugin.app.workspace.activeLeaf?.view === this.view);
+        || (event.target === doc.body && workspaceFocus(this.plugin.app.workspace).view === this.view);
       if (inReadingPane) this.handleKeydown(event, true);
     };
     this.root.ownerDocument.addEventListener('keydown', this.documentKeydown);
@@ -94,7 +114,7 @@ class NativeReaderToolbar {
     this.locate = this.button(controls, 'corner-up-left', ['Locate current reading', '定位正在朗读的位置'], () => plugin.locateCurrentReading(view));
     this.follow = this.button(controls, 'move-vertical', ['Auto-follow', '自动跟随'], () => toggleFollowing(plugin, kindFor(plugin, view)));
     this.outlineButton = this.button(controls, 'list-tree', ['Outline', '大纲'], () => {
-      if (plugin.miniOutline && !this.isWeb) return plugin.miniOutline.toggle(view);
+      if (this.managedOutline()) return plugin.miniOutline.toggle(view);
       if (this.isPdf) { plugin.openPdfOutline(view.file); return; }
       this.outline.hidden = !this.outline.hidden; this.outlineButton.setAttribute('aria-expanded', String(!this.outline.hidden));
       if (!this.outline.hidden) this.refreshOutline();
@@ -132,6 +152,8 @@ class NativeReaderToolbar {
     this.readScope = this.button(this.more, 'play', ['Read selected scope', '朗读所选范围'], () => this.read(this.scope.value));
     this.overflowSeek = node(this.more, 'div', 'note-reader-native-seek');
     this.practice = this.button(this.more, 'repeat', ['Shadowing', '跟读模式'], () => plugin.openPractice());
+    this.sleep = this.button(this.more, 'moon', ['Sleep timer', '睡眠定时'],
+      () => plugin.sleepTimer?.open(this.sleep, plugin.settings.settingsLanguage === 'chinese'));
     this.replay = this.button(this.more, 'repeat-1', ['Replay current sentence', '重听本句'], () => plugin.replayReading());
     this.previousSentence = this.button(this.more, 'step-back', ['Replay previous sentence', '重听上一句'], () => plugin.replayReading(true));
     this.more.appendChild(this.chatButton);
@@ -153,7 +175,7 @@ class NativeReaderToolbar {
       this.sizeObserver = new Observer(([entry]) => this.fitWidth(entry.contentRect.width));
       this.sizeObserver.observe(this.root);
     }
-    this.refreshOutline(); this.render();
+    this.refreshOutline();
   }
   fitWidth(width) {
     if (!(width > 0)) return;
@@ -218,9 +240,14 @@ class NativeReaderToolbar {
     if (scope === 'glossary' || scope === 'footnotes') return this.plugin.readCurrentPdf(file, { contentScope: scope, keepControls: true });
     return this.plugin.readPdfRange(file, this.plugin.getPdfSelectionForFile(file) || this.selection, scope, { keepLayout: true });
   }
+  managedOutline() {
+    return !this.isWeb && typeof this.plugin.miniOutline?.toggle === 'function';
+  }
   refreshOutline() {
-    if (this.isPdf || this.isWeb) {
+    if (this.isPdf || this.isWeb || this.managedOutline()) {
       this.outlinePath = this.view.file?.path; this.entries = []; this.selection = null;
+      this.outlineDoc = this.outlineText = null;
+      if (this.heading.options.length) this.heading.replaceChildren();
       this.outline.hidden = true; this.render(); return;
     }
     const text = this.view.editor?.getValue() || '', file = this.view.file;
@@ -298,6 +325,8 @@ class NativeReaderToolbar {
     this.stop.disabled = !state.canStop || exporting;
     const replay = this.plugin.replayTarget?.();
     const practice = this.plugin.practiceStatus?.();
+    const zhSleep = this.plugin.settings.settingsLanguage === 'chinese';
+    this.plugin.sleepTimer?.paint(this.sleep, zhSleep);
     renderPracticeStrip(this.root,this.plugin,session?.practice,setIcon);
     this.practice.disabled = !!session && !session.practice;
     this.practice.setAttribute('aria-pressed', String(!!practice));
@@ -357,10 +386,16 @@ class NativeReaderToolbar {
         || (session?.speechEngine === 'openrouter-tts' && isElevenLabsModel((session.synthesisSettings || this.plugin.settings).openRouterModel)))
         ? 1 : this.plugin.settings.speed, this.plugin.settings.playbackSpeed);
     this.time.textContent = estimate ? practiceClock(session?.practice,this.plugin.settings.settingsLanguage==='chinese',this.t('Remaining ~', '剩余约 ')+formatDuration(estimate.remaining)) : session ? `${state.currentChunk || 0} / ${state.totalChunks || 0}` : '';
-    const source = session?.markdownSource, ranges = source && source.filePath === this.view.file?.path
-      ? currentPlaybackRanges(this.plugin, session) : [];
-    const current = ranges.length ? [...(this.entries || [])].reverse().find(heading => heading.from <= ranges[0].from) : null;
-    const status = state.error || [practice, session && readingStatus(playbackStatusText(state, this.plugin.settings.settingsLanguage, exporting), session.sourceLabel, current?.title)].filter(Boolean).join(' · ');
+    const source = session?.markdownSource;
+    let heading;
+    if (source && source.filePath === this.view.file?.path) {
+      if (this.managedOutline()) heading = sessionHeading(this.plugin, session);
+      else {
+        const from = currentPlaybackRanges(this.plugin, session)[0]?.from;
+        if (Number.isFinite(from)) heading = this.entries.findLast(entry => entry.from <= from)?.title;
+      }
+    }
+    const status = state.error || [this.plugin.sleepTimer?.status(zhSleep), practice, session && readingStatus(playbackStatusText(state, this.plugin.settings.settingsLanguage, exporting), session.sourceLabel, heading)].filter(Boolean).join(' · ');
     if (this.status.textContent !== status) {
       this.status.textContent = status;
       this.status.title = status;
@@ -410,7 +445,7 @@ class NativeToolbarManager {
       if (focus) toolbar.focusForPlayback();
     }
     this.render();
-    this.plugin.miniOutline?.schedule();
+    this.plugin.miniOutline?.schedule?.();
   }
   render() {
     for (const toolbar of this.toolbars.values()) toolbar.render();
@@ -420,11 +455,18 @@ class NativeToolbarManager {
       action.setAttribute('aria-pressed', String(this.toolbars.has(view)));
     }
   }
-  changed(file) { for (const [view, toolbar] of this.toolbars) if (!file || view.file?.path === file.path) toolbar.refreshOutline(); }
+  changed(file) {
+    for (const [view, toolbar] of this.toolbars) if (!file || view.file?.path === file.path) {
+      if (toolbar.managedOutline() && toolbar.outlinePath === view.file?.path) toolbar.selection = null;
+      else toolbar.refreshOutline();
+    }
+  }
   invalidate(editor) {
     for (const [view, toolbar] of this.toolbars) if (view.editor === editor) {
+      toolbar.selection = null;
+      if (toolbar.managedOutline()) continue;
       toolbar.outlineText = null; toolbar.entries = []; toolbar.heading.value = '';
-      toolbar.selection = null; toolbar.render();
+      toolbar.render();
     }
   }
   destroy() {

@@ -11,13 +11,30 @@ test('guest highlights preserve selection, reuse one style and clear after a Rea
     platform: 'browser', format: 'iife', globalName: 'NoteReaderWebDocument', write: false }).outputFiles[0].text;
   const module = { exports: {} };
   new Function('require', 'module', '__NOTE_READER_WEB_GUEST__', fs.readFileSync(path.join(__dirname, 'web-page.js'), 'utf8'))(require, module, guest);
-  const dom = new JSDOM('<p>Public reading text.</p>', { url: 'https://example.test/', runScripts: 'outside-only' });
+  const page = () => new JSDOM('<p>Public reading text.</p>', { url: 'https://example.test/', runScripts: 'outside-only' });
+  let dom = page();
+  Object.defineProperty(dom.window, '__noteReaderHighlightModule', { get() { throw Error('Do not use a shared global'); } });
   dom.window.CSS = { highlights: new Map() };
   dom.window.Highlight = class extends Set { constructor(...ranges) { super(ranges); } };
-  const view = { mode: 'webview', webview: { executeJavaScript: async code => dom.window.eval(code) } };
+  const sizes = [];
+  const view = { mode: 'webview', webview: { getURL: () => dom.window.location.href,
+    executeJavaScript: async code => { sizes.push(code.length); return dom.window.eval(code); } } };
   const update = module.exports.updateWebHighlight;
+  assert.equal((await module.exports.captureWebPage(view, { article: false })).text, 'Public reading text.');
   assert.equal(await update(view, { text: 'Public reading text.', url: 'https://example.test/' }), true);
   assert.equal(await update(view, { text: 'Public reading text.' }), true);
+  assert.ok(sizes[0] >= guest.length);
+  assert.ok(sizes[1] < 1000 && sizes[2] < 1000);
+  assert.match(dom.window.document.querySelector('style').textContent, /::highlight\(note-reader-speech\).*#e5b83d 22%/);
+  const key = Object.getOwnPropertyNames(dom.window.document).find(s => /^cozy_[a-f0-9]{32}$/.test(s));
+  assert.equal(Object.getOwnPropertyDescriptor(dom.window.document, key).writable, false);
+  assert.equal(Object.isFrozen(dom.window.document[key]), true);
+  dom.window.close();
+  dom = page();
+  dom.window.CSS = { highlights: new Map() };
+  dom.window.Highlight = class extends Set { constructor(...ranges) { super(ranges); } };
+  assert.ok(await update(view, { text: 'Public reading text.' }));
+  assert.ok(sizes.at(-2) < 1000 && sizes.at(-1) >= guest.length);
   assert.equal(dom.window.document.querySelectorAll('style').length, 1);
   assert.equal(await update(view, { text: 'Public reading text.', url: 'https://example.test/', restoreOnChange: true }), true);
   dom.window.document.querySelector('p').replaceChildren(dom.window.document.createTextNode('Public reading text.'));
@@ -30,6 +47,7 @@ test('guest highlights preserve selection, reuse one style and clear after a Rea
   dom.window.history.replaceState({}, '', '/');
   await update(view, { text: 'Public reading text.', restoreOnChange: true });
   view.mode = 'reader'; await update(view, {});
+  assert.ok(sizes.at(-1) < 1000);
   assert.equal(dom.window.CSS.highlights.size, 0); assert.equal(dom.window.document.querySelectorAll('style').length, 0);
   dom.window.document.querySelector('p').textContent = 'Public reading text.';
   await new Promise(resolve => setImmediate(resolve));
@@ -118,7 +136,7 @@ test('URL and guest results are validated without accepting local protocols or c
 
 const notices = [];
 const loaded = { exports: {} };
-new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8'))(
+new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8'))(
   name => name === 'obsidian' ? {
     Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {},
     Notice: class { constructor(text) { notices.push(text); } },

@@ -10,7 +10,7 @@ Select a passage to hear it read aloud, or pick a chapter from the mini outline 
 
 **Language:** English | [简体中文](README.zh-CN.md) | [Deutsch](docs/i18n/README.de.md) | [Français](docs/i18n/README.fr.md) | [Русский](docs/i18n/README.ru.md) | [한국어](docs/i18n/README.ko.md) | [日本語](docs/i18n/README.ja.md) | [Español](docs/i18n/README.es.md) | [Italiano](docs/i18n/README.it.md) | [Português](docs/i18n/README.pt.md)
 
-[2.6.3](docs/releases/2.6.3.md) · Cozy Read Aloud is now **CozyCat Read Aloud**. Update in place to keep your settings. [Changelog](CHANGELOG.md)
+[3.0.0](docs/releases/3.0.0.md) · Set a sleep timer, read long PDFs on demand and resume interrupted exports. Update in place to keep your settings. [Changelog](CHANGELOG.md)
 
 ## Listen to a selection
 

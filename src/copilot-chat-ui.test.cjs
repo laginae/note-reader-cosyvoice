@@ -130,6 +130,21 @@ test('quick reading uses only the latest saved answer in the newest chat, ignori
   f.dom.window.close();
 });
 
+test('picker, preview and quick reading share the masked saved conversation in both modes', async () => {
+  for (const stripMarkdown of [true, false]) {
+    const f = fixture();
+    f.plugin.settings.stripMarkdown = stripMarkdown;
+    f.texts.set(f.files[1], note('Question. %% PRIVATE', 'PRIVATE %% **Answer.** <!-- PRIVATE -->'));
+    f.modal.preferredFile = f.files[1];
+    await f.modal.onOpen();
+    assert.equal(f.modal.preview.value, '**Answer.**');
+    await f.modal.read();
+    await f.quickRead();
+    assert.deepEqual(f.calls.map(call => call[0]), ['**Answer.**', '**Answer.**']);
+    f.dom.window.close();
+  }
+});
+
 test('quick reading does not fall back to an older chat without a saved answer', async () => {
   const f = fixture(); f.texts.set(f.files[1], '**user**: Pending\n[Timestamp: time]');
   await f.quickRead(); assert.equal(f.calls.length, 0); assert.match(f.notices[0], /尚无已保存/);

@@ -1,5 +1,6 @@
 'use strict';
 const { registerMiniOutline, headingAt } = require('./mini-outline');
+const { workspaceFocus } = require('./workspace-focus');
 const { outlineSections } = require('./reader-selection');
 const { getHtmlReaderDocument } = require('./html-text');
 const { captureHtmlOutline, htmlSectionText } = require('./html-outline');
@@ -42,7 +43,7 @@ function desktopMiniAdapter(plugin) {
   const adapter = {
     views: () => ['markdown', 'pdf', 'html-view'].flatMap(type => (workspace.getLeavesOfType?.(type) || []).map(leaf => leaf.view)),
     activeView: () => {
-      const views = adapter.views(), active = workspace.activeLeaf?.view;
+      const views = adapter.views(), active = workspaceFocus(workspace).view;
       return views.includes(active) ? active : views.find(view => view.file === plugin.getCurrentReadableFile?.());
     },
     busy: () => plugin.activeSession?.kind === 'audio-export', valid,
@@ -53,7 +54,7 @@ function desktopMiniAdapter(plugin) {
         resting: !!session?.practice?.waiting, paused: !!state.isPaused, canToggle: active && !!state.canPause,
         canStop: active && !!state.canStop, canSeek: active && (!!state.canSeek || !!session?.seekTarget),
         canRate: session?.speechEngine !== 'system-tts', canVolume: active && session?.speechEngine !== 'system-tts',
-        minRate: 0.5, maxRate: 2, title: session?.sourceLabel };
+        minRate: 0.5, maxRate: 3, title: session?.sourceLabel };
     },
     togglePlayback: () => plugin.runUserAction('Pause or resume', () => plugin.pauseOrResume()),
     stopPlayback: () => plugin.runUserAction('Stop reading', () => plugin.stopReading()),

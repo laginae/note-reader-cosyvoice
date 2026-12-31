@@ -14,10 +14,8 @@ class SidebarOutline {
   constructor(plugin, doc, onLayout = () => {}) {
     this.plugin = plugin; this.entries = []; this.states = new Map(); this.generation = 0;
     this.root = doc.createElement('section'); this.root.className = 'note-reader-sidebar-outline';
-    this.releasePointer = () => { this.pointerBusy = false; };
-    this.root.addEventListener('pointerdown', () => { this.pointerBusy = true; });
-    doc.addEventListener('pointerup', this.releasePointer);
-    doc.addEventListener('pointercancel', this.releasePointer);
+    this.press = event => this.trackPointer(event);
+    this.root.addEventListener('pointerdown', this.press);
     const header = this.el(this.root, 'div', 'note-reader-outline-header');
     this.summary = this.el(header, 'strong');
     this.enlarge = this.button(header, 'maximize-2', () => {
@@ -41,6 +39,31 @@ class SidebarOutline {
     for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) this.list.addEventListener(event, () => {
       if (this.state) { this.state.manual = true; this.updateFollowControl(); }
     }, { passive: true });
+  }
+  get pointerBusy() {
+    if (this.pointerDocument && this.pointerDocument !== this.root.ownerDocument) this.releasePointer();
+    return !!this.pointerDocument;
+  }
+  trackPointer(event) {
+    if (this.destroyed || event.isPrimary === false) return;
+    this.releasePointer?.();
+    const doc = this.pointerDocument = this.root.ownerDocument, win = doc.defaultView;
+    const id = event.pointerId;
+    const end = e => {
+      if (id == null || e.pointerId == null || e.pointerId === id) release();
+    };
+    const hidden = () => { if (doc.hidden) release(); };
+    const release = this.releasePointer = () => {
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) doc.removeEventListener(type, end, true);
+      doc.removeEventListener('visibilitychange', hidden);
+      win?.removeEventListener('blur', release);
+      win?.removeEventListener('pagehide', release);
+      this.pointerDocument = this.releasePointer = null;
+    };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) doc.addEventListener(type, end, true);
+    doc.addEventListener('visibilitychange', hidden);
+    win?.addEventListener('blur', release);
+    win?.addEventListener('pagehide', release);
   }
   el(parent, tag, cls) {
     const el = parent.ownerDocument.createElement(tag); if (cls) el.className = cls;
@@ -285,9 +308,10 @@ class SidebarOutline {
       { file: this.file, sourceKind: 'markdown', sourceText: this.text, sourceOffset: entry.from });
   }
   destroy() {
+    if (this.destroyed) return;
+    this.root.removeEventListener('pointerdown', this.press);
+    this.releasePointer?.();
     this.destroyed = true; this.generation++; this.cancelTask(); this.root.remove();
-    this.root.ownerDocument.removeEventListener('pointerup', this.releasePointer);
-    this.root.ownerDocument.removeEventListener('pointercancel', this.releasePointer);
     this.states.clear(); this.text = ''; this.entries = []; this.view = this.htmlDoc = null;
   }
   cancelTask() {

@@ -25,17 +25,25 @@ async function loadInitialPreferences(plugin) {
   plugin.settingsReadBlocked = false;
   return null;
 }
-async function savePreferences(plugin, data) {
+// Commands, playback checkpoints and settings changes can arrive in the
+// same turn. A slower earlier write must never restore a revoked preference.
+const writes = new WeakMap();
+function savePreferences(plugin, data) {
+  const tail = writes.get(plugin);
+  const save = () => writePreferences(plugin, data);
+  const next = tail ? tail.then(save, save) : save();
+  writes.set(plugin, next);
+  const release = () => { if (writes.get(plugin) === next) writes.delete(plugin); };
+  next.then(release, release);
+  return next;
+}
+
+async function writePreferences(plugin, data) {
   if (plugin.settingsReadBlocked) throw new Error(recovery);
-  if (plugin.initialPreferenceWrite) await plugin.initialPreferenceWrite;
   if (!plugin.verifyFirstPreferenceWrite) return plugin.saveData(data);
   // A sync or another window may have restored data since an apparently fresh launch.
-  const first = (async () => {
-    if (!emptyRecord(await plugin.loadData()) || await settingsFileExists(plugin)) conflict(plugin);
-    await plugin.saveData(data);
-    plugin.verifyFirstPreferenceWrite = false;
-  })();
-  plugin.initialPreferenceWrite = first;
-  try { await first; } finally { plugin.initialPreferenceWrite = null; }
+  if (!emptyRecord(await plugin.loadData()) || await settingsFileExists(plugin)) conflict(plugin);
+  await plugin.saveData(data);
+  plugin.verifyFirstPreferenceWrite = false;
 }
 module.exports = { loadInitialPreferences, savePreferences };

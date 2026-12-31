@@ -27,7 +27,7 @@ class Setting {
 }
 const loaded = { exports: {} };
 // Desktop plugin loaders provide built-ins through require, not necessarily a global process.
-new Function('require', 'module', 'exports', 'process', fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8'))(
+new Function('require', 'module', 'exports', 'process', fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8'))(
   name => name === 'obsidian' ? { Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {},
     Setting, Notice: class { constructor(message) { notices.push(message); } } } : require(name),
   loaded, loaded.exports, undefined
@@ -44,11 +44,11 @@ function fixture() {
   return plugin;
 }
 
-test('system speech is offline, exports WAV and preserves the previous engine default', () => {
+test('system speech is offline, exports WAV and is the default on supported platforms', () => {
   assert.equal(api.normalizeSpeechEngine('system-tts'), 'system-tts');
   assert.equal(api.isOnlineSpeechEngine('system-tts'), false);
   assert.equal(api.getAudioExportExtension('system-tts'), 'wav');
-  assert.equal(api.createDefaultSettings().speechEngine, 'local-cosyvoice');
+  assert.equal(api.createDefaultSettings().speechEngine, ['win32','darwin'].includes(os.platform()) ? 'system-tts' : 'unconfigured');
   assert.deepEqual(api.getChunkLimitsForSpeechEngine({ chunkLimits: '40,80,120', onlineChunkLimits: '200,400,800' }, 'system-tts'), [40,80,120]);
 });
 

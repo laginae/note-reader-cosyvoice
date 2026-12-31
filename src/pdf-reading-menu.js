@@ -1,5 +1,7 @@
 'use strict';
 
+const { watchWorkspaceDocuments } = require('./selection-windows');
+
 function pdfSentenceStart(page, offset, mapped) {
   const lines=mapped?.lines || [];
   let index=lines.findIndex(line=>offset>=line.normalizedStart && offset<line.normalizedEnd);
@@ -68,65 +70,110 @@ function pointContext(event, view) {
     sentenceStart:true, strictMatch:true };
 }
 
+// A later extension may wrap this function. In that case leave its chain intact
+// but release the reference to our callbacks and plugin on unload.
+function hookMouseMenu(proto, extend) {
+  if (!proto) return;
+  const key = 'showAtMouseEvent';
+  const descriptor = Object.getOwnPropertyDescriptor(proto, key);
+  if (descriptor && !descriptor.writable) return;
+  const original = proto[key];
+  if (typeof original !== 'function') return;
+  function show(...args) {
+    try { extend?.(this, args[0]); }
+    catch { /* An incompatible menu must still open normally. */ }
+    return Reflect.apply(original, this, args);
+  }
+  if (!Reflect.defineProperty(proto, key, descriptor ? { ...descriptor, value: show }
+    : { configurable: true, writable: true, value: show })) return;
+  return () => {
+    extend = null;
+    if (Object.getOwnPropertyDescriptor(proto, key)?.value !== show) return;
+    if (descriptor) Reflect.defineProperty(proto, key, descriptor);
+    else Reflect.deleteProperty(proto, key);
+  };
+}
+
 function registerPdfReadingMenu(plugin, Menu, captureSelection, read, notify) {
-  if (!Menu?.prototype?.showAtMouseEvent) return;
-  const snapshots=new WeakMap(), documents=new Map(), added=new WeakSet();
-  let active=true;
+  const proto = Menu?.prototype;
+  if (!proto || typeof proto.showAtMouseEvent !== 'function' || Object.isFrozen(proto)) return;
+  const snapshots=new WeakMap(), documents=new Set(), added=new WeakSet();
+  let active=true, unhook, deadline;
+  const release = () => {
+    clearTimeout(deadline);
+    unhook?.();
+    unhook = undefined;
+  };
+  const leaves = () => plugin.app.workspace.getLeavesOfType('pdf') || [];
+  const rootOf = view => view?.containerEl || view?.contentEl;
   const capture=event=>{
     if (!active || plugin.settings.readingContextMenu===false) return;
-    const leaf=plugin.app.workspace.getLeavesOfType('pdf').find(l=>(l.view.containerEl||l.view.contentEl)?.contains(event.target));
-    if (!leaf?.view.file) return;
-    const view=leaf.view, root=view.containerEl||view.contentEl, doc=root.ownerDocument;
     const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
-    if (!target?.closest('.page[data-page-number]')) return;
+    if (!target?.closest?.('.page[data-page-number]')) return;
+    const doc = event.currentTarget;
+    const leaf = leaves().find(({ view }) => {
+      const root = rootOf(view);
+      return root?.ownerDocument === doc && root.contains(target);
+    });
+    if (!leaf?.view.file) return;
+    const view = leaf.view, root = rootOf(view);
     let selection,context;
-    try {selection=captureSelection(doc.getSelection(),[leaf],view.file);context=selection || pointContext(event,view);}
+    try {
+      const selected = doc.getSelection();
+      if (!selected?.rangeCount || (root.contains(selected.anchorNode) && root.contains(selected.focusNode))) {
+        selection = captureSelection(selected, [leaf], view.file);
+      }
+      context = selection || pointContext(event, view);
+    }
     catch (_) {return;}
     if (!context) return;
-    snapshots.set(event,{view,file:view.file,path:view.file.path,mtime:view.file.stat?.mtime||0,
+    // Obsidian has no PDF equivalent of editor-menu. Limit the compatibility
+    // hook to a verified context event, never the whole plugin lifetime.
+    if (!unhook) unhook = hookMouseMenu(proto, extend);
+    if (!unhook) return;
+    clearTimeout(deadline);
+    deadline = setTimeout(release, 1000);
+    deadline.unref?.();
+    snapshots.set(event,{view,doc,file:view.file,path:view.file.path,mtime:view.file.stat?.mtime||0,
       context:{...context,strictMatch:true},selection:Boolean(selection?.selectionLayout?.length)});
   };
-  const sync=()=>{
-    const docs=new Set(plugin.app.workspace.getLeavesOfType('pdf').map(l=>(l.view.containerEl||l.view.contentEl)?.ownerDocument).filter(Boolean));
-    for (const [doc,handler] of documents) if (!docs.has(doc)) {doc.removeEventListener('contextmenu',handler,true);documents.delete(doc);}
-    for (const doc of docs) if (!documents.has(doc)) {doc.addEventListener('contextmenu',capture,true);documents.set(doc,capture);}
-  };
-  plugin.registerEvent(plugin.app.workspace.on('layout-change',sync));
-  plugin.app.workspace.onLayoutReady?.(sync); sync();
-  const original=Menu.prototype.showAtMouseEvent;
-  function show(event,...args) {
+  const valid = snapshot => active && documents.has(snapshot.doc) && !snapshot.doc.defaultView?.closed
+    && rootOf(snapshot.view)?.ownerDocument === snapshot.doc && rootOf(snapshot.view).isConnected !== false
+    && snapshot.view.file === snapshot.file
+    && snapshot.file.path === snapshot.path && (snapshot.file.stat?.mtime || 0) === snapshot.mtime
+    && leaves().some(leaf => leaf.view === snapshot.view);
+  function extend(menu, event) {
     const snapshot=active && snapshots.get(event);
-    if (snapshot && !added.has(this) && plugin.settings.readingContextMenu!==false) {
-      added.add(this);snapshots.delete(event);
+    if (snapshot) release();
+    if (snapshot && !added.has(menu) && plugin.settings.readingContextMenu!==false && valid(snapshot)) {
+      added.add(menu);snapshots.delete(event);
       const zh=plugin.settings.settingsLanguage==='chinese';
       for (const selection of snapshot.selection?[false,true]:[false]) {
-        this.addItem(item=>{item.setSection?.('selection');return item
+        menu.addItem(item=>{item.setSection?.('selection');return item
           .setTitle(selection?(zh?'朗读选中内容':'Read selected text'):(zh?'从此处开始朗读':'Read aloud from here'))
           .setIcon(selection?'text-select':'list-start').onClick(()=>{
             if (!active || plugin.settings.readingContextMenu===false) return;
-            if (snapshot.view.file!==snapshot.file || snapshot.file.path!==snapshot.path
-              || (snapshot.file.stat?.mtime||0)!==snapshot.mtime
-              || !plugin.app.workspace.getLeavesOfType('pdf').some(l=>l.view===snapshot.view)) {
+            if (!valid(snapshot)) {
               notify(zh?'原文已变化或关闭，请重新打开右键菜单。':'The PDF changed or closed. Open the context menu again.');return;
             }
             return read({...snapshot,selection});
           });});
       }
-      if (snapshot.selection) require('./pronunciation').menuTerm(this, plugin, snapshot.context.selectedText,
-        () => active && snapshot.view.file === snapshot.file && snapshot.file.path === snapshot.path
-          && (snapshot.file.stat?.mtime || 0) === snapshot.mtime
-          && plugin.app.workspace.getLeavesOfType('pdf').some(leaf => leaf.view === snapshot.view), notify);
+      if (snapshot.selection) require('./pronunciation').menuTerm(menu, plugin, snapshot.context.selectedText,
+        () => valid(snapshot), message => { if (active) notify(message); });
     }
-    return original.call(this,event,...args);
   }
-  // Both the built-in PDF viewer and PDF++ show their original menu this way.
-  // Only a captured PDF event is extended; all existing items/handlers survive.
-  Menu.prototype.showAtMouseEvent=show;
   plugin.register(()=>{
     active=false;
-    if (Menu.prototype.showAtMouseEvent===show) Menu.prototype.showAtMouseEvent=original;
-    for (const [doc,handler] of documents) doc.removeEventListener('contextmenu',handler,true);
-    documents.clear();
+    release();
+  });
+  watchWorkspaceDocuments(plugin, () => new Set(leaves().map(leaf => rootOf(leaf.view)?.ownerDocument)), doc => {
+    documents.add(doc);
+    doc.addEventListener('contextmenu', capture, true);
+    return () => {
+      documents.delete(doc);
+      doc.removeEventListener('contextmenu', capture, true);
+    };
   });
 }
 

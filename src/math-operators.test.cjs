@@ -75,7 +75,7 @@ test('skip-all settings and ordinary prose remain unchanged', () => {
 
 test('Markdown and HTML use the same speech while highlighting the original source', () => {
   const loaded = { exports: {} };
-  new Function('require', 'module', 'exports', fs.readFileSync(__dirname + '/../main.js', 'utf8'))(
+  new Function('require', 'module', 'exports', fs.readFileSync(__dirname + '/../dist/test-entry.cjs', 'utf8'))(
     name => name === 'obsidian' ? new Proxy({}, { get: () => class {} }) : require(name), loaded, loaded.exports);
   const clean = loaded.exports.__test.sanitizeTextForSpeech;
   const raw = '这个 ' + formula(command('max')) + ' 是上限。';

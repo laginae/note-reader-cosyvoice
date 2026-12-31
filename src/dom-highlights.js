@@ -4,15 +4,27 @@ const { manualScrollIntent } = require('./follow-input');
 const NAME = 'note-reader-speech';
 const states = new WeakMap();
 const followStates = new WeakMap();
-function documentFollowState(doc, options) {
+function stopDocumentFollowing(doc) {
+  followStates.get(doc)?.cleanup();
+  followStates.delete(doc);
+}
+function documentFollowState(doc, options, root) {
   let state = followStates.get(doc);
-  if (!state) {
-    state = { paused: false }; followStates.set(doc, state);
+  const target = root === doc.body ? doc : root;
+  if (state?.target !== target) {
+    stopDocumentFollowing(doc);
+    const events = ['wheel','touchmove','pointerdown','keydown'];
     const pause = event => {
-      if (states.get(doc)?.following && manualScrollIntent(event)) state.paused = true;
+      if (!state.paused && states.get(doc)?.following && manualScrollIntent(event)) {
+        state.paused = true;
+        state.onPause?.();
+      }
     };
-    for (const name of ['wheel','touchmove','pointerdown','keydown']) doc.addEventListener(name, pause, { passive: true });
+    state = { target, paused: false, cleanup() { for (const name of events) target.removeEventListener(name, pause); } };
+    followStates.set(doc, state);
+    for (const name of events) target.addEventListener(name, pause, { passive: true });
   }
+  state.onPause = options.onFollowPaused;
   if (state.revision !== options.followRevision) { state.revision = options.followRevision; state.paused = false; }
   return state;
 }
@@ -20,15 +32,20 @@ function isDocumentFollowingPaused(doc) { return followStates.get(doc)?.paused =
 const documentIndexes = new WeakMap();
 const compact = text => String(text || '').replace(/[\s\u00ad]/g, '');
 function documentIndex(root, options, win) {
-  let cache = documentIndexes.get(root);
-  if (!cache) {
+  const doc = root.ownerDocument;
+  let cache = documentIndexes.get(doc);
+  if (cache?.root !== root) {
     const entries = new Map();
-    const observer = new win.MutationObserver(() => entries.clear());
-    observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true,
-      attributeFilter: ['hidden', 'aria-hidden', 'class', 'style'] });
-    cache = { entries, observer }; documentIndexes.set(root, cache);
+    if (options.locateOnly) cache = { entries };
+    else {
+      cache?.observer.disconnect();
+      const observer = new win.MutationObserver(() => entries.clear());
+      observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true,
+        attributeFilter: ['hidden', 'aria-hidden', 'class', 'style'] });
+      cache = { entries, observer, root }; documentIndexes.set(doc, cache);
+    }
   }
-  if (cache.observer.takeRecords().length) cache.entries.clear();
+  if (cache.observer?.takeRecords().length) cache.entries.clear();
   const key = JSON.stringify(options.academic || {});
   if (cache.entries.has(key)) return cache.entries.get(key);
   const pieces = [], visibility = new WeakMap();
@@ -38,10 +55,48 @@ function documentIndex(root, options, win) {
   };
   extractHtmlTreeText(root, null, { ...options.academic, omitNode,
     onText: (value, node) => pieces.push({ value, node }) });
-  const index = { pieces, omitNode };
+  const index = { pieces, omitNode, conversions: new WeakMap() };
   if (cache.entries.size >= 3) cache.entries.clear();
   cache.entries.set(key, index);
   return index;
+}
+
+function indexedStream(index, transform) {
+  const cache = transform ? index.conversions.get(transform) : index;
+  if (cache && 'stream' in cache) return cache.stream;
+  const nodes = [];
+  let text = '';
+  for (const { value, node } of index.pieces) {
+    const original = compact(value), part = transform ? compact(transform(value)) : original;
+    const start = text.length;
+    text += part;
+    if (node && part) nodes.push({ node, start, end: text.length, transformed: part !== original });
+  }
+  // Context-dependent conversion across inline nodes cannot be sliced safely.
+  const stream = transform && text !== compact(transform(index.pieces.map(p => p.value).join(''))) ? null : { text, nodes };
+  if (transform) index.conversions.set(transform, { stream });
+  else index.stream = stream;
+  return stream;
+}
+
+function convertedBlocks(index, nodes, root, options) {
+  const cache = index.conversions.get(options.speechTransform);
+  if (cache?.blocks) return cache.blocks;
+  const blocks = new Map(), counts = new Map();
+  for (const item of nodes) {
+    const el = paragraphFor(item.node, root);
+    if (!el) continue;
+    if (!blocks.has(el)) {
+      const raw = extractHtmlTreeText(el, null, { ...options.academic, omitNode: index.omitNode }).text;
+      const spoken = compact(options.speechTransform(raw));
+      counts.set(spoken, (counts.get(spoken) || 0) + 1);
+      blocks.set(el, { spoken, start: item.start });
+    }
+    blocks.get(el).end = item.end;
+  }
+  const unique = [...blocks.values()].filter(({ spoken }) => spoken.length >= 24 && counts.get(spoken) === 1);
+  if (cache) cache.blocks = unique;
+  return unique;
 }
 function paragraphFor(node, root) {
   for (let el = node.parentElement; el && el !== root; el = el.parentElement) {
@@ -68,10 +123,16 @@ function hidden(node, win) {
   const style = win.getComputedStyle(node);
   return style.display === 'none' || style.visibility === 'hidden';
 }
-function clearDocumentHighlight(doc) {
+function removeMark(doc) {
   const state = states.get(doc);
-  doc.defaultView?.CSS?.highlights?.delete(NAME);
+  if (state && doc.defaultView?.CSS?.highlights?.get(NAME) === state.highlight) doc.defaultView.CSS.highlights.delete(NAME);
   state?.observer?.disconnect(); state?.style?.remove(); states.delete(doc);
+}
+function clearDocumentHighlight(doc) {
+  removeMark(doc);
+  stopDocumentFollowing(doc);
+  documentIndexes.get(doc)?.observer.disconnect();
+  documentIndexes.delete(doc);
 }
 function isDocumentHighlightCurrent(doc) {
   const state = states.get(doc);
@@ -80,40 +141,40 @@ function isDocumentHighlightCurrent(doc) {
 }
 function highlightDocument(doc, options = {}, root = doc.body) {
   const previous = states.get(doc);
-  if (options.locateOnly && previous?.text === options.text && isDocumentHighlightCurrent(doc)
+  if (options.locateOnly && previous?.root === root && previous.text === options.text && isDocumentHighlightCurrent(doc)
     && (!options.url || doc.location.href === options.url)) {
     previous.nodes[0].parentElement.scrollIntoView({ block: 'center', behavior: 'auto' });
     return true;
   }
-  if (!options.locateOnly) clearDocumentHighlight(doc);
+  if (!options.locateOnly) {
+    if (!options.text || !root || (options.url && doc.location.href !== options.url)) {
+      clearDocumentHighlight(doc);
+      return false;
+    }
+    removeMark(doc);
+    if (!options.follow) stopDocumentFollowing(doc);
+  }
   const win = doc.defaultView;
   if (!root || !options.text || !win || (!options.locateOnly && (!win.CSS?.highlights || !win.Highlight))) return false;
   if (options.url && doc.location.href !== options.url) return false;
   const needle = compact(options.text);
   if (!needle || needle.length > 20000) return false;
-  const nodes = []; let text = '', originalText = '';
-  let index;
+  let index, stream;
   // Use the speech extractor's separators while mapping only real text nodes to ranges.
   try {
     index = documentIndex(root, options, win);
-    for (const { value, node } of index.pieces) {
-        originalText += value;
-        const original = compact(value);
-        const part = options.speechMapped ? compact(options.speechTransform(value)) : original, start = text.length;
-        text += part;
-        if (node && part) nodes.push({ node, start, end: text.length, transformed: part !== original });
-    }
+    stream = indexedStream(index, options.speechMapped ? options.speechTransform : null);
   } catch (_) { return false; }
-  // Per-node conversion is safe only when it agrees with whole-stream conversion.
-  // Cross-node formulas or context-dependent citations otherwise remain unmarked.
-  if (options.speechMapped && text !== compact(options.speechTransform(originalText))) return false;
+  if (!stream) return false;
+  const { text, nodes } = stream;
   let start = text.indexOf(needle);
+  if (start >= 0 && text.indexOf(needle, start + 1) >= 0) return false;
   if (start < 0 && !options.speechMapped && typeof options.speechTransform === 'function') {
     if (highlightDocument(doc, { ...options, speechMapped: true }, root)) return true;
   }
   // Explicit selections retain HTML table data even when whole-document reading omits it.
-  if (start < 0 && options.academic?.academicTableMode && options.academic.academicTableMode !== 'all') {
-    return highlightDocument(doc, { ...options, academic:{ ...options.academic, academicTableMode:'all' } }, root);
+  if (start < 0 && !options.speechMapped && options.academic?.academicTableMode && root.querySelector('table')) {
+    if (highlightDocument(doc, { ...options, academic:{ ...options.academic, academicTableMode:undefined } }, root)) return true;
   }
   let matchedIntervals = null;
   let leadingMatch = start >= 0 && text.indexOf(needle, start + 1) < 0;
@@ -159,23 +220,14 @@ function highlightDocument(doc, options = {}, root = doc.body) {
       leadingMatch = true;
     }
   }
-  if (!options.speechMapped && typeof options.speechTransform === 'function') {
-    const blocks = [...new Set(nodes.map(item => paragraphFor(item.node, root)).filter(Boolean))];
-    const converted = blocks.map(element => {
-      const raw = extractHtmlTreeText(element, null, { ...options.academic, omitNode: index.omitNode }).text;
-      return { element, spoken: compact(options.speechTransform(raw)) };
-    });
-    const matches = converted.filter(({ spoken }) => spoken.length >= 24 && needle.length >= 24
-      && converted.filter(other => other.spoken === spoken).length === 1
-      && (needle.includes(spoken) || spoken.includes(needle)));
+  if (start < 0 && needle.length >= 24 && !options.speechMapped && typeof options.speechTransform === 'function') {
+    const matches = convertedBlocks(index, nodes, root, options)
+      .filter(({ spoken }) => needle.includes(spoken) || spoken.includes(needle));
     leadingMatch ||= matches.some(({ spoken }) => spoken.includes(needle) || needle.indexOf(spoken) === 0);
     // A complete converted paragraph can be mapped even when a formula crosses
     // inline text nodes. Do not guess individual word offsets in that paragraph.
-    const intervals = matches.filter(({ spoken }) => !spoken.includes(needle) || matches.length === 1).map(({ element }) => {
-      const items = nodes.filter(item => element.contains(item.node));
-      return items.length ? { start: items[0].start, end: items.at(-1).end } : null;
-    }).filter(Boolean);
-    if (leadingMatch && intervals.length) matchedIntervals = [...(matchedIntervals || (start >= 0 ? [{ start, end: start + needle.length }] : [])), ...intervals];
+    const intervals = matches.filter(({ spoken }) => !spoken.includes(needle) || matches.length === 1);
+    if (leadingMatch && intervals.length) matchedIntervals = [...(matchedIntervals || []), ...intervals];
   }
   if (!matchedIntervals && (start < 0 || text.indexOf(needle, start+1) >= 0)) return false;
   matchedIntervals ||= [{ start, end: start + needle.length }];
@@ -204,13 +256,14 @@ function highlightDocument(doc, options = {}, root = doc.body) {
   const paragraphs = [...new Set(included.map(item => paragraphFor(item.node, root)).filter(Boolean))];
   const selectors = paragraphs.map(elementSelector);
   const style=doc.createElement('style');
-  style.textContent=`::highlight(${NAME}) { background-color: transparent; }`;
+  style.textContent=`::highlight(${NAME}) { background-color: color-mix(in srgb, ${color} ${strength}%, transparent); }`;
   if (selectors.length) style.textContent += `\n${selectors.join(',\n')} { background-color: color-mix(in srgb, ${color} ${Math.max(3, Math.round(strength * 0.45))}%, transparent); }`;
   (doc.head || doc.documentElement).appendChild(style);
   const highlight = new win.Highlight(...ranges);
   win.CSS.highlights.set(NAME, highlight);
   // Ignore unrelated controls/ads, but invalidate changes to the marked text.
   const observer = new win.MutationObserver(records => {
+    if (states.get(doc)?.observer !== observer) return;
     const affected = paragraphs.some((element, i) => !element.isConnected || elementSelector(element) !== selectors[i])
       || included.some(({ node }) => !node.isConnected || records.some(record => {
       if (record.type === 'characterData') return record.target === node;
@@ -219,17 +272,17 @@ function highlightDocument(doc, options = {}, root = doc.body) {
         || node.parentElement?.contains(record.target);
     }));
     if (affected) {
-      clearDocumentHighlight(doc);
       // A guest page can rerender without notifying the host; only restore exact, unique text.
       if (options.restoreOnChange && root.isConnected) highlightDocument(doc, options, root);
+      else clearDocumentHighlight(doc);
     }
   });
   observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','aria-hidden','class','style']});
-  states.set(doc,{style,observer,highlight,text:options.text,nodes:included.map(item => item.node),following:options.follow});
+  states.set(doc,{style,observer,highlight,root,text:options.text,nodes:included.map(item => item.node),following:options.follow});
   if(options.follow) {
-    const follow = documentFollowState(doc, options);
-    const rect=ranges[0].getBoundingClientRect();
-    if(!follow.paused && (rect.top<0||rect.bottom>win.innerHeight)) included[0].node.parentElement.scrollIntoView({block:'center',behavior:'auto'});
+    const follow = documentFollowState(doc, options, root);
+    const rect=ranges[0].getBoundingClientRect?.();
+    if(!follow.paused && rect && (rect.top<0||rect.bottom>win.innerHeight)) included[0].node.parentElement.scrollIntoView?.({block:'center',behavior:'auto'});
   }
   return true;
 }

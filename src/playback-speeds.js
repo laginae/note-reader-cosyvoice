@@ -1,7 +1,7 @@
 'use strict';
 
 const QUICK_SPEEDS = [1, 1.25, 1.5, 1.75, 2];
-const ALL_SPEEDS = [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.3, 1.4, 1.5, 1.75, 2];
+const ALL_SPEEDS = [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.3, 1.4, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3];
 
 function addSpeedOptions(select) {
   for (const rate of ALL_SPEEDS) {

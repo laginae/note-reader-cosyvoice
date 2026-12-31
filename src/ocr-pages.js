@@ -3,14 +3,20 @@
 const { loadPdfJs } = require('obsidian');
 const { pageRange, rasterSize, imageSize, MAX_TEXT } = require('./ocr-contract');
 const { preparePdfSelection } = require('./pdf-selection');
+const { extractPdfTextLayout } = require('./pdf-layout');
 
 function check(signal) { if (signal.aborted) throw new Error('OCR_CANCELLED'); }
+function pageText(items, viewport, settings) {
+  // Keep the column order without converting symbols or references in the editable preview.
+  if (settings?.stripMarkdown === false) return extractPdfTextLayout(items, { viewport }).text;
+  return preparePdfSelection({ selectionLayout: [{ items, viewport }] }, settings);
+}
 function ocrText(result, settings) {
   const items = result.lines.map(line => {
     const [x, y, right, bottom] = line.box, height = bottom - y;
     return { str: line.text, width: right - x, height, fontName: 'OCR', transform: [height,0,0,height,x,result.height-bottom] };
   });
-  return preparePdfSelection({ selectionLayout: [{ items, viewport: result }] }, settings);
+  return pageText(items, result, settings);
 }
 async function canvasResult(canvas, helper, signal, settings) {
   check(signal);
@@ -60,7 +66,7 @@ async function recognizeFile({ plugin, file, start, end, rotation, preferText, h
     return;
   }
   const lib = await loadPdfJs(); fresh();
-  const task = lib.getDocument({ data: new Uint8Array(binary), isEvalSupported: false });
+  const task = lib.getDocument({ ...require('./pdf-document-options').pdfDocumentOptions(new Uint8Array(binary)), isEvalSupported: false });
   const cancel = () => { void Promise.resolve(task.destroy()).catch(() => {}); };
   signal.addEventListener('abort', cancel, { once: true });
   try {
@@ -77,7 +83,7 @@ async function recognizeFile({ plugin, file, start, end, rotation, preferText, h
         if (preferText) {
           const content = await page.getTextContent(); fresh();
           if (content.items.map(item => item.str || '').join('').replace(/[^\p{L}\p{N}]/gu,'').length >= 80) {
-            emit({ page: number, method: 'text', lowConfidence: 0, text: preparePdfSelection({ selectionLayout: [{ items: content.items, viewport: page.getViewport({ scale: 1 }) }] }, plugin.settings) });
+            emit({ page: number, method: 'text', lowConfidence: 0, text: pageText(content.items, page.getViewport({ scale: 1 }), plugin.settings) });
             continue;
           }
         }

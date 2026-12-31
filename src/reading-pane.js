@@ -1,7 +1,9 @@
 'use strict';
 
+const { workspaceFocus } = require('./workspace-focus');
+
 // Mark every verified copy, but only navigate in one. The toolbar may be clicked
-// before Obsidian has changed activeLeaf (especially in a popout).
+// before Obsidian has changed focus (especially in a popout).
 function readingLeaf(workspace, type, path, initiator, leaves = workspace.getLeavesOfType?.(type) || []) {
   const matches = leaves.filter(leaf => leaf.view?.file?.path === path);
   if (matches.length < 2) return matches[0];
@@ -10,7 +12,8 @@ function readingLeaf(workspace, type, path, initiator, leaves = workspace.getLea
   const doc = initiator?.containerEl?.ownerDocument || initiator?.contentEl?.ownerDocument;
   const local = doc && matches.filter(({ view }) => (view.containerEl || view.contentEl)?.ownerDocument === doc);
   const candidates = local?.length ? local : matches;
-  const active = candidates.find(leaf => leaf.view === workspace.activeLeaf?.view);
+  const { view } = workspaceFocus(workspace);
+  const active = candidates.find(leaf => leaf.view === view);
   if (active) return active;
   const recent = workspace.getMostRecentLeaf?.();
   return candidates.find(leaf => leaf.view === recent?.view)

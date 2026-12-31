@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const loaded = { exports: {} }, notices = [];
-new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8'))(
+new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8'))(
   name => name === 'obsidian' ? { Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {},
     Setting: class {}, Notice: class { constructor(text) { notices.push(text); } } } : require(name),
   loaded, loaded.exports);

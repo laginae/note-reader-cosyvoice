@@ -2,6 +2,7 @@
 
 const { Modal, Setting, SecretComponent, Notice } = require('obsidian');
 const { translate } = require('./i18n');
+const { openExternalUrl } = require('./external-url');
 const { disclosure } = require('./engine-setup');
 const { BYOK_PROVIDERS, MAX_BYOK_PROFILES, createByokProfile, getByokProfile, updateByokProfile, isLocalByokProfile,
   needsByokCredential, getByokConfigurationError, byokConsentFingerprint, hasByokConsent } = require('./byok-tts');
@@ -37,7 +38,9 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
   let refresh = () => {}, secretControl, profileDropdown;
   const profileLabel = item => {
     const type = BYOK_PROVIDERS[item.provider]?.name;
-    return type && item.name !== type ? `${item.name} (${type})` : item.name;
+    if (!type) return item.name;
+    if (item.name === type) return item.autoName ? t(type) : item.name;
+    return `${item.name} (${t(type)})`;
   };
   const update = async (patch, redraw = false) => {
     const current = find(); if (!current) return;
@@ -101,7 +104,7 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
     }));
   new Setting(containerEl).setName(t('API type', '接口类型'))
     .addDropdown(dropdown => {
-      for (const [id, preset] of Object.entries(BYOK_PROVIDERS)) dropdown.addOption(id, preset.name);
+      for (const [id, preset] of Object.entries(BYOK_PROVIDERS)) dropdown.addOption(id, t(preset.name));
       dropdown.setValue(profile.provider).onChange(provider => {
         const preset = BYOK_PROVIDERS[provider];
         return update({ provider, endpoint: preset.endpoint, model: preset.model, voice: preset.voice, chunkLimit: preset.chunkLimit || 800 }, true);
@@ -132,7 +135,10 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
       control.setValue(profile.voice).onChange(value => update({ voice: value }));
     });
   if (!local) voiceSetting.addExtraButton(button => button.setIcon('external-link').setTooltip(t('Official API documentation', '官方接口文档'))
-      .onClick(() => window.open(BYOK_PROVIDERS[profile.provider]?.docs || BYOK_PROVIDERS['openai-compatible'].docs, '_blank', 'noopener,noreferrer')));
+      .onClick(() => {
+        const url = BYOK_PROVIDERS[profile.provider]?.docs || BYOK_PROVIDERS['openai-compatible'].docs;
+        if (!openExternalUrl(url)) new Notice(url, 8000);
+      }));
   new Setting(containerEl).setName(t('Credential source', '密钥来源'))
     .addDropdown(dropdown => dropdown.addOption('obsidian-secret', t('Obsidian secret storage', 'Obsidian 秘密存储'))
       .addOption('key-file', t('Key file outside vault', '库外密钥文件')).setValue(profile.credentialSource)

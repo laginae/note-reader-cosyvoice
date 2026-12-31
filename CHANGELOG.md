@@ -1,6 +1,6 @@
 # CozyCat Read Aloud · Changelog / 更新日志
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [Latest release / 最新发布](https://github.com/laginae/note-reader-cosyvoice/releases/latest) · [2.x](#2x) · [1.x](#1x) · [0.x](#0x)
+[English](README.md) · [简体中文](README.zh-CN.md) · [Latest release / 最新发布](https://github.com/laginae/note-reader-cosyvoice/releases/latest) · [3.x](#3x) · [2.x](#2x) · [1.x](#1x) · [0.x](#0x)
 
 Previously **Cozy Read Aloud**, originally **Note and PDF Voice Reader**. The plugin ID, settings and update path are unchanged. No need to reinstall.
 
@@ -9,6 +9,14 @@ Previously **Cozy Read Aloud**, originally **Note and PDF Voice Reader**. The pl
 Versions are listed newest first. **Notes** open the original write-up; **GitHub** opens the published release and downloads. Dates are in UTC.
 
 按版本号从新到旧排列。「说明」链接到归档原文，「GitHub」链接到发布页和下载文件。日期使用 UTC。
+
+## 3.x
+
+### 3.0
+
+| Version / 版本 | Date / 日期 | Notes / 说明 | Release / 发布 |
+| --- | --- | --- | --- |
+| 3.0.0 | 2026-12-31 | [Sleep timer, long PDFs and export recovery / 睡眠定时、长篇 PDF 与续导](docs/releases/3.0.0.md) | [GitHub](https://github.com/laginae/note-reader-cosyvoice/releases/tag/3.0.0) |
 
 ## 2.x
 

@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const notices = [];
 const loaded = { exports: {} };
-new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8'))(
+new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8'))(
   name => name === 'obsidian' ? {
     Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {},
     Notice: class { constructor(text) { notices.push(text); } },
@@ -290,7 +290,7 @@ test('pause during source loading survives completion and resumes the same audio
     audio.onpause(); assert.equal(plugin.pauseRequested,false,'late pause event cannot undo resume');
     audio.onwaiting(); assert.equal(plugin.readerState.preparationStatus,'loading');
     audio.onplaying(); assert.equal(plugin.readerState.preparationStatus,'');
-    assert.equal(plugin.readerState.label,'CosyVoice playing');
+    assert.equal(plugin.readerState.label,'CozyCat Read Aloud playing');
     audio.onended(); await play; assert.equal(audio.onpause,null);
   } finally {global.Audio=OriginalAudio;}
 });

@@ -21,8 +21,18 @@ class PdfOutlineCache {
   }
   set(file, value) {
     this.delete(file.path);
-    const weight = JSON.stringify(value).length * 2;
-    if (weight > this.maxBytes) return;
+    // Estimate retained strings and objects without allocating a second
+    // document-sized string. Stop walking as soon as the budget is exhausted.
+    let weight = 128;
+    for (const page of value.model?.pages || []) {
+      weight += 256 + (page.text?.length || 0)*2;
+      for (const line of page.lines || []) weight += 160 + 2*((line.text?.length || 0)+(line.font?.length || 0));
+      if (weight > this.maxBytes) return;
+    }
+    for (const entries of [value.entries,value.model?.entries,value.model?.bookmarks]) {
+      for (const entry of entries || []) weight += 192 + 2*((entry.title?.length || 0)+(entry.originalTitle?.length || 0));
+    }
+    if (weight > this.maxBytes || this.maxEntries < 1) return;
     while (this.entries.size && (this.entries.size >= this.maxEntries || this.bytes + weight > this.maxBytes)) {
       this.delete(this.entries.keys().next().value);
     }

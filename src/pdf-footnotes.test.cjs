@@ -2,6 +2,26 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { partitionFootnotes, normalizeFootnoteMode, splitFootnotesInRange } = require('./pdf-footnotes');
 const viewport = { width: 600, height: 800 };
+test('packed strokes and thin rectangles respect saved transforms and exclude clips',async()=>{
+  const {footnoteRules}=require('./pdf-footnotes');
+  const ops={constructPath:91,save:10,restore:11,transform:12,fill:22,stroke:20,endPath:28,rectangle:19};
+  const path=Float32Array.of(0,0,0,1,40,0,1,40,1,1,0,1,4);
+  const list={fnArray:[10,12,91,91,91,11,91,22],argsArray:[null,[2,0,0,-1,40,150],
+    [20,[Float32Array.of(0,40,0,1,0,0)]],[22,[path]],[28,[path]],null,[[19],[30,80,50,.5]],null]};
+  assert.deepEqual(await footnoteRules({getOperatorList:async()=>list},ops),
+    [{x:40,y:150,width:80},{x:40,y:149,width:80},{x:30,y:80,width:50}]);
+});
+test('offset pages use raw crop coordinates; rotated pages retain text and repeated prose',()=>{
+  const rows=[item('Body text with enough letters.',340,750),item('2 Same note.',340,540),
+    item('Body includes 2 Same note. verbatim.',340,350),item('2 Same note.',340,335,9.3)];
+  const vp={...viewport,viewBox:[300,200,900,1000]},rules=[{x:340,y:345,width:60}];
+  const part=partitionFootnotes(rows,vp,rules);
+  assert.equal(part.notes.text,'2 Same note.');
+  assert.equal(splitFootnotesInRange(part.layout.text,part).body,part.body.text);
+  assert.equal(splitFootnotesInRange('2 Same note.',part,part.layout.text.indexOf('2 Same note.')).notes,'');
+  assert.equal(partitionFootnotes(rows,{...vp,rotation:90},rules).regions.length,0);
+  assert.equal(splitFootnotesInRange('Value 120.',{notes:{lines:[{text:'2'}]}}).body,'Value 120.');
+});
 const item = (str, x, y, size = 10, width = 220) => ({ str, width, height: size, transform: [size, 0, 0, size, x, y] });
 const sample = [item('Left opening.',40,650),item('Right opening.',320,650),item('Left ending.',40,200),item('Right ending.',320,200),
   item('2 Left note.',40,135,9),item('Continued note.',40,122,9),item('3 Right note.',320,135,9),item('4 Other note.',320,122,9),item('2',290,20,8,10)];

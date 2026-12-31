@@ -7,7 +7,7 @@ const { PlaybackTimings } = require('../src/preparation-pool');
 const { splitTextForSpeechChunks } = require('../src/semantic-chunker');
 const { getSpeechParts } = require('../src/speech-parts');
 const loaded = { exports: {} };
-new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8'))(
+new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8'))(
   name => name === 'obsidian' ? { Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {}, Notice: class {} }
     : require(name), loaded, loaded.exports);
 const Plugin = loaded.exports.default;

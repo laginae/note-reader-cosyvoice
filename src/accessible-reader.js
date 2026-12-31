@@ -39,15 +39,23 @@ class NarratorStartModal extends Modal {
 class AccessibleReaderView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf); this.plugin = plugin; this.nodes = []; this.focusedIndex = 0;
+    this.selectionListener = () => this.captureSelection();
   }
   t(en, zh) { return this.plugin.settings.settingsLanguage === 'chinese' ? zh : en; }
   getViewType() { return DOCUMENT_VIEW_TYPE; }
   getDisplayText() { return this.t('Focus reading', '专注朗读'); }
   getIcon() { return 'book-open'; }
-  async onOpen() { this.closed = false; this.build(); this.plugin.registerDocumentView(this); }
+  async onOpen() {
+    this.closed = false;
+    this.build();
+    this.layoutRef = this.plugin.app.workspace?.on('layout-change', () => this.syncSelectionDocument());
+    this.plugin.registerDocumentView(this);
+  }
   async onClose() {
     clearTimeout(this.renderTimer); this.closed = true;
-    this.body?.ownerDocument.removeEventListener('selectionchange', this.selectionListener);
+    if (this.layoutRef) this.plugin.app.workspace.offref(this.layoutRef);
+    this.layoutRef = null;
+    this.syncSelectionDocument();
     this.selectionRange = null; this.focusedParagraph = null;
     this.markdownComponent?.unload(); this.markdownComponent = null;
     this.markdownGeneration = (this.markdownGeneration || 0) + 1;
@@ -106,8 +114,7 @@ class AccessibleReaderView extends ItemView {
     this.body.setAttribute('role', 'document');
     this.body.setAttribute('aria-label', this.t('Focus reading', '专注朗读'));
     this.body.setAttribute('aria-live', 'off');
-    this.selectionListener = () => this.captureSelection();
-    this.body.ownerDocument.addEventListener('selectionchange', this.selectionListener);
+    this.syncSelectionDocument();
     const stopFollowing = () => {
       this.manualScroll = true; this.followInput.checked = false;
     };
@@ -118,8 +125,18 @@ class AccessibleReaderView extends ItemView {
       if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) stopFollowing();
     });
   }
+  syncSelectionDocument() {
+    // DOM adoption changes ownerDocument before the old listener can be removed.
+    const doc = this.closed ? null : this.body?.ownerDocument;
+    if (doc === this.selectionDocument) return;
+    this.selectionDocument?.removeEventListener('selectionchange', this.selectionListener);
+    this.selectionRange = null;
+    this.selectionDocument = doc;
+    doc?.addEventListener('selectionchange', this.selectionListener);
+  }
   captureSelection() {
     if (!this.body || this.closed) return;
+    this.syncSelectionDocument();
     const range = readerRange(this.body);
     if (range) {
       this.selectionRange = range;
@@ -198,6 +215,7 @@ class AccessibleReaderView extends ItemView {
   }
   render() {
     if (!this.body || this.closed) return;
+    this.syncSelectionDocument();
     for (const [button, en, zh] of [
       [this.exitButton, 'Exit focus reading', '退出专注朗读'],
       [this.reloadButton, 'Load current document', '载入当前文档'],

@@ -9,6 +9,67 @@ const { applyPdfMathChanges } = require('./pdf-math');
 const { normalizePdfSpeechText } = require('./pdf-selection');
 const { readingLeaf } = require('./reading-pane');
 
+// PDF coordinates refer to the baseline. Use the viewport matrix when present
+// (crop origin and page rotation), then scale to the current CSS page size.
+function projectLine(line, viewport, bounds, height) {
+  if (!(viewport.width > 0 && viewport.height > 0 && height > 0)) return null;
+  const [a, b, c, d, e, f] = viewport.transform || [1, 0, 0, -1, 0, viewport.height];
+  const sx = bounds.width / viewport.width, sy = bounds.height / viewport.height;
+  const xs = [], ys = [];
+  for (const x of [line.xMin, line.xMax]) for (const y of [line.y - height * 0.2, line.y + height * 0.8]) {
+    xs.push((a * x + c * y + e) * sx);
+    ys.push((b * x + d * y + f) * sy);
+  }
+  const left = Math.max(0, Math.min(...xs)), top = Math.max(0, Math.min(...ys));
+  const right = Math.min(bounds.width, Math.max(...xs)), bottom = Math.min(bounds.height, Math.max(...ys));
+  if (![left, top, right, bottom].every(Number.isFinite) || right <= left || bottom <= top) return null;
+  return { left, top, right, bottom, vertical: Math.abs(b) > Math.abs(a), reverse: (Math.abs(b) > Math.abs(a) ? b : a) < 0 };
+}
+
+function projectPageLines(page, bounds, source, positioned, clean, footnote, medianHeight) {
+  const layout = extractPdfTextLayout(source.items, { viewport: source.viewport, singleColumn: source.singleColumn });
+  const rows = layout.lines.map(line => ({ line, spans: [],
+    box: projectLine(line, source.viewport, bounds, line.height || medianHeight) }));
+  // Never join neighboring columns by screen Y. A span must belong to a
+  // single closest baseline, and the entire row must agree before filtering.
+  for (const { span, rect } of positioned) {
+    const x = rect.left - bounds.left + rect.width / 2, y = rect.top - bounds.top + rect.height / 2;
+    let best = null, distance = Infinity;
+    for (const row of rows) {
+      const r = row.box;
+      if (!r) continue;
+      const along = r.vertical ? y : x;
+      if (along < (r.vertical ? r.top : r.left) - 2 || along > (r.vertical ? r.bottom : r.right) + 2) continue;
+      const delta = r.vertical ? Math.abs(x - (r.left + r.right) / 2) : Math.abs(y - (r.top + r.bottom) / 2);
+      if (delta > (r.vertical ? r.right - r.left : r.bottom - r.top) * 0.95) continue;
+      if (delta === distance) best = null;
+      if (delta < distance) { best = row; distance = delta; }
+    }
+    if (best) best.spans.push({ span, at: best.box.vertical ? y : x });
+  }
+  const omitted = source.mathChanges?.flatMap(change => change.omitted || []) || [];
+  const lineNodes = rows.map(({ line, box, spans }) => {
+    line.unverified = true;
+    if (!box) return [];
+    if (!positioned.length) {
+      line.unverified = false;
+      line.projection = { page, box };
+      return [];
+    }
+    spans.sort((a, b) => box.reverse ? b.at - a.at : a.at - b.at);
+    const nodes = spans.map(entry => entry.span);
+    const value = compact(line.text);
+    if (compact(nodes.map(node => node.textContent).join('')) !== value) return [];
+    line.unverified = false;
+    // Omitted formula fragments may straddle a new span boundary. Do not
+    // expand an adjacent spoken run onto those fragments.
+    if (omitted.some(token => Math.abs(token.y - line.y) <= medianHeight / 2
+      && token.x >= line.xMin - 2 && token.x <= line.xMax + 2)) return [];
+    return nodes;
+  });
+  return finishPageLines(layout, lineNodes, clean, source, footnote, true);
+}
+
 function pdfPageLines(page, clean, source = null, footnote = false) {
   const bounds = page.getBoundingClientRect();
   if (!(bounds.width > 0 && bounds.height > 0)) return null;
@@ -25,18 +86,23 @@ function pdfPageLines(page, clean, source = null, footnote = false) {
   }
   const positioned = spans.map((span, sourceIndex) => ({ span, sourceIndex, rect: span.getBoundingClientRect() }))
     .filter(item => item.rect.width > 0 && item.rect.height > 0);
-  if (!positioned.length) return null;
+  if (!positioned.length && (!source?.viewport || source.selectedOnly || !source.items?.length)) return null;
   let items = positioned.map(({ span, rect }) => ({ str: span.textContent, width: rect.width, height: rect.height,
     transform: [rect.height, 0, 0, rect.height, rect.left - bounds.left, bounds.top - rect.top] }));
   const original = source?.items?.filter(item => item.str?.trim());
   // Zero-width combining marks still belong to the source text, even though
   // they cannot produce a rectangle. Verify before filtering by visible area.
   const exact = original?.length === spans.length && original.every((item, index) => item.str === (selected.get(spans[index])?.str ?? spans[index].textContent));
-  if (exact) items = original;
-  const layout = extractPdfTextLayout(items, { singleColumn:exact && source.singleColumn, viewport: exact ? source.viewport : { width: bounds.width, height: bounds.height } });
+  const project = !source?.selectedOnly && source?.viewport && original?.length && (!exact || !positioned.length);
+  if (exact || project) items = original;
   const heights = items.map(item => Math.max(1, Math.abs(item.height || 0), Math.abs(item.transform?.[1] || 0), Math.abs(item.transform?.[3] || 0))).sort((a, b) => a - b);
   const middle = Math.floor(heights.length / 2);
   const medianHeight = heights.length % 2 ? heights[middle] : (heights[middle - 1] + heights[middle]) / 2;
+  if (project) {
+    if (!positioned.length && spans.length && !exact) return null;
+    return projectPageLines(page, bounds, source, positioned, clean, footnote, medianHeight);
+  }
+  const layout = extractPdfTextLayout(items, { singleColumn:exact && source.singleColumn, viewport: exact ? source.viewport : { width: bounds.width, height: bounds.height } });
   // Match the layout's baseline tolerance; paired columns can shift its mean baseline.
   const tolerance = Math.max(2, medianHeight * 0.5);
   const lineNodes = layout.lines.map(() => []);
@@ -125,7 +191,8 @@ function finishPageLines(layout, lineNodes, clean, source, footnote, exact, sele
       return { node, start: start + found, end: start + cursor, selection,
         literal: token === literal || token + '-' === literal };
     });
-    return { start, end, text: value, nodes, selected, runs: runs.every(Boolean) ? runs : null };
+    return { start, end, text: value, nodes, selected, projection: line.projection, unverified: line.unverified,
+      runs: runs.every(Boolean) ? runs : null };
   }).filter(line => line.start >= 0);
   if (!text || !lines.length) return null;
   return { text, lines };
@@ -136,18 +203,26 @@ function pdfChunkRange(pages, chunk, range) {
   if (!needle) return null;
   const start = text.indexOf(needle);
   if (start < 0 || text.indexOf(needle, start + 1) >= 0) return null;
+  // Validate the full chunk, not just its active sentence. A missing header
+  // elsewhere on the page must not invalidate verified body lines.
+  let offset = 0;
+  for (const page of pages) {
+    if (page.lines.some(line => line.unverified && offset + line.start < start + needle.length && offset + line.end > start)) return null;
+    offset += page.text.length;
+  }
   const valid = range && Number.isInteger(range.start) && Number.isInteger(range.end)
     && range.start >= 0 && range.end > range.start && range.end <= needle.length;
   return { start: start + (valid ? range.start : 0), end: start + (valid ? range.end : needle.length) };
 }
 
-function matchPdfChunk(pages, chunk, range, selections = null) {
+function matchPdfChunk(pages, chunk, range, selections = null, matchedLines = null) {
   const match = pdfChunkRange(pages, chunk, range);
   if (!match) return [];
   const { start, end } = match, result = [];
   let offset = 0;
   for (const page of pages) {
     for (const line of page.lines) if (offset + line.start < end && offset + line.end > start) {
+      matchedLines?.push(line);
       if (!line.runs) {
         result.push(...line.nodes);
         for (const node of line.nodes) {
@@ -177,6 +252,7 @@ function matchPdfChunk(pages, chunk, range, selections = null) {
 function pdfReadingPage(session, highlight, settings, clean) {
   const number = session.chunkPageNumbers?.[highlight.index];
   if (!Number.isInteger(number)) return number;
+  session.pdfHighlightPages?.protect?.(number);
   const footnote = Boolean(session.chunkFootnotes?.[highlight.index]);
   const first = pdfSourceLines(session.pdfHighlightPages?.get(number), clean, footnote);
   const next = pdfSourceLines(session.pdfHighlightPages?.get(number + 1), clean, footnote);
@@ -227,16 +303,19 @@ function rectBounds(rects) {
 }
 
 function followRangeBounds(cache, visible, viewport) {
-  const lines = new Map();
+  const selected = new Set(cache.nodes), ordered = [];
   // Keep verified source reading order. Sorting by screen Y would put the next column first.
-  for (const node of cache.nodes) if (node.isConnected) {
-    const rects = highlightRects(node, cache.selections);
-    if (!rects.length) continue;
-    const key = cache.groups?.get(node) || node;
-    if (!lines.has(key)) lines.set(key, { page: node.closest('[data-page-number]'), rects: [] });
-    lines.get(key).rects.push(...rects);
+  for (const line of cache.matchedLines) {
+    if (line.projection) {
+      const { page, box } = line.projection, bounds = page.getBoundingClientRect();
+      ordered.push({ page, left: bounds.left + box.left, right: bounds.left + box.right,
+        top: bounds.top + box.top, bottom: bounds.top + box.bottom });
+      continue;
+    }
+    const nodes = line.nodes.filter(node => selected.has(node) && node.isConnected);
+    const rects = nodes.flatMap(node => highlightRects(node, cache.selections));
+    if (rects.length) ordered.push({ page: nodes[0].closest('[data-page-number]'), ...rectBounds(rects) });
   }
-  const ordered = [...lines.values()].map(line => ({ page: line.page, ...rectBounds(line.rects) }));
   if (!ordered.length) return null;
   const all = rectBounds(ordered);
   if (all.bottom - all.top <= visible.bottom - visible.top && all.right - all.left <= viewport.width) return all;
@@ -303,7 +382,7 @@ class PdfReadingHighlights {
   resetFollowing() {
     for (const state of this.followViews.values()) state.done = state.page = null;
   }
-  follow(state, highlight, target, cache, clean) {
+  follow(state, highlight, target, cache) {
     const { root, session } = state;
     if (!following(this.plugin, 'pdf')) return;
     const scroller = root.querySelector('.pdf-viewer-container') || root.querySelector('.pdf-container') || root;
@@ -314,6 +393,14 @@ class PdfReadingHighlights {
     const key = `${session.id}:${highlight.index}:${session.currentPartIndex || 0}:${this.plugin.followRevision || 0}`
       + `:${target.speechRange?.start}:${target.speechRange?.end}:${visible.top}:${visible.bottom}:${viewport.left}:${viewport.right}`;
     if (state.done === key && state.cache === cache && state.scroller === scroller) return;
+    const projectedPage = cache.matchedLines[0]?.projection?.page;
+    if (projectedPage && state.page !== key) {
+      const rect = projectedPage.getBoundingClientRect();
+      if (rect.bottom <= visible.top || rect.top >= visible.bottom) {
+        projectedPage.scrollIntoView?.({ block: 'start', inline: 'nearest', behavior: 'auto' });
+        state.page = key;
+      }
+    }
     const bounds = followRangeBounds(cache, visible, viewport);
     if (bounds) {
       const vertical = scrollDecision(bounds, visible);
@@ -325,11 +412,11 @@ class PdfReadingHighlights {
     }
     // Only bring an unloaded page into view after an exact unique source match.
     const number = session.chunkPageNumbers?.[highlight.index];
-    const footnote = Boolean(session.chunkFootnotes?.[highlight.index]);
-    const pages = [number, number + 1].map(n => pdfSourceLines(session.pdfHighlightPages?.get(n), clean, footnote) || { text: '', lines: [] });
+    const pages = cache.pages;
     const range = pdfChunkRange(pages, session.chunks[highlight.index], target.speechRange);
     if (!range || state.page === key) return;
     const destination = number + (range.start >= pages[0].text.length ? 1 : 0);
+    if (!cache.sources[destination - number]) return;
     const page = root.querySelector(`[data-page-number="${destination}"]`);
     if (!page) return;
     const pageBounds = page.getBoundingClientRect();
@@ -347,8 +434,12 @@ class PdfReadingHighlights {
     for (const { element } of this.overlays.values()) element.remove();
     this.overlays.clear();
   }
-  renderOverlays(nodes, groups = new Map(), selections = new Map()) {
+  renderOverlays(nodes, groups = new Map(), selections = new Map(), projections = []) {
     const pages = new Map();
+    for (const { page, box } of projections) {
+      if (!pages.has(page)) pages.set(page, { bounds: page.getBoundingClientRect(), groups: new Map() });
+      pages.get(page).groups.set(box, [[box.left, box.top, box.right - box.left, box.bottom - box.top]]);
+    }
     for (const node of nodes) {
       const page = node.closest('[data-page-number]');
       if (!page) continue;
@@ -397,10 +488,11 @@ class PdfReadingHighlights {
     }
     const pageNumber = session.chunkPageNumbers?.[highlight.index];
     if (!Number.isInteger(pageNumber)) { this.clear(); this.clearCache(); this.clearFollowing(); return; }
+    session.pdfHighlightPages?.protect?.(pageNumber);
     const target = readingTarget(session, highlight, plugin.settings);
     const settings = session.synthesisSettings || plugin.settings;
-    const clean = text => plugin.sanitizeAudioExportText(text, settings);
-    const next = new Set(), live = new Set(), groups = new Map(), selections = new Map();
+    const clean = text => plugin.preparePdfPageSpeechText?.(text, settings) ?? plugin.sanitizeAudioExportText(text, settings);
+    const next = new Set(), live = new Set(), groups = new Map(), selections = new Map(), projections = [];
     let geometryChanged = false;
     const workspace = plugin.app.workspace, leaves = workspace.getLeavesOfType('pdf');
     const chosen = readingLeaf(workspace, 'pdf', session.filePath, null, leaves);
@@ -415,6 +507,7 @@ class PdfReadingHighlights {
       const page = root?.querySelector(`[data-page-number="${pageNumber}"]`);
       const following = root?.querySelector(`[data-page-number="${pageNumber + 1}"]`);
       if (!page && !following) {
+        if (this.cached.has(view)) geometryChanged = true;
         this.discardCache(view);
         state.cache = state.scroller = state.done = state.page = null;
         continue;
@@ -428,11 +521,11 @@ class PdfReadingHighlights {
       const layers = [page?.querySelector('.textLayer'), following?.querySelector('.textLayer')].filter(Boolean);
       let cache = this.cached.get(view);
       if (!cache || cache.signature !== signature || cache.settings !== settings || cache.sources.some((source, i) => source !== sources[i])
-        || cache.first !== first || cache.last !== last || cache.nextFirst !== nextFirst
+        || cache.page !== page || cache.following !== following || cache.first !== first || cache.last !== last || cache.nextFirst !== nextFirst
         || cache.dirty || cache.layers.length !== layers.length || cache.layers.some((layer, i) => layer !== layers[i])
         || cache.observers.some(observer => observer.takeRecords().length > 0)
         || cache.nodes.some(node => !node.isConnected)
-        || (!cache.nodes.length && Date.now() - cache.created > 1000)) {
+        || (!cache.nodes.length && !cache.projections.length && Date.now() - cache.created > 1000)) {
         this.discardCache(view);
         const pages = [page, following].map((element, i) => {
           const rendered = element ? pdfPageLines(element, clean, sources[i], footnote) : null;
@@ -441,7 +534,7 @@ class PdfReadingHighlights {
           return original ? { text: original.text, lines: rendered?.text === original.text ? rendered.lines : [] }
             : rendered || { text: '', lines: [] };
         });
-        cache = { signature, settings, sources, first, last, nextFirst, layers, pages,
+        cache = { signature, settings, sources, page, following, first, last, nextFirst, layers, pages,
           groups: new Map(), observers: [], dirty: false, created: Date.now(), nodes: [], targetKey: null };
         for (const layout of pages) for (const line of layout.lines) for (const node of line.nodes) cache.groups.set(node, line);
         geometryChanged = true;
@@ -462,24 +555,27 @@ class PdfReadingHighlights {
       const targetKey = `${highlight.index}:${target.speechRange?.start}:${target.speechRange?.end}`;
       if (cache.targetKey !== targetKey) {
         cache.selections = new Map();
-        cache.nodes = matchPdfChunk(cache.pages, session.chunks[highlight.index], target.speechRange, cache.selections);
+        cache.matchedLines = [];
+        cache.nodes = matchPdfChunk(cache.pages, session.chunks[highlight.index], target.speechRange, cache.selections, cache.matchedLines);
+        cache.projections = cache.matchedLines.map(line => line.projection).filter(Boolean);
         cache.targetKey = targetKey;
         geometryChanged = true;
       }
+      projections.push(...cache.projections);
       for (const node of cache.nodes) if (node.isConnected) {
         next.add(node); groups.set(node, cache.groups.get(node));
         if (cache.selections.has(node)) selections.set(node, cache.selections.get(node));
       }
-      if (leaf === chosen) this.follow(state, highlight, target, cache, clean);
+      if (leaf === chosen) this.follow(state, highlight, target, cache);
     }
-    for (const view of this.cached.keys()) if (!live.has(view)) this.discardCache(view);
+    for (const view of this.cached.keys()) if (!live.has(view)) { this.discardCache(view); geometryChanged = true; }
     for (const [view, state] of this.followViews) if (!live.has(view)) { state.cleanup(); this.followViews.delete(view); }
     for (const node of this.marked) if (!next.has(node)) node.classList.remove('note-reader-pdf-current');
     for (const node of next) node.classList.add('note-reader-pdf-current');
     const changed = next.size !== this.marked.size || [...next].some(node => !this.marked.has(node));
     this.marked = next;
     if (geometryChanged || changed || [...this.overlays.values()].some(overlay => !overlay.element.isConnected
-      || overlay.element.children.length !== overlay.count)) this.renderOverlays(next, groups, selections);
+      || overlay.element.children.length !== overlay.count)) this.renderOverlays(next, groups, selections, projections);
   }
   destroy() { this.clear(); this.clearCache(); this.clearFollowing(); }
 }

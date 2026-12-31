@@ -83,11 +83,22 @@ test('OCR layout reads left column before right column and keeps Chinese prose',
   assert.ok(text.indexOf('Left two.')<text.indexOf('Right one.'));
   assert.equal(ocrText({width:600,height:900,lines:[{text:'图书馆今日开放。',box:[20,20,200,40],confidence:.99}]},{}).trim(),'图书馆今日开放。');
 });
+test('OCR preserves symbols, references and literal markers before preview when cleanup is off', () => {
+  const { ocrText } = loadWithObsidian('./ocr-pages', {});
+  const text = 'α² = 4 [12] %% visible %% <!-- literal -->';
+  const lines = [{ text, box: [20, 20, 400, 40], confidence: .99 }];
+  assert.equal(ocrText({ width: 600, height: 900, lines }, { stripMarkdown: false }), text);
+});
 test('PDF range uses existing text without starting OCR, and releases documents', async () => {
   let destroyed=0,cleaned=0,ocr=0;
   const items=[{str:'The public library welcomes visitors. Reading rooms are open today and staff can help with finding books and newspapers.',width:500,height:12,transform:[12,0,0,12,20,400]}];
   const page={getTextContent:async()=>({items}),getViewport:()=>({width:600,height:800}),cleanup:()=>cleaned++};
-  const { recognizeFile }=loadWithObsidian('./ocr-pages',{loadPdfJs:async()=>({getDocument:()=>({promise:Promise.resolve({numPages:2,getPage:async()=>page}),destroy:async()=>destroyed++})})});
+  const { recognizeFile }=loadWithObsidian('./ocr-pages',{loadPdfJs:async()=>({getDocument:options=>{
+    assert.equal(options.isEvalSupported,false);
+    assert.equal(options.cMapUrl,'/lib/pdfjs/cmaps/');
+    assert.equal(options.standardFontDataUrl,'/lib/pdfjs/standard_fonts/');
+    return {promise:Promise.resolve({numPages:2,getPage:async()=>page}),destroy:async()=>destroyed++};
+  }})});
   const dom=new JSDOM(), file={path:'public.pdf',extension:'pdf',stat:{size:100,mtime:1}},results=[];
   await recognizeFile({plugin:{settings:{},app:{vault:{getAbstractFileByPath:()=>file,readBinary:async()=>new ArrayBuffer(100)}}},file,start:1,end:2,preferText:true,rotation:0,helper:{recognize(){ocr++;}},signal:new AbortController().signal,document:dom.window.document,onPage:r=>results.push(r),onStatus(){}});
   assert.equal(results.length,2); assert.equal(ocr,0); assert.equal(destroyed,1); assert.equal(cleaned,2); dom.window.close();

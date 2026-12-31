@@ -1,5 +1,7 @@
 'use strict';
 
+const { maskMarkdownNonSpeech } = require('./markdown-syntax');
+
 const MAX_CHAT_BYTES = 2 * 1024 * 1024;
 const CHAT_SCOPES = ['latest', 'two', 'turn'];
 const COPILOT_DEFAULTS = { copilotChatEnabled: true, copilotChatFolder: '', copilotChatScope: 'latest', copilotIncludeQuestions: false };
@@ -31,48 +33,74 @@ function listChatFiles(vault, configuredFolder = '') {
   }).sort((a, b) => (b.stat?.mtime || 0) - (a.stat?.mtime || 0) || a.path.localeCompare(b.path));
 }
 
-function removePrivateBlocks(text) {
-  // Saved assistant messages can still contain provider reasoning or tool envelopes.
-  return text.replace(/<(think|thinking|analysis|tool_call|tool_calls|tool_result|tool_results|system)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, '')
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, '').trim();
+function maskChatText(text) {
+  // Mask the complete snapshot before any role, timestamp or fence can split a private block.
+  const blank = block => block.replace(/[^\n]+/g, run => ' '.repeat(run.length));
+  const masked = maskMarkdownNonSpeech(text, { preserveCode: true })
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, blank);
+  // A closing tag can only end the innermost matching envelope.
+  const tags = /<(\/?)(think|thinking|analysis|tool_call|tool_calls|tool_result|tool_results|system)\b((?:[^<>"']|"[^"]*"|'[^']*')*)>/gi;
+  const stack = [], parts = [];
+  let start = 0, cursor = 0;
+  for (const match of masked.matchAll(tags)) {
+    const name = match[2].toLowerCase();
+    if (!match[1]) {
+      if (!stack.length) start = match.index;
+      stack.push(name);
+    } else if (!match[3].trim() && stack.at(-1) === name) {
+      stack.pop();
+      if (stack.length) continue;
+      const end = match.index + match[0].length;
+      parts.push(masked.slice(cursor, start), blank(masked.slice(start, end)));
+      cursor = end;
+    }
+  }
+  if (stack.length) return parts.join('') + masked.slice(cursor, start) + blank(masked.slice(start));
+  return parts.length ? parts.join('') + masked.slice(cursor) : masked;
 }
 
 function parseChatTranscript(raw) {
   if (typeof raw !== 'string' || raw.length > MAX_CHAT_BYTES) throw new Error('CHAT_SIZE');
-  let body = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  if (body.startsWith('---\n')) {
-    const end = body.indexOf('\n---', 4);
-    if (end < 0) throw new Error('CHAT_FORMAT');
-    body = body.slice(end + 4).replace(/^\n/, '');
-  }
+  const source = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  if (source.startsWith('---\n') && source.indexOf('\n---', 4) < 0) throw new Error('CHAT_FORMAT');
+  const body = maskChatText(source);
+  const timestamp = /^\[Timestamp: ([^\n\]]+)\]$/;
   const messages = [];
-  let current = null, fence = null;
+  let current = null, fence = null, offset = 0;
   const finish = () => {
     if (!current) return;
-    const lines = [...current.lines];
-    while (lines.length && !lines.at(-1).trim()) lines.pop();
-    const footer = !fence && /^\[Timestamp: ([^\n\]]+)\]$/.exec(lines.at(-1) || '');
-    if (footer) lines.pop();
+    const { lines, footer } = current;
+    if (footer) lines.length = footer.index;
     while (lines.length && (!lines.at(-1).trim() || /^\[Context: .*\]$/.test(lines.at(-1)))) lines.pop();
-    messages.push({ role: current.role, text: removePrivateBlocks(lines.join('\n')), saved: Boolean(footer), timestamp: footer?.[1] || '' });
+    const text = lines.join('\n').trim();
+    if (current.hidden && !text) return;
+    messages.push({ role: current.role, text, saved: Boolean(footer), timestamp: footer?.value || '' });
   };
   for (const line of body.split('\n')) {
+    // A comment can cover the next role. Use only structural boundaries from
+    // the aligned source; never copy a payload or timestamp value from it.
+    const original = source.slice(offset, offset + line.length);
+    offset += line.length + 1;
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (marker) {
       if (!fence) fence = { char: marker[1][0], length: marker[1].length };
       else if (marker[1][0] === fence.char && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
-      if (current) current.lines.push(line);
+      if (current) { current.footer = null; current.lines.push(line); }
       continue;
     }
-    const header = !fence && /^\*\*(user|ai|assistant|system|tool)\*\*: ?(.*)$/.exec(line);
-    let previous = '';
-    if (header && current) for (let i = current.lines.length - 1; i >= 0; i--) {
-      if (current.lines[i].trim()) { previous = current.lines[i]; break; }
-    }
-    if (header && (!current || /^\[Timestamp: [^\n\]]+\]$/.test(previous || ''))) {
+    const header = !fence && /^\*\*(user|ai|assistant|system|tool)\*\*: ?/.exec(current?.footer?.hidden ? original : line);
+    if (header && (!current || current.footer)) {
       finish();
-      current = { role: header[1] === 'assistant' ? 'ai' : header[1], lines: [header[2]] };
-    } else if (current) current.lines.push(line);
+      current = { role: header[1] === 'assistant' ? 'ai' : header[1], hidden: !line.startsWith('**'),
+        lines: [line.slice(header[0].length)], footer: null };
+    } else if (current) {
+      const footer = !fence && timestamp.exec(line);
+      // A fully hidden later reply must not overwrite an already visible footer.
+      if (footer || (!current.footer && !fence && !line.trim() && timestamp.test(original))) {
+        current.footer = { index: current.lines.length, value: footer?.[1] || '', hidden: !footer };
+      } else if (line.trim() || (current.footer?.hidden && original.trim())) current.footer = null;
+      current.lines.push(line);
+    }
   }
   finish();
   if (!messages.length) throw new Error('CHAT_FORMAT');

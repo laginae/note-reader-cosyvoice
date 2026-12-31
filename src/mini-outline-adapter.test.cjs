@@ -19,7 +19,7 @@ test('desktop pause adapter follows the existing session and excludes exports an
   const f=fixture(); assert.equal(f.adapter.playback().active,false);
   const session=f.plugin.activeSession={kind:'reading',sourceLabel:'Public sample'};
   f.plugin.readerState={status:'running',isPaused:false,canPause:true,canStop:true};
-  assert.deepEqual(f.adapter.playback(),{active:true,completed:false,session,paused:false,preparing:false,resting:false,canToggle:true,canStop:true,canSeek:false,canRate:true,canVolume:true,minRate:0.5,maxRate:2,title:'Public sample'});
+  assert.deepEqual(f.adapter.playback(),{active:true,completed:false,session,paused:false,preparing:false,resting:false,canToggle:true,canStop:true,canSeek:false,canRate:true,canVolume:true,minRate:0.5,maxRate:3,title:'Public sample'});
   f.plugin.readerState.phase='synthesizing';assert.equal(f.adapter.playback().preparing,true);
   f.plugin.readerState.phase='playing';session.practice={waiting:true};
   assert.equal(f.adapter.playback().preparing,false);assert.equal(f.adapter.playback().resting,true);

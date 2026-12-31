@@ -4,6 +4,7 @@ const { createHash, randomUUID } = require('crypto');
 const { extractMp3Frames } = require('./audio-export');
 const { REALTIME_ENDPOINT, REALTIME_MODEL, realtimeConfigurationError } = require('./openai-speech-policy');
 const { LOCAL_SPEECH_PROVIDER, localSpeechUrl } = require('./local-speech-server');
+const { isLocalAddress, unsafeVoiceId } = require('@laginae/note-reader-core/speech-safety');
 
 const BYOK_DEFAULTS = { byokProfiles: [], byokActiveProfileId: '' };
 const BYOK_PROVIDERS = {
@@ -84,6 +85,7 @@ function validateByokEndpoint(profile) {
     throw byokError('Only HTTPS addresses without embedded credentials, query parameters or fragments are allowed. / 地址须为 HTTPS，不能含密钥、查询参数或片段。');
   }
   if (!Object.hasOwn(BYOK_PROVIDERS, profile.provider)) throw byokError('Choose a supported API type. / 请选择支持的接口类型。');
+  if (isLocalAddress(url.hostname)) throw byokError('Use a public HTTPS host. Choose a local server profile for loopback speech. / 请使用公网 HTTPS 地址，本机服务请单独选择本地配置。');
   if (profile.provider === 'openai-realtime' && url.href !== REALTIME_ENDPOINT) throw byokError('Use the fixed official OpenAI Realtime endpoint. / 请使用固定的 OpenAI Realtime 官方接口。');
   if (profile.provider === 'elevenlabs' && url.href !== BYOK_PROVIDERS.elevenlabs.endpoint) {
     throw byokError('Use the ElevenLabs text-to-speech endpoint shown in the preset. / 请使用预设的 ElevenLabs 语音接口。');
@@ -114,6 +116,7 @@ function getByokConfigurationError(profile, requireConsent = true) {
   try { validateByokEndpoint(profile); } catch (error) { return error.message; }
   const realtimeError = realtimeConfigurationError(profile);
   if (realtimeError) return realtimeError;
+  if (profile.provider === 'elevenlabs' && unsafeVoiceId(profile.voice)) return 'BYOK: invalid ElevenLabs voice ID. / ElevenLabs 音色 ID 无效。';
   if (!profile.model || !profile.voice || /[\r\n]/.test(profile.model + profile.voice)) return 'BYOK: enter a model and voice ID. / 请填写模型和音色 ID。';
   if (requireConsent && !hasByokConsent(profile)) return isLocalByokProfile(profile)
     ? 'BYOK: confirm the local speech server in settings. / 请先在设置中确认本机语音服务。'

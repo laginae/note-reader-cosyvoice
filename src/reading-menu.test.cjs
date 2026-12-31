@@ -63,3 +63,19 @@ test('optional toolbar integration is idempotent, updates labels, and removes on
   plugin.settings.readingFloatingToolbar=false; await syncEditingToolbar(plugin);
   assert.deepEqual(toolbar.settings.menuCommands,original);
 });
+
+test('a custom shortcut and unrelated toolbars survive updates and save failures',async()=>{
+  const p=fixture().plugin;p.manifest={id:'reader'};
+  const custom={id:'reader:read-toolbar-selection',name:'My shortcut',icon:'mic'};
+  const toolbar={settings:{menuCommands:[],topCommands:[custom],followingCommands:[custom]},
+    async saveSettings(){throw Error('temporary error');}};
+  p.app.plugins={plugins:{'editing-toolbar':toolbar}};
+  const original=toolbar.settings.menuCommands;
+  p.settings.readingFloatingToolbar=true;
+  await assert.rejects(syncEditingToolbar(p), /Editing Toolbar/);
+  assert.equal(toolbar.settings.menuCommands,original);
+  p.settings.readingFloatingToolbar=false;
+  await syncEditingToolbar(p);
+  assert.deepEqual(toolbar.settings.topCommands,[custom]);
+  assert.deepEqual(toolbar.settings.followingCommands,[custom]);
+});

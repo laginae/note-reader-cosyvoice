@@ -59,6 +59,29 @@ test('page reset has explicit ownership including hidden engines and preserves s
   dom.window.close();
 });
 
+test('engine and full reset preserve the strict route privacy preference', () => {
+  for (const strictSpeechRoutes of [true, false]) {
+    for (const page of ['engine', 'all']) {
+      const next = resetPageSettings({ strictSpeechRoutes }, { strictSpeechRoutes: !strictSpeechRoutes }, page);
+      assert.equal(next.strictSpeechRoutes, strictSpeechRoutes);
+    }
+  }
+});
+
+test('engine reset confirmation names the preserved strict endpoint filter', () => {
+  for (const [language, title, note] of [
+    ['english', 'Restore this page defaults', /Strict endpoint filter privacy setting is preserved/],
+    ['chinese', '恢复本页默认设置', /保留 OpenRouter 的“严格筛选端点”隐私设置/],
+  ]) {
+    const { dom, rows, modals } = settingsFixture(language, 'mimo-tts', { strictSpeechRoutes: true });
+    const reset = rows.find(row => row.nameEl.textContent === title && row.settingEl.closest('[data-settings-page="engine"]'));
+    assert.match(reset.descEl.textContent, note);
+    reset.click();
+    assert.match(modals.at(-1).contentEl.textContent, note);
+    dom.window.close();
+  }
+});
+
 test('page reset requires confirmation and cancel leaves settings untouched', async () => {
   const { dom, plugin, rows, modals } = settingsFixture();
   const called = [];

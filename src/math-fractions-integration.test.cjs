@@ -13,7 +13,7 @@ const { preparePdfSelection } = require('./pdf-selection');
 
 test('built Markdown and HTML speech retain original source and highlight ranges for natural fractions', () => {
   const loaded = { exports: {} };
-  new Function('require', 'module', 'exports', fs.readFileSync(__dirname + '/../main.js', 'utf8'))(
+  new Function('require', 'module', 'exports', fs.readFileSync(__dirname + '/../dist/test-entry.cjs', 'utf8'))(
     name => name === 'obsidian' ? new Proxy({}, { get: () => class {} }) : require(name), loaded, loaded.exports);
   const clean = loaded.exports.__test.sanitizeTextForSpeech;
   const raw = String.raw`结果为 $(x-y)/\bar z$。`;

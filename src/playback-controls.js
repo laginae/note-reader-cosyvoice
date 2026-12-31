@@ -1,6 +1,7 @@
 'use strict';
 
 const { floatingStyle, floatingIconTarget, petSettings, bindPetDrag } = require('./cat-button');
+const { workspaceFocus } = require('./workspace-focus');
 const OBSTACLES = '.status-bar,.mobile-navbar,.mobile-toolbar,.mobile-bottom-bar,.note-reader-mobile-dock,.note-reader-native-toolbar,.pdf-toolbar,.view-header,.cozy-mini-panel';
 
 const EXTRAS = {
@@ -207,7 +208,7 @@ class PlaybackControls {
     for (const button of this.buttons) this.paint(button, state);
     let view;
     if (this.plugin.settings.floatingPauseButton === true && state.active) {
-      const active = this.plugin.app.workspace?.activeLeaf?.view;
+      const active = workspaceFocus(this.plugin.app.workspace).view;
       const candidate = active && this.views.includes(active) ? active : this.adapter.activeView?.();
       if (this.views.includes(candidate) && candidate.containerEl.isConnected && candidate.containerEl.ownerDocument.defaultView) view = candidate;
     }

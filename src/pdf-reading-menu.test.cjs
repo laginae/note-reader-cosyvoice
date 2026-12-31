@@ -15,7 +15,7 @@ function fixture() {
   let leaves=[{view}],selection=null;
   const cleanup=[],handlers={},calls=[],notices=[];
   const plugin={settings:{settingsLanguage:'chinese'},app:{workspace:{getLeavesOfType:()=>leaves,
-    on(name,fn){handlers[name]=fn;return fn;},onLayoutReady(fn){fn();}}},register(fn){cleanup.push(fn);},registerEvent(){}};
+    on(name,fn){handlers[name]=fn;return fn;},onLayoutReady(fn){handlers.ready=fn;fn();}}},register(fn){cleanup.push(fn);},registerEvent(){}};
   class Menu {
     constructor(){this.items=[{title:'Copy'}];this.shown=0;}
     addItem(fn){const item={setSection(){return this;},setTitle(v){this.title=v;return this;},setIcon(){return this;},onClick(f){this.click=f;return this;}};fn(item);this.items.push(item);return this;}
@@ -24,12 +24,15 @@ function fixture() {
   const original=Menu.prototype.showAtMouseEvent;
   registerPdfReadingMenu(plugin,Menu,()=>selection,s=>calls.push(s),s=>notices.push(s));
   const open=(target=span,x=427,y=106)=>{const event=new dom.window.MouseEvent('contextmenu',{bubbles:true,clientX:x,clientY:y});target.dispatchEvent(event);const menu=new Menu();menu.showAtMouseEvent(event);return menu;};
-  return {dom,doc,span,root,view,file,plugin,Menu,original,open,calls,notices,
+  return {dom,doc,span,root,view,file,plugin,Menu,original,open,calls,notices,handlers,
     select(v){selection=v;},close(){leaves=[];handlers['layout-change']();},unload(){cleanup.forEach(fn=>fn());}};
 }
 
 test('PDF point menu extends original items and captures a stable word anchor',()=>{
-  const f=fixture(),menu=f.open();
+  const f=fixture();
+  assert.equal(f.Menu.prototype.showAtMouseEvent,f.original);
+  const menu=f.open();
+  assert.equal(f.Menu.prototype.showAtMouseEvent,f.original);
   assert.deepEqual(menu.items.map(i=>i.title),['Copy','从此处开始朗读']);
   menu.items[1].click();
   assert.equal(f.calls[0].context.selectedText,'sentence.');
@@ -89,6 +92,106 @@ test('unload restores menu hooks without removing another extension',()=>{
   function later(...args){return ours.apply(this,args);}
   g.Menu.prototype.showAtMouseEvent=later;g.unload();assert.equal(g.Menu.prototype.showAtMouseEvent,later);
   assert.equal(g.open().items.length,1);g.dom.window.close();
+});
+test('menu augmentation failure never cancels the native menu or changes its receiver, arguments or result', t => {
+  const f = fixture();
+  t.after(() => { f.unload(); f.dom.window.close(); });
+  const event = new f.dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+  f.select({ selectedText: 'Test', selectionLayout: [{}] });
+  let bubbled = 0;
+  f.doc.addEventListener('contextmenu', () => bubbled++);
+  assert.ok(f.span.dispatchEvent(event));
+  const menu = new f.Menu();
+  menu.addItem = () => { throw new Error('Other menu implementation'); };
+  assert.equal(menu.showAtMouseEvent(event), 'shown');
+  assert.equal(menu.shown, 1);
+  assert.equal(bubbled, 1);
+  assert.equal(event.defaultPrevented, false);
+  assert.equal(f.calls.length, 0);
+});
+
+test('read-only menus remain untouched and inherited methods are restored exactly', () => {
+  class Host {
+    showAtMouseEvent(...args) { return [this, ...args]; }
+  }
+  class Fixed extends Host {}
+  Object.freeze(Fixed.prototype);
+  const plugin = { app: { workspace: { getLeavesOfType: () => [], on() {} } }, registerEvent() {},
+    register(fn) { cleanup.push(fn); } };
+  const cleanup = [];
+  registerPdfReadingMenu(plugin, Fixed);
+  assert.equal(Fixed.prototype.showAtMouseEvent, Host.prototype.showAtMouseEvent);
+  assert.equal(cleanup.length, 0);
+  class Child extends Host {}
+  registerPdfReadingMenu(plugin, Child);
+  const menu = new Child(), event = {}, other = {};
+  assert.deepEqual(menu.showAtMouseEvent(event, other), [menu, event, other]);
+  assert.deepEqual(menu.showAtMouseEvent(), [menu]);
+  cleanup.forEach(fn => fn());
+  assert.equal(Object.hasOwn(Child.prototype, 'showAtMouseEvent'), false);
+});
+
+test('window close, late layout callbacks and unload cannot reactivate PDF menu actions', t => {
+  const f = fixture();
+  t.after(() => { f.unload(); f.dom.window.close(); });
+  const menu = f.open();
+  f.handlers['window-close'](null, f.dom.window);
+  f.handlers['layout-change']();
+  assert.equal(f.open().items.length, 1);
+  menu.items[1].click();
+  assert.equal(f.calls.length, 0);
+  const before = f.notices.length;
+  f.unload();
+  let reattached = false;
+  const add = f.doc.addEventListener;
+  f.doc.addEventListener = function (type, ...args) {
+    if (type === 'contextmenu') reattached = true;
+    return add.call(this, type, ...args);
+  };
+  f.handlers['layout-change']();
+  f.handlers['window-open'](null, f.dom.window);
+  menu.items[1].click();
+  assert.equal(reattached, false);
+  assert.equal(f.notices.length, before);
+  assert.equal(f.calls.length, 0);
+});
+test('PDF popout receives only its own event and moving the DOM invalidates old menu actions', t => {
+  const f = fixture(), pop = new JSDOM('<aside>Other panel</aside>').window;
+  t.after(() => { f.unload(); pop.close(); f.dom.window.close(); });
+  f.select({ selectedText: 'Example', selectionLayout: [{}] });
+  const old = f.open();
+  pop.document.body.append(f.root);
+  f.handlers['window-open'](null, pop);
+  f.handlers['layout-change']();
+  old.items[1].click();
+  assert.equal(f.calls.length, 0);
+  const event = new pop.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+  f.span.dispatchEvent(event);
+  const menu = new f.Menu();
+  menu.showAtMouseEvent(event);
+  assert.equal(menu.items.length, 3);
+  menu.items[2].click();
+  assert.equal(f.calls.length, 1);
+  const second = new f.Menu();
+  second.showAtMouseEvent(event);
+  assert.equal(second.items.length, 1);
+  const range = pop.document.createRange();
+  range.setStart(pop.document.querySelector('aside').firstChild, 0);
+  range.setEnd(f.span.firstChild, 2);
+  pop.getSelection().addRange(range);
+  assert.equal(f.open(f.root.querySelector('canvas')).items.length, 1);
+  f.unload();
+  let reattached = false;
+  const add = pop.document.addEventListener;
+  pop.document.addEventListener = function (type, ...args) {
+    if (type === 'contextmenu') reattached = true;
+    return add.call(this, type, ...args);
+  };
+  f.handlers.ready();
+  f.handlers['layout-change']();
+  assert.equal(reattached, false);
+  menu.items[1].click();
+  assert.equal(f.calls.length, 1);
 });
 test('sentence alignment spans wrapped lines but never rewinds into the other column',()=>{
   const page='Left column has no terminator Right sentence wraps across a line. Another sentence.';

@@ -18,7 +18,7 @@ class VoiceMenu {
   addSeparator() {}
   showAtPosition() {}
 }
-new Function('require', 'module', 'exports', fs.readFileSync(`${__dirname}/../main.js`, 'utf8'))(
+new Function('require', 'module', 'exports', fs.readFileSync(`${__dirname}/../dist/test-entry.cjs`, 'utf8'))(
   name => name === 'obsidian' ? {
     Menu: VoiceMenu,
     ...Object.fromEntries(['ItemView', 'MarkdownView', 'Modal', 'Plugin', 'PluginSettingTab', 'Notice', 'Setting'].map(key => [key, class {}])),

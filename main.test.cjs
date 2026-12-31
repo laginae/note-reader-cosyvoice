@@ -35,7 +35,10 @@ Module._load = function loadWithObsidianMock(request, parent, isMain) {
 };
 
 try {
-  const pluginModule = require('./main');
+  const shipped = require('./main');
+  assert.deepStrictEqual(Object.keys(shipped), ['default']);
+  assert.strictEqual(Object.getPrototypeOf(shipped.default.prototype), MockPlugin.prototype);
+  const pluginModule = require('./dist/test-entry.cjs');
   assert.equal(pluginModule.__test.sanitizeLatexForSpeech('Read \\tau, \\chi and \\varphi.'), 'Read tau, chi and phi.');
   const progressProbe = {
     activeSession: { chunks: ['a', 'b', 'c', 'd'] },

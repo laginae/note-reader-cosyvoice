@@ -1,8 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { buildSystemSpeechCommand, getSystemVoiceKey, normalizeSystemVoice, parseSystemVoices,
   runSystemSpeechCommand, synthesizeSystemSpeech, startSystemNarrator } = require('./system-tts');
@@ -42,6 +40,20 @@ test('Windows command uses fixed code, trusted executable and process-local data
   assert.match(script, /synth.SpeakProgress \+= handler/);
   assert.equal(script.includes('e.Text'), false);
   assert.equal(command.args.at(-1), buildSystemSpeechCommand({ ...options, voice: 'Another voice' }).args.at(-1));
+});
+
+test('one-shot Windows commands reject device and aliased input/output paths before spawn', () => {
+  const options = { platform: 'win32', inputPath: 'C:\\Test\\in.txt', outputPath: 'C:\\Test\\out.wav' };
+  for (const file of ['\\\\.\\C:\\Test\\out.wav', '//./pipe/example', '\\\\?\\UNC\\host\\share\\voice.wav',
+    'C:\\Test\\COM1.wav', 'C:\\Test\\out.wav.', 'C:\\Test\\out.wav ', 'C:\\Test\\out.wav:stream', 'relative.wav']) {
+    for (const field of ['inputPath', 'outputPath']) {
+      assert.throws(() => buildSystemSpeechCommand({ ...options, [field]: file }), { code: 'SYSTEM_TTS_COMMAND' });
+    }
+  }
+  assert.throws(() => buildSystemSpeechCommand({ ...options, outputPath: 'c:/test/./IN.txt' }), { code: 'SYSTEM_TTS_COMMAND' });
+  const list = buildSystemSpeechCommand({ platform: 'win32', action: 'list', systemRoot: '\\\\.\\D:\\Win' });
+  assert.equal(list.executable, 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
+  assert.equal(list.env.NOTE_READER_SYSTEM_OUTPUT, '');
 });
 
 test('macOS command passes voice and filenames as separate arguments and produces fixed PCM WAV', () => {
@@ -109,24 +121,50 @@ test('timeout, excessive output and process failure are bounded and do not expos
   }
 });
 
+test('one-shot timeout and pipe failures detach orphan handles and ignore late events', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const source of ['timeout', 'stdout', 'stderr']) {
+    const child = fakeChild();
+    const released = [];
+    child.stdout.destroy = () => { released.push('stdout'); throw new Error('already gone'); };
+    child.stderr.destroy = () => released.push('stderr');
+    child.unref = () => released.push('child');
+    child.kill = () => { child.kills++; throw new Error('fictional failure'); };
+    const result = runSystemSpeechCommand({ args: [], env: {} }, { spawnImpl: () => child, timeoutMs: 5 });
+    if (source === 'timeout') t.mock.timers.tick(5);
+    else child[source].emit('error', new Error('fictional pipe error'));
+    t.mock.timers.tick(1000);
+    await assert.rejects(result, { code: source === 'timeout' ? 'SYSTEM_TTS_TIMEOUT' : 'SYSTEM_TTS_COMMAND' });
+    assert.equal(child.kills, 1);
+    assert.deepEqual(released, ['stdout', 'stderr', 'child']);
+    assert.equal(child.listenerCount('close'), 0);
+    assert.equal(child.stdout.listenerCount('data'), 0);
+    assert.equal(child.stderr.listenerCount('data'), 0);
+    child.stderr.emit('error', new Error('late failure'));
+    child.emit('close', 0);
+  }
+});
+
 test('unavailable explicit voices and empty catalogs never start synthesis or silently select a fallback', async () => {
   const spawnImpl = () => assert.fail('Must not spawn');
   await assert.rejects(synthesizeSystemSpeech({ platform: 'win32', voices: [], spawnImpl }), { code: 'SYSTEM_TTS_VOICES' });
   await assert.rejects(synthesizeSystemSpeech({ platform: 'win32', voice: 'missing', voices: [{ id: 'installed' }], spawnImpl }), { code: 'SYSTEM_TTS_VOICE' });
 });
 
-test('native output is validated before playback/export, including truncation and incompatible formats', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'note-reader-system-test-'));
-  const outputPath = path.join(dir, 'sample.wav');
-  try {
-    for (const bytes of [wave(), wave(22050), wave().subarray(0, 47)]) {
-      fs.writeFileSync(outputPath, bytes);
-      const options = { platform: 'win32', voices: [{ id: 'installed' }], outputPath, inputPath: 'synthetic.txt',
-        spawnImpl: () => { const child = fakeChild(); queueMicrotask(() => child.emit('close', 0)); return child; } };
-      if (bytes.length === 48 && bytes.readUInt32LE(24) === 16000) await synthesizeSystemSpeech(options);
-      else await assert.rejects(synthesizeSystemSpeech(options), { code: 'SYSTEM_TTS_AUDIO' });
-    }
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+test('native output is validated before playback/export, including truncation and incompatible formats', async t => {
+  const options = { platform: 'win32', voices: [{ id: 'installed' }],
+    outputPath: 'C:\\Test\\sample.wav', inputPath: 'C:\\Test\\synthetic.txt',
+    spawnImpl: () => { const child = fakeChild(); queueMicrotask(() => child.emit('close', 0)); return child; } };
+  let bytes = wave();
+  t.mock.method(fs.promises, 'readFile', async file => {
+    assert.equal(file, options.outputPath);
+    return bytes;
+  });
+  await synthesizeSystemSpeech(options);
+  for (const invalid of [wave(22050), wave().subarray(0, 47)]) {
+    bytes = invalid;
+    await assert.rejects(synthesizeSystemSpeech(options), { code: 'SYSTEM_TTS_AUDIO' });
+  }
 });
 
 test('Narrator launch uses only the trusted built-in executable, never shell interpolation or global process termination', async () => {

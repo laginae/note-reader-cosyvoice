@@ -6,7 +6,7 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
 const { DeviceAudioCache } = require('./device-audio-cache');
 const { planSpeechParts } = require('./speech-parts');
 const { cachedAudioCheckpoint, normalizeReadingPosition, splitResumedChunks } = require('./reading-position');
-const bundled = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+const bundled = fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8');
 
 const chapter = 'The first sentence is long enough to stand on its own. The second sentence marks the part that was playing before the break. The final sentence keeps the reading going.';
 const before = 'A short introduction.';
@@ -43,6 +43,7 @@ async function fixture(t, { duration = 30 } = {}) {
   p.renderReaderViews = () => {};
   p.activateControlView = async () => {};
   p.saveSettings = async () => {};
+  p.saveData = async () => {};
   p.getCurrentReadableFile = () => file;
   p.getActiveMarkdownView = () => ({ file, editor: { getValue: () => `${before}\n\n${chapter}` } });
   const config = { engineLabel: 'Test engine', speechEngine: 'mimo-tts', prefetchChunks: 0, chunkLimits: [45, 380] };
@@ -52,7 +53,7 @@ async function fixture(t, { duration = 30 } = {}) {
     synth.push({ text, index, part });
     const outputPath = path.join(dir, `audio-${synth.length}.wav`);
     session.files.push(outputPath);
-    await fs.promises.writeFile(outputPath, Buffer.from('synthetic bytes for test audio'));
+    await fs.promises.writeFile(outputPath, require('./test-helpers/sample-wave.cjs')());
     return { outputPath, url: 'app://test/audio-' + synth.length, sentenceCues: [] };
   };
   const old = p.activeSession = p.createSpeechSession([before, chapter], 'Public example', config, { file, sourceKind: 'markdown' });

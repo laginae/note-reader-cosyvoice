@@ -4,7 +4,7 @@ const keys = { markdown: 'readingFollow', pdf: 'pdfReadingFollow', html: 'webRea
 function kindFor(plugin, view) {
   if (!view) return plugin.activeSession?.sourceKind;
   return { markdown: 'markdown', pdf: 'pdf', 'html-view': 'html', webviewer: 'web' }[view.getViewType?.()]
-    || ({ md: 'markdown', pdf: 'pdf', html: 'html', htm: 'html' }[view.file?.extension]);
+    || ({ md: 'markdown', markdown: 'markdown', pdf: 'pdf', html: 'html', htm: 'html' }[String(view.file?.extension || '').toLowerCase()]);
 }
 function followSession(plugin, kind) {
   const session = plugin.activeSession;
@@ -33,6 +33,8 @@ function resetFollowPause(plugin, kind) {
   const session = followSession(plugin, kind);
   if (session) session.followPaused = false;
   plugin.followRevision = (plugin.followRevision || 0) + 1;
+  if (kind === 'pdf') plugin.pdfHighlights?.resetFollowing?.();
+  if (kind === 'web' || kind === 'html') plugin.htmlHighlights?.resetFollowing?.();
   if (kind === 'markdown') {
     plugin.noteHighlights?.resetFollowing();
     for (const view of plugin.documentViews || []) { view.manualScroll = false; view.lastHighlight = ''; }

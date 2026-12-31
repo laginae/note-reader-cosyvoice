@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const loaded={exports:{}};let pdf;
-new Function('require','module','exports',fs.readFileSync(`${__dirname}/../main.js`,'utf8'))(
+new Function('require','module','exports',fs.readFileSync(`${__dirname}/../dist/test-entry.cjs`,'utf8'))(
   name=>name==='obsidian'?{Plugin:class{},ItemView:class{},Modal:class{},PluginSettingTab:class{},Setting:class{},Notice:class{},
     loadPdfJs:async()=>({getDocument:()=>({promise:Promise.resolve(pdf)})})}:require(name),loaded,loaded.exports);
 

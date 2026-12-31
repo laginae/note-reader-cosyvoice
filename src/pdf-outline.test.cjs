@@ -5,6 +5,22 @@ const { PDFDocument, PDFName, PDFHexString, PDFDict, PDFArray } = require('pdf-l
 const { writePdfBookmarks, pageFingerprint } = require('./pdf-bookmarks');
 const key = PDFName.of;
 
+test('bad bookmark destinations preserve siblings and compact typography supports reinference',async()=>{
+  const pdf={numPages:1,getPage:async()=>({getViewport:()=>({width:600,height:800,viewBox:[30,100,630,900]}),
+    getTextContent:async()=>({items:['1. Methods','Sample paragraph.'].map((str,i)=>({str,width:120,height:i?10:12,
+      transform:[10,0,0,10,55,700-i*20]})),styles:{}})}),
+    getOutline:async()=>[null,{title:'Bad',dest:'missing',items:[{title:'Methods',dest:[0,{name:'Fit'}]}]},
+      {title:'   ',dest:[0]},{title:'Out',dest:[8]},{title:'Later',dest:[0,{name:'XYZ'},55,680]}],
+    getDestination:async()=>{throw Error('invalid')}};
+  const {entries,pages}=await scanPdfOutline(pdf);
+  assert.deepEqual(entries.map(e=>e.title),['1. Methods','Later']);
+  assert.deepEqual([entries[0].x,entries[0].y],[30,900]);
+  assert.ok(!('items' in pages[0]) && !('styles' in pages[0]));
+  assert.equal(inferOutline(pages)[0].title,'1. Methods');
+  pdf.getOutline=async()=>{throw Error('invalid')};
+  assert.equal((await scanPdfOutline(pdf)).entries[0].inferred,true);
+});
+
 test('inferred headings filter captions, repeated headers and equation numbers', () => {
   const texts = ['Journal 2026', '1. Introduction', '1.2. Methods', 'Table 1. Results', '(12)', 'Ordinary sentence.', 'References'];
   const pages = [1,2].map(number => ({ number, height: 800, bodyHeight: 10, items: [], styles: {},

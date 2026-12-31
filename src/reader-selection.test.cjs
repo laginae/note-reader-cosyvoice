@@ -33,3 +33,23 @@ test('outline sections include nested headings and stop at the next peer or pare
   assert.notEqual(sections[1].from, sections[3].from);
   assert.deepEqual(outlineSections('Changed document.', [make('Main', 1, 0)]), []);
 });
+
+test('hidden cached headings cannot truncate a section or expose an inline comment', () => {
+  const text = ['---', '# Hidden', 'title: OMIT', '---', '# One', '\u{1F600}', '%%', '# Hidden', '%%',
+    '<!--', '# Hidden', '-->', '~~~', '# Hidden', '~~~', '## Child <!-- OMIT --> OK', 'Tail', '# Two'].join('\r\n');
+  const cached = [...text.matchAll(/^(#+) (.+)$/gm)].map(m => ({
+    heading: m[2], level: m[1].length,
+    position: { start: { offset: m.index }, end: { offset: m.index + m[0].length } },
+  }));
+  const sections = outlineSections(text, cached);
+  assert.deepEqual(sections.map(e => e.title), ['One', 'Child OK', 'Two']);
+  assert.equal(sections[0].from, text.indexOf('# One'));
+  assert.equal(sections[0].to, text.indexOf('# Two'));
+  assert.equal(sections[1].to, text.indexOf('# Two'));
+  const block = '---\n# OMIT\n---\n# Visible';
+  const headings = ['OMIT', 'Visible'].map(heading => {
+    const offset = block.indexOf('# ' + heading);
+    return { heading, level: 1, position: { start: { offset }, end: { offset: offset + heading.length + 2 } } };
+  });
+  assert.deepEqual(outlineSections(block, headings).map(e => e.title), ['Visible']);
+});

@@ -34,4 +34,16 @@ function loopbackLookup(hostname, options, callback, lookup = require('dns').loo
   });
 }
 
-module.exports = { LOCAL_SPEECH_PROVIDER, isLoopbackAddress, isLoopbackHostname, localSpeechUrl, loopbackLookup };
+function publicSpeechLookup(hostname, options, callback, lookup = require('dns').lookup) {
+  const { isLocalAddress } = require('@laginae/note-reader-core/speech-safety');
+  lookup(hostname, { ...options, all: true }, (error, addresses) => {
+    if (error) return callback(error);
+    if (!addresses.length || addresses.some(item => isLocalAddress(item.address))) {
+      return callback(new Error('A public speech endpoint resolved to a non-public address.'));
+    }
+    if (options.all) callback(null, addresses);
+    else callback(null, addresses[0].address, addresses[0].family);
+  });
+}
+
+module.exports = { LOCAL_SPEECH_PROVIDER, isLoopbackAddress, isLoopbackHostname, localSpeechUrl, loopbackLookup, publicSpeechLookup };

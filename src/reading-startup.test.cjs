@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const loaded = { exports: {} };
 let hostPlatform = process.platform, obsidianLocale, legacyLocale;
-new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8'))(
+new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8'))(
   name => name === 'obsidian' ? { Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {}, Notice: class {},
     getLanguage:()=>obsidianLocale,moment:{locale:()=>legacyLocale} }
     : name === 'os' ? {...require('os'),platform:()=>hostPlatform} : require(name), loaded, loaded.exports);

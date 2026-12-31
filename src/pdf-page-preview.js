@@ -29,7 +29,7 @@ async function readPdfPagePreview(plugin, request, extraction, isCurrent) {
       const raw=require('./pdf-selection').preparePdfSelection({selectionLayout:[page]},settings,changes=>{
         if (rows.length<80) rows.push(...reviewRows(changes));
       });
-      const part=applyTerms(plugin.prepareHtmlSpeechText(raw.slice(0,MAX_INPUT_CHARS)),settings);
+      const part=applyTerms(plugin.preparePdfPageSpeechText(raw.slice(0,MAX_INPUT_CHARS),settings),settings);
       body+=(body?'\n\n':'')+part;
       if (body.length>MAX_PREVIEW_CHARS || raw.length>MAX_INPUT_CHARS) truncated=true;
     }

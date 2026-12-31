@@ -28,9 +28,15 @@ test('custom model and voice controls open advanced options; consent remains nex
   try {
     const custom = rows.find(r => r.nameEl.textContent === 'OpenRouter TTS 模型');
     assert.equal(custom.settingEl.closest('details').open, false);
-    const presets = rows.find(r => r.controlEl.querySelector('option[value="__custom__"]'));
-    await presets.change('__custom__');
+    const [models, voices] = rows.filter(r => r.controlEl.querySelector('option[value="__custom__"]'));
+    await models.change('__custom__');
     assert.equal(custom.settingEl.closest('details').open, true);
+    assert.equal(doc.activeElement, custom.controlEl.querySelector('input'));
+    custom.settingEl.closest('details').open = false;
+    await voices.change('__custom__');
+    const voice = rows.find(r => r.nameEl.textContent === 'OpenRouter TTS 音色');
+    assert.equal(voice.settingEl.closest('details').open, true);
+    assert.equal(doc.activeElement, voice.controlEl.querySelector('input'));
     const preview = doc.querySelector('.reader-setup-preview');
     assert.match(preview.previousElementSibling.textContent, /允许 OpenRouter/);
     assert.equal(doc.querySelectorAll('.reader-setup-preview').length, 1);

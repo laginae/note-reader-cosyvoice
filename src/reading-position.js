@@ -43,29 +43,16 @@ function withAudioPosition(normalized, value) {
   return normalized;
 }
 
-// The pinned core validates text-document anchors as Markdown; preserve HTML's local kind.
 function normalizeReadingPosition(value, filePath = '') {
-  const normalized = core.normalizeReadingPosition(
-    value && value.kind === 'html' ? { ...value, kind: 'markdown' } : value, filePath
-  );
-  if (normalized && value.kind === 'html') normalized.kind = 'html';
+  const normalized = core.normalizeReadingPosition(value, filePath);
   return normalized ? withAudioPosition(normalized, value) : null;
 }
 
 function normalizeReadingPositions(value, maxEntries) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-  const htmlPaths = new Set(Object.entries(source)
-    .filter(([, entry]) => entry && entry.kind === 'html')
-    .map(([key]) => String(key).trim().slice(0, 1024)));
-  const adapted = Object.fromEntries(Object.entries(source).map(([key, entry]) => [key,
-    entry && entry.kind === 'html' ? { ...entry, kind: 'markdown' } : entry,
-  ]));
-  const normalized = core.normalizeReadingPositions(adapted, maxEntries);
-  for (const [key, entry] of Object.entries(normalized)) {
-    if (htmlPaths.has(key)) entry.kind = 'html';
-    const original = Object.entries(source).find(([path]) => path.trim().slice(0, 1024) === key)?.[1];
-    withAudioPosition(entry, original);
-  }
+  const original = new Map(Object.entries(source).map(([key, item]) => [key.trim().slice(0, 1024), item]));
+  const normalized = core.normalizeReadingPositions(source, maxEntries);
+  for (const [key, entry] of Object.entries(normalized)) withAudioPosition(entry, original.get(key));
   return normalized;
 }
 

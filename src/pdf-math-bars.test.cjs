@@ -9,6 +9,11 @@ const OPS={constructPath:91,fill:22,eoFill:23,rectangle:19,save:10,restore:11,tr
 const rect=(x,y,w=6,h=.5,paint=OPS.fill)=>[paint,[Float32Array.of(0,x,y,1,x+w,y,1,x+w,y+h,1,x,y+h,4)],[x,y,x+w,y+h]];
 const list=(...args)=>({fnArray:args.map(()=>OPS.constructPath),argsArray:args});
 const options={academicMathMode:'smart',academicMathStyle:'concise',mathReadingLanguage:'english'};
+test('reflected thin fill marks only the glyph below its normalized rectangle',()=>{
+  const variable=item('𝑉',40,400);
+  const drawing={fnArray:[10,12,91,11],argsArray:[null,[1,0,0,-1,40,409],rect(0,0,6,1),null]};
+  assert.deepEqual(pdfBarOffsets([variable],drawing,OPS).get(variable),[0]);
+});
 function full(items,drawing,settings=options) {
   const layout=extractPdfTextLayout(items,{viewport}), marks=pdfBarOffsets(items,drawing,OPS);
   return applyPdfMathChanges(layout.text,pdfMathChanges(layout,items,settings,{},new Set(),marks));
@@ -40,6 +45,16 @@ test('only a measured overbar decorates its own glyph; inclusive and strict comp
   assert.match(speech,/V bar here/);assert.match(speech,/V when 0 less than V less than or equal to V bar/);
   assert.equal((speech.match(/bar/g)||[]).length,2);
   assert.deepEqual(pdfBarOffsets(items,{fnArray:[91,22],argsArray:[[[19],[55,478,6,.5]],null]},OPS).get(first),[0]);
+});
+test('packed curves never mark a glyph or hide a later straight overbar',()=>{
+  const left=item('𝑣',40,400),right=item('𝑣',80,400);
+  const first=rect(40,408)[1][0].slice(0,-1), last=rect(80,408)[1][0];
+  for (const curve of [[3,0,1,2,3],[2,0,1,2,3,4,0]]) {
+    const path=Float32Array.of(...first,...curve,4,...last);
+    const marks=pdfBarOffsets([left,right],list([OPS.fill,[path]]),OPS);
+    assert.equal(marks.has(left),false);
+    assert.deepEqual(marks.get(right),[0]);
+  }
 });
 test('fraction rules, underlines, clipping boxes, transformed drawings and text in real scripts are not overbars',()=>{
   const v=item('𝑣',40,400),num=item('2',40,411,5,'body'), plain=item('v',70,400,6,'body');

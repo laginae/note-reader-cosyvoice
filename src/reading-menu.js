@@ -1,7 +1,8 @@
 'use strict';
 
 function registerReadingMenu(plugin, read, notify) {
-  plugin.addCommand?.({ id: 'read-toolbar-selection', name: 'Read selected text (floating toolbar)', icon: 'volume-2',
+  if (typeof plugin.addCommand === 'function') require('./command-language').localizedCommands(plugin, require('./i18n').translate)(
+    '朗读选中文字（悬浮工具栏）', { id: 'read-toolbar-selection', name: 'Read selected text (floating toolbar)', icon: 'volume-2',
     editorCallback(editor, view) {
       if (!view?.file || !['md', 'markdown'].includes(String(view.file.extension).toLowerCase())) return;
       const sourceText = editor.getValue(), start = editor.posToOffset(editor.getCursor('from'));
@@ -12,7 +13,6 @@ function registerReadingMenu(plugin, read, notify) {
       const selection = plugin.settings.readingFloatingAction !== 'from-selection';
       return read({ file: view.file, sourceText, start, text: sourceText.slice(start,selection ? end : undefined), selection });
     } });
-  plugin.app.workspace.onLayoutReady?.(() => { void syncEditingToolbar(plugin).catch(() => notify('Unable to update Editing Toolbar.')); });
   plugin.registerEvent(plugin.app.workspace.on('editor-menu', (menu, editor, view) => {
     if (plugin.settings.readingContextMenu === false) return;
     const file = view?.file;
@@ -52,29 +52,31 @@ async function syncEditingToolbar(plugin) {
   const name = plugin.settings.settingsLanguage === 'chinese'
     ? (from ? '从选中位置开始朗读' : '朗读选中内容')
     : (from ? 'Read from selection' : 'Read selected text');
-  let changed = false;
-  for (const key of ['menuCommands', 'followingCommands', 'topCommands', 'fixedCommands', 'mobileCommands']) {
+  // Only explicit user actions call this adapter. Leave custom placements,
+  // non-floating toolbars and other commands exactly as the user arranged them.
+  const enabled = plugin.settings.readingFloatingToolbar === true;
+  const changes = [];
+  for (const key of enabled ? [activeKey] : ['menuCommands', 'followingCommands']) {
     const entries = toolbar.settings[key];
     if (!Array.isArray(entries)) continue;
-    const desired = plugin.settings.readingFloatingToolbar === true && key === activeKey;
-    if (!desired) {
-      const kept = entries.filter(entry => entry.id !== id);
-      if (kept.length !== entries.length) { toolbar.settings[key] = kept; changed = true; }
-    } else if (!entries.some(entry => entry.id === id)) {
-      const at = entries.findIndex(entry => entry.id === 'editing-toolbar:ai-tools');
-      entries.splice(at < 0 ? 0 : at + 1, 0, { id, name, icon: 'lucide-volume-2' });
-      changed = true;
-    } else {
-      const entry = entries.find(entry => entry.id === id);
-      if (entry.name !== name) { entry.name = name; changed = true; }
-    }
+    const next = require('@laginae/note-reader-core/toolbar-entry').updateEntry(entries, {id,name,enabled});
+    if (next !== entries) changes.push({ key, entries, next });
   }
-  if (changed) { await toolbar.saveSettings(); toolbar.clearToolbarCache?.(); }
+  if (!changes.length) return;
+  const target = toolbar.settings;
+  try {
+    for (const { key, next } of changes) target[key] = next;
+    await toolbar.saveSettings();
+  } catch {
+    for (const { key, entries, next } of changes) if (target[key] === next) target[key] = entries;
+    throw new Error('Could not save the Editing Toolbar shortcut. / 无法保存 Editing Toolbar 朗读快捷入口。');
+  }
+  toolbar.clearToolbarCache?.();
 }
 
 function addReadingMenuSettings(container, plugin, Setting) {
   const zh = plugin.settings.settingsLanguage === 'chinese';
-  container.createEl('h3', { cls: 'cozy-reader-settings-heading', text: zh ? '朗读快捷入口' : 'Reading shortcuts' });
+  require('./settings-heading').settingsHeading(container, Setting, zh ? '朗读快捷入口' : 'Reading shortcuts');
   require('./playback-controls').addFloatingPauseSetting(container, plugin, Setting);
   new Setting(container).setName(zh ? '显示朗读右键菜单' : 'Reading context menu')
     .setDesc(zh ? '在 Markdown 编辑器和 PDF 右键菜单中显示从此处朗读和朗读选中内容。' : 'Show read-from-here and selection actions in Markdown editor and PDF context menus.')
@@ -83,6 +85,27 @@ function addReadingMenuSettings(container, plugin, Setting) {
     }));
   const installed = Boolean(plugin.app.plugins?.plugins?.['editing-toolbar']);
   let actionControl, actionSetting;
+  const setShortcut = async (key, value, control) => {
+    const previous = plugin.settings[key];
+    if (value === previous) return;
+    plugin.settings[key] = value;
+    control.setDisabled?.(true);
+    try {
+      await plugin.saveSettings();
+      await syncEditingToolbar(plugin);
+    } catch {
+      if (plugin.settings[key] === value) {
+        plugin.settings[key] = previous;
+        control.setValue(previous);
+        await plugin.saveSettings().catch(() => {});
+      }
+      const { Notice } = require('obsidian');
+      new Notice(zh ? '无法更新 Editing Toolbar。仍可通过命令朗读选中文字。' : 'Could not update Editing Toolbar. The selection command remains available.');
+    } finally {
+      control.setDisabled?.(false);
+      updateAction();
+    }
+  };
   const updateAction = () => {
     const enabled = installed && plugin.settings.readingFloatingToolbar === true;
     actionControl?.setDisabled(!enabled);
@@ -91,7 +114,7 @@ function addReadingMenuSettings(container, plugin, Setting) {
   new Setting(container).setName(zh ? '悬浮工具栏朗读图标' : 'Floating toolbar reading icon')
     .setDesc(zh ? '需启用 Editing Toolbar。关闭只移除本插件的专用图标。重新选中文字后刷新。' : 'Requires Editing Toolbar. Disabling removes only this plugin\'s dedicated icon. Reselect text to refresh.')
     .addToggle(toggle => toggle.setValue(plugin.settings.readingFloatingToolbar === true).setDisabled(!installed).onChange(async value => {
-      plugin.settings.readingFloatingToolbar = value; updateAction(); await plugin.saveSettings();
+      await setShortcut('readingFloatingToolbar', value, toggle);
     }));
   actionSetting = new Setting(container).setName(zh ? '悬浮图标默认动作' : 'Floating icon action')
     .setDesc(zh ? '仅在选中文字时执行，不会在没有选区时自动朗读。' : 'Requires selected text; never starts without a selection.')
@@ -100,7 +123,7 @@ function addReadingMenuSettings(container, plugin, Setting) {
       .addOption('from-selection', zh ? '从选中位置开始朗读' : 'Read from selection')
       .setValue(plugin.settings.readingFloatingAction === 'from-selection' ? 'from-selection' : 'selection')
       .setDisabled(!installed || plugin.settings.readingFloatingToolbar !== true)
-      .onChange(async value => { plugin.settings.readingFloatingAction = value; await plugin.saveSettings(); }); });
+      .onChange(value => setShortcut('readingFloatingAction', value, dropdown)); });
   actionSetting.settingEl.addClass('cozy-reader-conditional'); updateAction();
 }
 

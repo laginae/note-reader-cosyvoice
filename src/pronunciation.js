@@ -1,6 +1,7 @@
 'use strict';
 
 const { parseTerms } = require('./speech-options');
+const { workspaceFocus } = require('./workspace-focus');
 
 function selectedTerm(value) {
   const term = String(value || '').trim();
@@ -38,7 +39,7 @@ function menuTerm(menu, plugin, text, valid, notify) {
 function registerPronunciation(plugin, Modal, Notice) {
   plugin.editPronunciation = value => {
     const t = (en,zh) => plugin.settings.settingsLanguage === 'chinese' ? zh : en;
-    const view = plugin.app.workspace.activeLeaf?.view;
+    const view = workspaceFocus(plugin.app.workspace).view;
     let raw = value;
     if (raw == null) {
       const doc = view?.contentEl?.ownerDocument;
@@ -96,8 +97,8 @@ function registerPronunciation(plugin, Modal, Notice) {
     }
     new TermModal(plugin.app).open();
   };
-  plugin.addCommand({id:'set-selection-pronunciation',name:plugin.settings.settingsLanguage==='chinese'
-    ? '设置选中文字的读音' : 'Set pronunciation for selection', callback:()=>plugin.editPronunciation()});
+  require('./command-language').localizedCommands(plugin, require('./i18n').translate)('设置选中文字的读音', {
+    id: 'set-selection-pronunciation', name: 'Set pronunciation for selection', callback:()=>plugin.editPronunciation()});
 }
 
 module.exports = {selectedTerm, mergeTerm, registerPronunciation, menuTerm};

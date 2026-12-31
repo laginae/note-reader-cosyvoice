@@ -174,7 +174,7 @@ function findElementByAriaLabel(root, label) {
 }
 
 const allowedBuiltins = new Set(['crypto', 'fs', 'https', 'os', 'path', 'child_process', 'url', 'process']);
-const mainPath = path.join(__dirname, 'main.js');
+const mainPath = path.join(__dirname, 'dist/test-entry.cjs');
 const code = fs.readFileSync(mainPath, 'utf8');
 const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, 'manifest.json'), 'utf8'));
 const moduleObject = { exports: {} };
@@ -287,7 +287,7 @@ assert.deepStrictEqual(moduleObject.exports.__test.createReaderState(), {
   currentText: '',
   error: '',
   isPaused: false,
-  label: 'CosyVoice idle',
+  label: 'CozyCat Read Aloud idle',
   canSeek: false,
   phase: 'idle',
   preparationStatus: '',
@@ -380,6 +380,7 @@ assert.deepStrictEqual(moduleObject.exports.__test.createDefaultSettings(), {
   smartQuickStart: true,
   rapidQuickStart: false,
   naturalPauses: false,
+  volumeLeveling: false,
   resumeRewindSeconds: 0,
   diagnosticLogging: false,
   edgeTtsConsent: false,
@@ -392,12 +393,12 @@ assert.deepStrictEqual(moduleObject.exports.__test.createDefaultSettings(), {
   speechTerms: '',
   openRouterCredentialSource: 'obsidian-secret',
   openRouterKeyPath: '',
-  openRouterModel: 'fish-audio/s2.1-pro',
+  openRouterModel: 'hexgrad/kokoro-82m',
   openRouterSecretName: '',
-  openRouterVoice: '7fe3682ee0e44dc88d1b12000cc15268',
+  openRouterVoice: 'bf_emma',
   settingsLanguage: 'english',
   scriptPath: '',
-  speechEngine: 'local-cosyvoice',
+  speechEngine: ['win32','darwin'].includes(require('node:os').platform()) ? 'system-tts' : 'unconfigured',
   systemVoiceWindows: '',
   systemVoiceMac: '',
   speed: 1,
@@ -466,7 +467,7 @@ assert.ok(!/\.set(?:Name|Desc|ButtonText)\(\s*['"]/.test(settingTabCode));
 assert.strictEqual(moduleObject.exports.__test.normalizeSpeechEngine('edge-tts'), 'edge-tts');
 assert.strictEqual(moduleObject.exports.__test.normalizeSpeechEngine('azure-speech'), 'azure-speech');
 assert.strictEqual(moduleObject.exports.__test.normalizeSpeechEngine('openrouter-tts'), 'openrouter-tts');
-assert.strictEqual(moduleObject.exports.__test.normalizeSpeechEngine('bad'), 'local-cosyvoice');
+assert.strictEqual(moduleObject.exports.__test.normalizeSpeechEngine('bad'), moduleObject.exports.__test.createDefaultSettings().speechEngine);
 assert.deepStrictEqual(
   moduleObject.exports.__test.getChunkLimitsForSpeechEngine({
     chunkLimits: '10,20',
@@ -547,7 +548,7 @@ assert.strictEqual(
   moduleObject.exports.__test.normalizeOpenRouterModel(' hexgrad/kokoro-82m '),
   'hexgrad/kokoro-82m'
 );
-assert.strictEqual(moduleObject.exports.__test.normalizeOpenRouterModel('https://invalid.test'), 'fish-audio/s2.1-pro');
+assert.strictEqual(moduleObject.exports.__test.normalizeOpenRouterModel('https://invalid.test'), 'hexgrad/kokoro-82m');
 assert.strictEqual(moduleObject.exports.__test.normalizeOpenRouterVoice(' zf_xiaoxiao '), 'zf_xiaoxiao');
 assert.strictEqual(moduleObject.exports.__test.hasOpenRouterConsent({ speechEngine: 'local-cosyvoice' }), true);
 assert.strictEqual(moduleObject.exports.__test.hasOpenRouterConsent({ speechEngine: 'openrouter-tts' }), false);
@@ -1163,7 +1164,7 @@ const readerView = new moduleObject.exports.__test.CosyVoiceReaderView({}, {
     canStop: true,
     currentChunk: 2,
     isPaused: false,
-    label: 'CosyVoice playing',
+    label: 'CozyCat Read Aloud playing',
     phase: 'playing',
     status: 'running',
     totalChunks: 4,
@@ -1350,7 +1351,7 @@ const pausedRoot = new FakeElement('section');
 readerView.plugin.readerState = moduleObject.exports.__test.createReaderState({
   canPause: true,
   isPaused: true,
-  label: 'CosyVoice paused',
+  label: 'CozyCat Read Aloud paused',
   phase: 'paused',
   status: 'paused',
 });
@@ -1384,7 +1385,10 @@ nextChunkButton.dispatchEvent(createPointerEvent({ type: 'click' }));
 assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
 
 (async () => {
-  const startupVaultDir = path.join(__dirname, '.test-startup-vault');
+  const scratch = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cozycat-loader-'));
+  const startupVaultDir = path.join(scratch, 'vault');
+  const startupTempCacheDir = moduleObject.exports.__test.getPluginTempCacheDir(startupVaultDir);
+  try {
   fs.rmSync(startupVaultDir, { force: true, recursive: true });
   fs.mkdirSync(startupVaultDir, { recursive: true });
   const legacyPluginDir = path.join(startupVaultDir, '.obsidian', 'plugins', 'note-reader-cosyvoice');
@@ -1397,7 +1401,6 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
   fs.writeFileSync(legacyKeepFile, 'unrelated');
   fs.writeFileSync(legacyLogFile, 'legacy details');
 
-  const startupTempCacheDir = moduleObject.exports.__test.getPluginTempCacheDir(startupVaultDir);
   fs.rmSync(startupTempCacheDir, { force: true, recursive: true });
   fs.mkdirSync(startupTempCacheDir, { recursive: true });
   const staleTempFile = path.join(startupTempCacheDir, '1750000000001-1-0.mp3');
@@ -1474,10 +1477,16 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
   await startupPlugin.removeTempFile(nestedFile);
   assert.ok(fs.existsSync(nestedFile));
   const link = path.join(startupTempCacheDir, 'redirected');
-  fs.symlinkSync(nestedDir, link, 'junction');
-  await startupPlugin.cleanupOwnedFilesInDirectory(link);
-  assert.ok(fs.existsSync(nestedFile));
-  fs.unlinkSync(link);
+  try { fs.symlinkSync(nestedDir, link, 'junction'); }
+  catch (error) {
+    if (process.platform !== 'win32' || error.code !== 'EPERM') throw error;
+    console.warn('Skipping junction case: Windows denied symlink permission.');
+  }
+  if (fs.existsSync(link)) {
+    await startupPlugin.cleanupOwnedFilesInDirectory(link);
+    assert.ok(fs.existsSync(nestedFile));
+    fs.unlinkSync(link);
+  }
 
   const internal = path.join(startupVaultDir, '..internal');
   fs.mkdirSync(internal);
@@ -1488,7 +1497,7 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
   fs.rmSync(startupTempCacheDir, { force: true, recursive: true });
   fs.rmSync(startupVaultDir, { force: true, recursive: true });
 
-  const exportTempDir = path.join(__dirname, '.test-audio-export');
+  const exportTempDir = path.join(scratch, 'audio-export');
   fs.rmSync(exportTempDir, { force: true, recursive: true });
   fs.mkdirSync(exportTempDir, { recursive: true });
   const exportFile = {
@@ -2377,7 +2386,7 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
   assert.strictEqual(resumedPdf.file, resumePdfFile);
   assert.strictEqual(resumedPdf.options.resumePosition.pageNumber, 7);
 
-  const runtimeLogDir = path.join(__dirname, '.test-runtime-log');
+  const runtimeLogDir = path.join(scratch, 'runtime-log');
   const runtimeLogPath = path.join(runtimeLogDir, 'diagnostic.log');
   fs.rmSync(runtimeLogDir, { force: true, recursive: true });
   fs.mkdirSync(runtimeLogDir, { recursive: true });
@@ -2812,7 +2821,7 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
     totalChunks: 4,
   };
   const prepareStatuses = [];
-  const prepareTempDir = path.join(__dirname, '.test-cache');
+  const prepareTempDir = path.join(scratch, 'cache');
   fs.mkdirSync(prepareTempDir, { recursive: true });
   preparePlugin.activeSession = prepareSession;
   preparePlugin.app = {
@@ -2823,7 +2832,7 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
     },
   };
   preparePlugin.cacheDir = prepareTempDir;
-  preparePlugin.settings = moduleObject.exports.__test.createDefaultSettings();
+  preparePlugin.settings = { ...moduleObject.exports.__test.createDefaultSettings(), speechEngine: 'local-cosyvoice' };
   preparePlugin.readerState = moduleObject.exports.__test.createReaderState();
   preparePlugin.sequence = 7;
   preparePlugin.vaultBasePath = __dirname;
@@ -2877,6 +2886,7 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
   edgePlugin.settings = {
     ...moduleObject.exports.__test.createDefaultSettings(),
     speechEngine: 'edge-tts',
+    edgeTtsConsent: true,
   };
   edgePlugin.vaultBasePath = __dirname;
   edgePlugin.isActive = PluginClass.prototype.isActive;
@@ -2908,7 +2918,7 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
   inactivePreparePlugin.cacheDir = prepareTempDir;
   inactivePreparePlugin.readerState = moduleObject.exports.__test.createReaderState();
   inactivePreparePlugin.sequence = inactiveSession.id;
-  inactivePreparePlugin.settings = moduleObject.exports.__test.createDefaultSettings();
+  inactivePreparePlugin.settings = { ...moduleObject.exports.__test.createDefaultSettings(), speechEngine: 'local-cosyvoice' };
   inactivePreparePlugin.vaultBasePath = __dirname;
   inactivePreparePlugin.isActive = PluginClass.prototype.isActive;
   inactivePreparePlugin.removeTempFile = PluginClass.prototype.removeTempFile;
@@ -2925,8 +2935,8 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
   const inactiveOutputPath = inactiveSession.files.find((filePath) => filePath.endsWith('.wav'));
   assert.strictEqual(fs.existsSync(inactiveOutputPath), false);
 
-  const remoteVaultDir = path.join(__dirname, '.test-remote-vault');
-  const remoteSecretDir = path.join(__dirname, '.test-remote-secret');
+  const remoteVaultDir = path.join(scratch, 'remote-vault');
+  const remoteSecretDir = path.join(scratch, 'remote-secret');
   fs.mkdirSync(remoteVaultDir, { recursive: true });
   fs.mkdirSync(remoteSecretDir, { recursive: true });
   const originalHttpsRequest = https.request;
@@ -3291,6 +3301,10 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
   fs.rmSync(prepareTempDir, { force: true, recursive: true });
 
   console.log('obsidian loader tests passed');
+  } finally {
+    fs.rmSync(startupTempCacheDir, { force: true, recursive: true });
+    fs.rmSync(scratch, { force: true, recursive: true });
+  }
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

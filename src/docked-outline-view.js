@@ -1,11 +1,13 @@
 'use strict';
 
 const { ItemView, Menu, setIcon } = require('obsidian');
+const { workspaceFocus } = require('./workspace-focus');
 const { DOCKED_OUTLINE_TYPE } = require('./docked-outline');
 const { desktopMiniAdapter } = require('./mini-outline-adapter');
 const { headingParents } = require('./mini-outline');
 const { miniOutlineTitle } = require('./mini-outline-title');
 const { getHtmlReaderDocument } = require('./html-text');
+const { ALL_SPEEDS } = require('./playback-speeds');
 
 const PAGE_SIZE = 400;
 function preferences(value = {}) {
@@ -21,7 +23,7 @@ class DockedOutlineView extends ItemView {
     this.prefs = preferences(); this.states = new Map(); this.rows = new Map(); this.generation = 0;
     this.dirty = true; this.closed = true;
   }
-  t(zh, en) { return this.plugin.settings.settingsLanguage === 'chinese' ? zh : en; }
+  t(zh, en) { return require('./i18n').translate(this.plugin.settings.settingsLanguage, en, zh); }
   getViewType() { return DOCKED_OUTLINE_TYPE; }
   getDisplayText() { return this.t('目录与朗读', 'Outline and reader'); }
   getIcon() { return 'list-tree'; }
@@ -74,7 +76,7 @@ class DockedOutlineView extends ItemView {
       && this.containerEl.getClientRects().length > 0;
   }
   currentSource() {
-    const active = this.plugin.app.workspace.activeLeaf?.view;
+    const active = workspaceFocus(this.plugin.app.workspace).view;
     const views = this.adapter.views();
     if (active?.file) return views.includes(active) ? active : null;
     return views.includes(this.source) ? this.source : this.adapter.activeView() || null;
@@ -111,10 +113,17 @@ class DockedOutlineView extends ItemView {
     this.searchButton.setAttribute('aria-expanded', 'false');
     this.button(toolbar, 'list-tree', this.t('展开层级', 'Heading depth'), event => this.depthMenu(event));
     this.returnButton = this.button(toolbar, 'corner-up-left', this.t('回到朗读位置', 'Return to reading'), () => {
-      if (!this.source) return;
-      this.action('Return to reading', async () => { await this.adapter.returnReading(this.source); this.updatePositions(true); });
+      const playback = this.adapter.playback(), source = this.source;
+      if (!this.canReturnToReading(playback)) { this.updatePlayback(); return; }
+      this.action('Return to reading', async () => {
+        await this.adapter.returnReading(source);
+        const current = this.adapter.playback();
+        if (source === this.source && current.session === playback.session && this.canReturnToReading(current)) this.updatePositions(true);
+      });
     });
-    this.button(toolbar, 'ellipsis', this.t('目录选项', 'Outline options'), event => this.optionsMenu(event));
+    this.returnButton.disabled = true;
+    this.more = this.button(toolbar, 'ellipsis', this.t('目录选项', 'Outline options'), event => this.optionsMenu(event));
+    this.more.setAttribute('aria-haspopup', 'menu');
     this.search = this.el(this.root, 'input', 'cozy-outline-search'); this.search.type = 'search'; this.search.hidden = true;
     this.search.placeholder = this.t('搜索标题', 'Search headings'); this.label(this.search, this.search.placeholder);
     this.search.addEventListener('input', () => {
@@ -141,7 +150,7 @@ class DockedOutlineView extends ItemView {
     this.back = this.button(audio, 'rotate-ccw', this.t('后退 5 秒', 'Back 5 seconds'), () => this.action('Seek', () => this.adapter.seekPlaybackBy(-5)));
     this.forward = this.button(audio, 'rotate-cw', this.t('前进 5 秒', 'Forward 5 seconds'), () => this.action('Seek', () => this.adapter.seekPlaybackBy(5)));
     this.speed = this.el(audio, 'select'); this.label(this.speed, this.t('播放倍速', 'Playback speed'));
-    for (const speed of [0.5, 0.75, 1, 1.1, 1.2, 1.25, 1.3, 1.4, 1.5, 1.75, 2, 2.5, 3]) {
+    for (const speed of ALL_SPEEDS) {
       const option = this.el(this.speed, 'option', '', speed + 'x'); option.value = String(speed);
     }
     this.speed.addEventListener('change', () => this.action('Set playback speed', () => this.plugin.setPlaybackSpeed(Number(this.speed.value))));
@@ -316,6 +325,12 @@ class DockedOutlineView extends ItemView {
   }
   optionsMenu(event) {
     const menu = new Menu();
+    const timer = this.plugin.sleepTimer, frame = timer?.current();
+    const zh = this.plugin.settings.settingsLanguage === 'chinese';
+    menu.addItem(item => item.setTitle(timer?.label(zh) || this.t('睡眠定时', 'Sleep timer'))
+      .setIcon('moon').setDisabled(!frame).onClick(() => {
+        if (!this.closed && frame && timer.current()?.id === frame.id) timer.open(this.more, zh);
+      }));
     menu.addItem(item => item.setTitle(this.t('刷新目录', 'Refresh outline')).setIcon('refresh-cw')
       .onClick(() => { this.force = true; this.invalidate(); }));
     menu.addSeparator();
@@ -346,9 +361,15 @@ class DockedOutlineView extends ItemView {
       this.limit = Math.max(this.limit, reading + 1); this.draw(); this.rows.get(reading)?.row.scrollIntoView({ block: 'nearest' });
     }
   }
+  canReturnToReading({ active, session }, source = this.currentSource()) {
+    return !this.closed && active && !!session?.filePath && !session.stopped
+      && source === this.source && source?.file === this.sourceFile && session.filePath === this.sourceFile?.path
+      && this.plugin.isActive?.(session) !== false;
+  }
   updatePlayback() {
     if (!this.visible()) return;
-    if (this.source !== this.currentSource() || this.sourceFile !== this.source?.file) this.schedule();
+    const source = this.currentSource();
+    if (this.source !== source || this.sourceFile !== this.source?.file) this.schedule();
     const playback = this.adapter.playback();
     this.pause.hidden = this.stop.hidden = !playback.active;
     this.pause.disabled = !playback.canToggle; this.stop.disabled = !playback.canStop;
@@ -356,9 +377,18 @@ class DockedOutlineView extends ItemView {
     if (this.pause.dataset.icon !== icon) { setIcon(this.pause, icon); this.pause.dataset.icon = icon; }
     this.label(this.pause, playback.paused ? this.t('继续朗读', 'Resume reading') : this.t('暂停朗读', 'Pause reading'));
     this.back.disabled = this.forward.disabled = !playback.canSeek;
-    this.returnButton.disabled = !playback.active;
+    this.returnButton.disabled = !this.canReturnToReading(playback, source);
     this.readFrom.disabled = this.readOnly.disabled = !this.data?.entries.length || this.adapter.busy() || !!this.readPending;
-    this.speed.value = String(this.plugin.settings.playbackSpeed || 1);
+    const rate = String(this.plugin.settings.playbackSpeed || 1);
+    if (this.speed.value !== rate) {
+      const extra = this.speed.querySelector('[data-current-speed]');
+      extra?.remove();
+      this.speed.value = rate;
+      if (this.speed.value !== rate) {
+        const option = this.el(this.speed, 'option', '', rate + 'x');
+        option.value = rate; option.dataset.currentSpeed = ''; this.speed.value = rate;
+      }
+    }
     this.nowPlaying.textContent = playback.active ? this.t('正在朗读：', 'Reading: ') + (playback.title || '') : '';
     this.updatePositions();
   }

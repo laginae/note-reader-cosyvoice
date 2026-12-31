@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const loaded = { exports: {} }, notices = [];
-new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8'))(
+new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8'))(
   name => name === 'obsidian' ? { Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {},
     Notice: class { constructor(text) { notices.push(text); } } } : require(name), loaded, loaded.exports);
 function fixture(saved = {}) {
@@ -22,7 +22,7 @@ test('default session history never reaches disk and is discarded on a fresh loa
   assert.equal(await p.saveSessionReadingPosition(session), true);
   assert.equal(p.settings.readingHistoryMode, 'session');
   assert.equal(p.getSavedReadingPosition({ path: entry.filePath }).audioTime, 7);
-  assert.deepEqual(p.disk.readingPositions, {});
+  assert.equal(p.disk, undefined, 'A session-only checkpoint must not trigger a settings write.');
   const reloaded = fixture(p.disk); await reloaded.loadSettings();
   assert.deepEqual(reloaded.settings.readingPositions, {});
 });
@@ -69,20 +69,25 @@ test('same active audio resumes in place without new synthesis', async () => {
   await p.resumeCurrentFile(); assert.equal(resumed, 1); assert.equal(p.currentAudio.currentTime, 7);
 });
 
-test('reset preserves the active synthesis snapshot and only changes future sessions', async () => {
+test('playback reset preserves synthesis but revoking permission by engine reset stops it immediately', async () => {
   const p = fixture(); await p.loadSettings(); p.sequence = 0;
   p.settings.speechEngine = 'mimo-tts'; p.settings.mimoVoice = '林间'; p.settings.speed = 1.5;
   p.settings.mimoConsent = true; p.settings.mimoSecretName = 'public-test-reference';
   p.activeSession = p.createSpeechSession(['Example.'], 'Example', { speechEngine: 'mimo-tts', prefetchChunks: 1 });
-  await p.resetSettingsToDefaults('engine');
-  assert.equal(p.settings.speechEngine, 'local-cosyvoice');
-  assert.equal(p.settings.mimoSecretName, 'public-test-reference');
+  await p.resetSettingsToDefaults('playback');
   assert.equal(p.activeSession.synthesisSettings.mimoVoice, '林间');
   assert.equal(p.activeSession.synthesisSettings.mimoConsent, true);
   assert.equal(p.activeSession.speechEngine, 'mimo-tts');
-  await p.resetSettingsToDefaults('playback');
   assert.equal(p.activeSession.synthesisSettings.speed, 1.5);
   assert.equal(p.settings.speed, 1);
+  const old = p.activeSession;
+  await p.resetSettingsToDefaults('engine');
+  const fresh = fixture(); await fresh.loadSettings();
+  for (const key of ['speechEngine','openRouterModel','openRouterVoice']) assert.equal(p.settings[key],fresh.settings[key]);
+  assert.equal(p.settings.mimoConsent,false);
+  assert.equal(p.settings.mimoSecretName, 'public-test-reference');
+  assert.equal(p.activeSession, null);
+  assert.equal(old.stopped, true);
 });
 
 test('persistent history survives load while stale session-mode disk records are purged', async () => {

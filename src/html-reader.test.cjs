@@ -10,7 +10,7 @@ const mockObsidian = {
   Notice: class { constructor(text) { notices.push(text); } },
 };
 const loaded = { exports: {} };
-new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8'))(
+new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8'))(
   (name) => name === 'obsidian' ? mockObsidian : require(name), loaded, loaded.exports
 );
 const PluginClass = loaded.exports.default;

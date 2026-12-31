@@ -9,7 +9,8 @@ function installReadingRefresh(plugin) {
   let first, settled, disposed = false;
   function refresh(session) {
     if (disposed || plugin.systemSpeechUnloaded || plugin.activeSession !== session || session.stopped) return;
-    const controller = { markdown: plugin.noteHighlights, pdf: plugin.pdfHighlights, html: plugin.htmlHighlights }[session.sourceKind];
+    const controller = { markdown: plugin.noteHighlights, pdf: plugin.pdfHighlights,
+      html: plugin.htmlHighlights, web: plugin.htmlHighlights }[session.sourceKind];
     if (!controller) return;
     // Forget only the last viewport measurement, never the user's browse pause.
     controller.resetFollowing?.();

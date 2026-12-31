@@ -1,7 +1,7 @@
 'use strict';
 
 const { parseBoundedHtml } = require('./html-parser.mjs');
-const { skipTable, omission } = require('./academic-speech');
+const { academicOptions, skipTable, omission } = require('./academic-speech');
 const { formatTableForSpeech } = require('../core');
 
 const MAX_HTML_BYTES = 50 * 1024 * 1024;
@@ -20,6 +20,10 @@ const BLOCK_TAGS = new Set([
 
 function isHtmlFile(file) {
   return Boolean(file && ['html', 'htm'].includes(String(file.extension || '').toLowerCase()));
+}
+
+function htmlSpeechOptions(settings) {
+  return settings?.stripMarkdown === false ? {} : academicOptions(settings);
 }
 
 function normalizeHtmlWhitespace(text) {
@@ -41,16 +45,72 @@ function nodeInfo(node) {
   return { tag, omit: hidden || OMIT_TAGS.has(tag), children: Array.from(node.childNodes || node.children || []) };
 }
 
-// The same walk handles parsed source and HTML Reader's rendered DOM, retaining exact range offsets.
+// Locate only payloads in the core formatter's output. Row labels, repeated
+// headers, empty-cell announcements and punctuation have no DOM range.
+function tableCellOffsets(speech, rows, hasHeader, repeat) {
+  const offsets = [];
+  const headers = hasHeader ? rows[0] : [];
+  let at = 0;
+  for (const [i, row] of rows.entries()) {
+    const header = hasHeader && i === 0;
+    const number = i + (hasHeader ? 0 : 1);
+    const prefix = header ? ['Table columns: ', '表格列: '] : [`Row ${number}. `, `第 ${number} 行. `];
+    const label = prefix.find(value => speech.startsWith(value, at));
+    if (!label) {
+      if (row.every(cell => !cell.text.trim())) continue;
+      return [];
+    }
+    at += label.length;
+    let first = true;
+    for (let j = 0; j < Math.max(row.length, headers.length); j++) {
+      const cell = row[j], value = cell?.text.trim();
+      if (!value && repeat) continue;
+      if (!first) {
+        if (!speech.startsWith('; ', at)) return [];
+        at += 2;
+      }
+      first = false;
+      if (!value) {
+        const empty = (header ? [`Column ${j + 1}`, `第 ${j + 1} 列`] : ['empty', '空'])
+          .find(token => speech.startsWith(token, at));
+        if (!empty) return [];
+        at += empty.length;
+        continue;
+      }
+      const title = headers[j]?.text.trim();
+      if (!header && title && speech.startsWith(title + ': ' + value, at)) at += title.length + 2;
+      if (!speech.startsWith(value, at)) return [];
+      offsets.push({ at, cell });
+      at += value.length;
+    }
+    if (!/[.。]/.test(speech[at] || '')) return [];
+    at += 1;
+    if (speech[at] === '\n') at++;
+  }
+  return at === speech.length ? offsets : [];
+}
+
+function appendCell(cell, append) {
+  const start = cell.text.length - cell.text.trimStart().length, end = cell.text.trimEnd().length;
+  for (const { at, text, node } of cell.parts) {
+    const value = text.slice(Math.max(0, start - at), Math.max(0, end - at));
+    if (value) append(value, node);
+  }
+}
+
 function tableSpeechSummary(table, options) {
-  const rows = [], stack = [{ node: table }]; let visited = 0, caption = '', simple = true;
+  const rows = [], stack = [{ node: table }], caption = { text: '', parts: [] };
+  let visited = 0, simple = true;
   while (stack.length) {
     if (++visited > MAX_HTML_NODES) throw new Error('HTML contains too many elements.');
     const { node, row, cell, isCaption } = stack.pop(), info = nodeInfo(node);
     if (info.omit || options.omitNode?.(node)) continue;
     if (info.text !== undefined) {
-      if (cell) cell.text += info.text;
-      if (isCaption) caption += info.text;
+      const target = isCaption ? caption : cell;
+      if (target) {
+        if (options.onText) target.parts.push({ at: target.text.length, text: info.text, node });
+        target.text += info.text;
+      }
       continue;
     }
     if (info.tag === 'table' && node !== table) return null;
@@ -60,17 +120,35 @@ function tableSpeechSummary(table, options) {
       const span = node.getAttribute?.(name) ?? node.attribs?.[name];
       if (span != null && String(span) !== '1') simple = false;
     }
-    const nextCell = ['td','th'].includes(info.tag) && nextRow ? { text: '', header: info.tag === 'th' } : cell;
+    const nextCell = ['td','th'].includes(info.tag) && nextRow ? { text: '', parts: [], header: info.tag === 'th' } : cell;
     if (nextCell !== cell) nextRow.push(nextCell);
     for (const child of [...info.children].reverse()) stack.push({ node: child, row: nextRow, cell: nextCell, isCaption: isCaption || info.tag === 'caption' });
   }
   const data = rows.map(row => row.map(cell => cell.text.trim()));
   if (!data.length) return null;
-  if (skipTable(data[0], data.slice(1), options))
-    return [caption.trim(), omission('table', options, data.flat().join(' '))].filter(Boolean).join('\n');
-  if (!simple || typeof options.academicTableRepeatHeaders !== 'boolean' || typeof options.onText === 'function') return null;
+  const skip = skipTable(data[0], data.slice(1), options);
+  if (!skip && (!simple || typeof options.academicTableRepeatHeaders !== 'boolean')) return null;
   const hasHeader = rows[0].length && rows[0].every(cell => cell.header);
-  return [caption.trim(), formatTableForSpeech(hasHeader ? data[0] : [], hasHeader ? data.slice(1) : data, options)].filter(Boolean).join('\n');
+  const speech = skip ? omission('table', options, data.flat().join(' '))
+    : formatTableForSpeech(hasHeader ? data[0] : [], hasHeader ? data.slice(1) : data, options);
+  const offsets = options.onText && !skip ? tableCellOffsets(speech, rows, hasHeader, options.academicTableRepeatHeaders) : [];
+  return { caption, speech, offsets };
+}
+
+function appendTable({ caption, speech, offsets }, append, mapped) {
+  append('\n');
+  if (caption.text.trim()) {
+    if (mapped) appendCell(caption, append);
+    else append(caption.text.trim());
+    if (speech) append('\n');
+  }
+  let cursor = 0;
+  for (const { at, cell } of offsets) {
+    if (cursor < at) append(speech.slice(cursor, at));
+    appendCell(cell, append);
+    cursor = at + cell.text.trim().length;
+  }
+  append(speech.slice(cursor) + '\n');
 }
 
 function extractHtmlTreeText(root, range = null, options = {}) {
@@ -104,9 +182,9 @@ function extractHtmlTreeText(root, range = null, options = {}) {
     const node = action.node;
     const info = nodeInfo(node);
     if (info.omit || (options.omitNode && options.omitNode(node))) continue;
-    if (!range && info.tag === 'table' && options.academicTableMode) {
+    if (!range && info.tag === 'table' && options.stripMarkdown !== false && options.academicTableMode) {
       const summary = tableSpeechSummary(node, options);
-      if (summary !== null) { append(`\n${summary}\n`); continue; }
+      if (summary !== null) { appendTable(summary, append, options.onText); continue; }
     }
     if (info.text !== undefined) {
       const text = String(info.text || '');
@@ -166,7 +244,7 @@ function captureHtmlSelection(doc, filePath, fileMtime) {
 
 module.exports = {
   MAX_HTML_BYTES, captureHtmlSelection, extractHtmlText, extractHtmlTreeText,
-  getHtmlReaderDocument, isHtmlFile, normalizeHtmlWhitespace,
+  getHtmlReaderDocument, htmlSpeechOptions, isHtmlFile, normalizeHtmlWhitespace,
 };
 
 /*!

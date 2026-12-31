@@ -7,7 +7,7 @@ class Notice {
   setMessage(message) { this.message = message; return this; }
   hide() { this.hidden = true; }
 }
-new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8'))(
+new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8'))(
   name => name === 'obsidian' ? { Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {}, Notice } : require(name), loaded, loaded.exports);
 function fixture(language = 'chinese') {
   const plugin = Object.create(loaded.exports.default.prototype);

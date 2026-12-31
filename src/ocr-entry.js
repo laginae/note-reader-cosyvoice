@@ -2,7 +2,8 @@
 
 const { Notice } = require('obsidian');
 const { OCR_DEFAULTS, isOcrFile } = require('./ocr-contract');
-const t = (plugin, zh, en) => plugin.settings.settingsLanguage === 'chinese' ? zh : en;
+const { translate } = require('./i18n');
+const t = (plugin, zh, en) => translate(plugin.settings.settingsLanguage, en, zh);
 function ocrInstallLinks(version, platform, arch, zh) {
   const repo = 'https://github.com/laginae/note-reader-cosyvoice';
   const tag = /^\d+\.\d+\.\d+$/.test(version || '') ? version : '';
@@ -20,14 +21,15 @@ function openOcr(plugin, file = plugin.app.workspace.getActiveFile?.()) {
   plugin.ocrModal = new OcrModal(plugin, file); plugin.ocrModal.open();
 }
 function registerOcr(plugin) {
-  plugin.addCommand({ id: 'ocr-read-current-file', name: 'Recognize PDF or image text (local OCR)', icon: 'scan-text', callback: () => openOcr(plugin) });
+  require('./command-language').localizedCommands(plugin, translate)('识别 PDF 或图片文字（本机 OCR）', {
+    id: 'ocr-read-current-file', name: 'Recognize PDF or image text (local OCR)', icon: 'scan-text', callback: () => openOcr(plugin) });
   plugin.registerEvent(plugin.app.workspace.on('file-menu', (menu, file) => {
     if (plugin.settings.ocrEnabled && isOcrFile(file)) menu.addItem(item => item.setTitle(t(plugin, '识别文字并朗读（OCR）', 'Recognize text and read (OCR)')).setIcon('scan-text').onClick(() => openOcr(plugin, file)));
   }));
   plugin.register(() => { plugin.ocrModal?.close(); plugin.ocrModal = null; });
 }
 function addOcrSettings(container, plugin, Setting) {
-  container.createEl('h3', { text: t(plugin, '本机 OCR（可选）', 'Local OCR (optional)') });
+  require('./settings-heading').settingsHeading(container, Setting, t(plugin, '本机 OCR（可选）', 'Local OCR (optional)'));
   new Setting(container).setName(t(plugin, '扫描 PDF 与图片朗读', 'Scanned PDF and image reading'))
     .setDesc(t(plugin, '默认关闭。需单独安装可信的 Cozy OCR 助手；只在手动识别时加载本机模型，不上传图片。在线音色仍会按现有授权发送识别后的文字。', 'Off by default. Install a trusted Cozy OCR helper separately. Local models load only on manual recognition; images are not uploaded. Online voices still send recognized text under your existing consent.'))
     .addToggle(toggle => toggle.setValue(plugin.settings.ocrEnabled === true).onChange(async value => { plugin.settings.ocrEnabled = value; if (!value) plugin.ocrModal?.close(); await plugin.saveSettings(); }));

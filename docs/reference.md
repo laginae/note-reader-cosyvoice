@@ -1,16 +1,20 @@
-# Desktop reference: CozyCat Read Aloud
+# Desktop reference: CozyCat Read Aloud (3.0.0)
 
 [Home](../README.md) · [简体中文](reference.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-[Voice setup](guide.md#voice-setup-and-reading) · [Academic reading](#academic-reading) · [Privacy](#privacy) · [Commands](#commands) · [Audio export](#audio-export) · [PDF](#pdf-reading) · [HTML](#html-reading) · [Web pages](#web-page-reading) · [Development](#development)
+[Voice setup](guide.md#voice-setup-and-reading) · [Academic reading](#academic-reading) · [Privacy](#privacy) · [Timer and media keys](#timer-and-media-keys) · [Commands](#commands) · [Audio export](#audio-export) · [PDF](#pdf-reading) · [HTML](#html-reading) · [Web pages](#web-page-reading) · [Development](#development)
 
 ## Voices, outlines and reading views
 
 ### System voice details
 
+**First install and reset.** Windows and macOS use **System speech** after installation or a reset of **Speech engine** or all settings. Linux shows **Setup needed** until you configure a supported engine. Updating the plugin keeps the engine, model and voice you saved. A default online preset does not grant permission to send text. Resetting the speech engine or all settings clears online speech consent but keeps saved credentials and your strict routing preference.
+
 1. Select **System local speech (Windows/macOS)** in plugin settings. No API key, model download or extra TTS package is required when a compatible voice is already installed.
 2. Choose **System default (already installed)** or an installed voice from the detected list. Use **Refresh** after installing voices and **Preview** to test a voice without sending note text to a provider. Windows and macOS voice preferences are stored separately.
 3. Read and export using the usual controls. System speech produces normal-pace PCM WAV; the panel adjusts playback speed and volume without resynthesis. Exported WAV remains at normal pace. Pause, segment navigation, progress seeking and confirmed scoped export remain available.
+
+**Continuous reading on Windows.** The plugin starts a local SAPI helper on demand. Consecutive segments can share that process, but each segment is synthesized separately. The helper retires after about 30 idle seconds or 128 requests. A later request can start a new helper. If startup or communication fails, the plugin can use a one-off local call, not a cloud service. This needs no device audio cache and does not unlock Narrator-only voices. macOS continues to use `say`.
 
 **Optional Windows voice downloads:** Install ordinary system voices from **Settings -> Time & language -> Speech -> Manage voices -> Add voices**, then refresh the plugin list. Narrator-only downloads are separate: recent Windows 11 uses **Settings -> Accessibility -> Narrator** (or `Win+Ctrl+N`) -> **Narrator's voice -> Add voices -> Add**; older layouts may show **Add natural voices** or **Add legacy voices**. See [Microsoft's help](https://support.microsoft.com/en-us/accessibility/windows/narrator/appendix-a-supported-languages-and-voices). **The plugin cannot directly synthesize audio with Narrator Natural / Natural HD voices, even after download.** Microsoft does not currently provide a supported public interface for this plugin to use those Narrator voices; Windows system speech uses SAPI, not Narrator. Refreshing or downloading again cannot unlock them. Alternatively, use the independent **Reading text** view with Windows Narrator, as explained below. Do not modify the registry to force access. This limitation does not apply to macOS voices or Microsoft online speech services.
 
@@ -23,6 +27,8 @@ On macOS, open **System Settings -> Accessibility -> Read & Speak** (older versi
 Use the ribbon's **Open outline and reader** icon or the command with the same name. The view opens on the left the first time; drag its tab to another dock if preferred. Obsidian retains the layout. Headings fill the available height, with search, expand/collapse, and one-to-four-line titles.
 
 Click a heading to navigate without changing playback. Right-click to read only its section or continue from it, or enable **Double-click to read from section** in **Outline options**. Reading controls are collapsed initially; pause/resume and stop remain available during a session. Switching documents updates the outline without changing playback. Browsing uses a shaded row; a reliably located reading section uses accent text.
+
+During reading, choose **Outline options → Sleep timer** even with the controls collapsed. Expand **Reading controls** for the same speed choices as the player, including **2.25×** and **2.75×**.
 
 The docked view uses compact, left-aligned titles and indentation. **Heading depth** groups expand/collapse and two-/three-level expansion in one menu; **Refresh outline** is under **Outline options**. H1/H2 labels are hidden by default and can be enabled there, appearing at the right edge without changing title indentation. The view shares the existing Markdown, PDF and local HTML Reader outline/parsing and playback paths, retains up to 20 documents' folds/search/scroll in memory, and does not parse documents while hidden. Mini outline and Floating TOC preferences are unchanged.
 
@@ -115,9 +121,9 @@ Check [MiMo pricing](https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go) for cur
 - Opens a right-side `Voice Reader` control panel.
 - Shows synthesis/playback phase, whole-reading progress, percentage, and text preview.
 - Supports pause, resume, stop, Space to pause or resume in the control panel, repeated Left/Right Arrow 5-second seeking, previous/next chunk buttons, and progress dragging while the current audio chunk is playing.
-- Provides right-panel speed presets: `1x`, `1.25x`, `1.5x`, `2x`, `1.1x`, `1.2x`, `1.3x`, and `1.4x`.
+- Playback speed ranges from **0.5× to 3×**. Quick choices include 1×, 1.25×, 1.5×, 1.75× and 2×. Use the speed menu for the other rates.
 - Choose a compatible system voice, local CosyVoice or an online provider under [Speech engine](guide.md#voice-setup-and-reading). Updates keep your existing choice.
-- Provides English and Chinese settings, plus German, French, Russian, Korean, Japanese, Spanish, Italian and Portuguese translations for core settings and playback controls. Some advanced help and secondary dialogs remain in English.
+- The settings header offers English, Chinese, German, French, Russian, Korean, Japanese, Spanish, Italian and Portuguese. Common command names follow the interface language without changing the voice or formula language. Some advanced help and secondary dialogs remain in English. Search can open another category and reveal a collapsed setting without running its action.
 - Requires a separate opt-in before each online engine can receive text.
 - Uses separate local and online chunk limits. Online notes, PDFs and HTML default to `200,400,800`, with at most one future audio part synthesized early by default. MiMo's additional chunk cap still applies.
 - **Smart quick start** applies to any unprepared playback target, including later segments and chapter jumps: complete sentences reaching 20 non-whitespace characters, then 40 more, then the remaining text. Parts share one segment number and timeline. In-flight or already prepared requests are reused without splitting or resynthesis. Normal background prefetch keeps its existing plan; at most one upcoming audio part is prefetched by default. Each split segment can add up to two requests; actual latency and billing depend on the provider. The option applies to new reading sessions, and audio export uses normal chunking.
@@ -134,6 +140,12 @@ The three-part limit above describes quick start itself. Optional **Continuous l
 ## Academic reading
 
 **Reading content:** New installs use Everyday: brief simple formulas and headers once for simple tables; multiple numeric values keep their column labels. Academic detail uses explicit structure and row headers. Upgrades retain Custom. Switching presets does not enable online speech or OCR.
+
+**Markdown and extracted text.** With **Strip Markdown** enabled, the reader skips Markdown comments such as `%%aside%%`. It treats text already extracted from PDF, HTML or OCR as plain text. A literal `%%` or `<!--` there does not hide the rest of the passage. Formula and citation rules can still apply.
+
+**Markdown footnotes.** In `Result[^1]`, only “Result” is spoken. In `[^1]: Source details`, the explanation remains at its original position. Inline notes such as `^[More detail]` keep their text too. These rules do not strip exponents such as `$x^{2}$` or ordinary citations such as `[6]`. See [PDF footnotes](#pdf-footnotes) for page layout rules.
+
+**Mixed Chinese and English.** Short formulas take their language first from the sentence they appear in, then from nearby prose. A token such as `SOC` or `alpha` alone does not determine the language. For example, `$x > 0$` can read as “x 大于 0” in Chinese and “x greater than 0” in English. When context is unclear, the reader uses **Math reading language**. **Skip math** still takes precedence, and the voice stays the same.
 
 In concise style, simple subscripts read naturally: `$z_{\mathrm d}$` as "z d", `r_{t+1}` as "r t plus 1", and `x_{i,j}` as "x i j". Letters stay separated; verbose style retains "subscript", and compound subscripts retain structural cues. Font and spacing commands do not make a short formula complex; explicit skip settings and complex-formula safeguards still apply.
 
@@ -190,17 +202,26 @@ HTML body extraction uses a bundled inert HTML parser. It decodes entities and r
 
 Switching tabs saves the current position without stopping playback. Starting another document saves and stops the previous session, with temporary audio removed under the cleanup setting. Reopening a file does not autoplay: use **Resume file** to continue, or **Read file** to start over. Explicit selection commands take precedence over history. The same active audio resumes exactly. After stopping, an exact resume is also possible with **Reuse audio on this device** enabled, a reliable text match, and the original audio part still in the cache. Otherwise playback restarts from the saved segment's beginning. Resume after restarting Obsidian requires persistent reading history; it stores a bounded audio identifier and text digest alongside the existing anchor, not a copy of the segment or any credentials.
 
-Edge, Azure, and OpenRouter are opt-in online modes. Edge passes each chunk to the configured `edge-tts` executable. Azure sends each chunk by HTTPS to the selected Azure Speech cloud and region. OpenRouter sends each chunk to OpenRouter and an eligible upstream TTS provider. The plugin will not start an online mode until its separate online-processing consent setting is enabled. OpenRouter consent permits that transmission only; it does not permit non-ZDR routing. By default, the plugin may prepare one upcoming audio part during current synthesis or playback. Stopping or jumping can leave already-sent requests unused and still billable. Set prefetch to `0` for strict on-demand synthesis. Provider billing units vary, so this bounds avoidable work rather than guaranteeing a fixed cost reduction.
+Edge, Azure, and OpenRouter are opt-in online modes. Edge passes each chunk to the configured `edge-tts` executable. Azure sends each chunk by HTTPS to the selected Azure Speech cloud and region. OpenRouter sends each chunk to OpenRouter and an eligible upstream TTS provider. The plugin will not start an online mode until its separate online-processing consent setting is enabled. OpenRouter consent permits that transmission only; it does not permit non-ZDR routing. By default, the plugin may prepare one upcoming audio part during current synthesis or playback. Stopping or jumping can leave already-sent requests unused and still billable. Select **On demand** under **Online playback buffering** to avoid sending the next part early. Provider billing units vary, so this bounds avoidable work rather than guaranteeing a fixed cost reduction.
 
-Audio export always requires a separate per-export acknowledgement before synthesis starts. For an entire PDF or a PDF export from selection, local extraction and selection matching finish before the confirmation appears. The dialog then shows the selected scope, cleaned readable character count, exact number of planned synthesis segments, and planned vault-relative save path. For an online engine, only readable text in that scope is sent through those sequential segments and may consume provider quota or incur charges. Temporary failures can trigger bounded retries, so the number of network attempts can exceed the planned segment count. Export does not prefetch playback-continuity chunks, creates no vault attachment until every segment and finalization succeed, and can be cancelled with `Stop`.
+Each audio export requires confirmation. For an entire PDF or a PDF export from selection, local extraction and selection matching finish before confirmation. The first dialog shows the scope, engine, segment count, character count and planned destination. On resume it identifies reused segments and the remaining synthesis work. Online processing may incur charges. Some providers allow bounded retries for temporary failures, so network attempts can exceed the planned segment count. Stop cannot recall requests or an attachment write that has already started.
 
-Temporary text and audio are stored in a vault-specific folder under the operating system temporary directory, not inside the Obsidian vault. With `Clean temporary audio` enabled, plaintext chunk files are removed immediately after synthesis, remaining session files are removed when reading ends or stops, and stale plugin-owned files plus the legacy in-vault cache are cleaned at startup. The deliberate exception is a post-synthesis export failure: completed audio segments are kept locally for the current plugin session so `Retry merge only` can reuse them without another TTS request. A successful retry, `Clear temporary data`, or unloading the plugin while cleanup is enabled removes them. Diagnostic logging is off by default; when enabled, it records only bounded failure metadata without note names, note text, or child-process output.
+**What can reach disk?** Azure, OpenRouter, MiMo and custom APIs (BYOK, including loopback and Realtime) take synthesis text directly from memory, without writing a temporary text file for each part. System speech, local CosyVoice and the Edge helper can still use temporary input files. Online requests still send text to the selected service. Avoiding a local text file is not offline processing.
+
+Temporary files use a vault-specific folder under the system temporary directory. The plugin attempts to remove helper input files after synthesis. **Clean temporary audio** governs the remaining session files and startup cleanup. Export needs temporary audio, with different retention rules for interrupted synthesis and a failed merge. See [Audio export](#audio-export). The audio contains spoken content, and a crash can leave files behind. Diagnostic logging is off by default and records limited failure information when enabled.
+
+| Goal | Action | Effect |
+| --- | --- | --- |
+| Delete reusable copies | **Export and storage → Clear reusable device audio** | Invalidates earlier cache reads and writes without interrupting current playback or deleting exports. New audio can be cached if reuse remains enabled. |
+| Disable reuse across readings | Turn off **Reuse audio on this device** | Disables reuse and attempts to clear the separate cache. Retry clearing if it fails. Does not revoke online access. |
+| Revoke online permission | Disable consent for the active service or profile under **Speech engine** | Stops the affected reading or synthesis. A cache hit cannot bypass consent. Sent data cannot be recalled; clear saved audio separately. |
+| Discard a pending export or merge | **Export and storage → Clear temporary data** | Stops reading and clears temporary segments and the PDF outline cache. This is different from clearing reusable device audio. |
 
 Azure and OpenRouter keys use Obsidian SecretStorage by default on Obsidian 1.11.4 or later. The plugin's `data.json` contains only the selected secret identifier, not the secret value. Obsidian documents SecretStorage as vault-specific local secret storage; it should not be described as a guaranteed operating-system credential manager or macOS Keychain integration. A one-line key file outside every vault remains available as a compatibility fallback, and existing key-file configurations retain that mode when upgraded. See the official [Obsidian SecretStorage guide](https://docs.obsidian.md/plugins/guides/secret-storage).
 
 Microsoft states that its real-time text-to-speech API does not retain the submitted text or generated audio; the text is still transmitted to and processed by the selected Azure Speech service. Confirm the terms applicable to your cloud and subscription. See [Azure Speech text-to-speech data privacy and security](https://learn.microsoft.com/en-us/azure/ai-foundry/responsible-ai/speech-service/text-to-speech/data-privacy-security).
 
-Every OpenRouter request forces `provider.zdr: true` and `provider.data_collection: "deny"`; when no endpoint satisfies those restrictions, synthesis fails rather than weakening the policy. OpenRouter states that prompt storage is opt-in by default, but account-level input/output logging or data-sharing settings can still change that behavior, and request metadata is retained. Keep those account settings disabled for private content. See [OpenRouter data collection](https://openrouter.ai/docs/guides/privacy/data-collection) and [Zero Data Retention](https://openrouter.ai/docs/guides/features/zdr).
+Every OpenRouter synthesis request forces `provider.zdr: true` and `provider.data_collection: "deny"`; when no endpoint satisfies those restrictions, synthesis fails rather than weakening the policy. OpenRouter states that prompt storage is opt-in by default, but account-level input/output logging or data-sharing settings can still change that behavior, and request metadata is retained. Keep those account settings disabled for private content. See [OpenRouter data collection](https://openrouter.ai/docs/guides/privacy/data-collection) and [Zero Data Retention](https://openrouter.ai/docs/guides/features/zdr).
 
 ## Disclosures
 
@@ -328,6 +349,8 @@ The plugin derives the HTTPS host from the validated region and selected cloud; 
 
 OpenRouter exposes an OpenAI-compatible TTS endpoint that accepts text and returns raw MP3 or PCM audio. This plugin always requests MP3 and validates the HTTP status and `Content-Type` before saving it. See the official [OpenRouter TTS documentation](https://openrouter.ai/docs/guides/overview/multimodal/tts).
 
+**Strict endpoint filter** adds a further restriction. After each plugin load, click **Refresh catalog** in OpenRouter settings. A successful check is valid for one hour. On expiry, the next strict synthesis that needs the catalog triggers a recheck, not a background polling schedule. Public queries send neither text nor API keys. Only available endpoints explicitly listed without safety retention qualify. If the refresh fails or no eligible route can be confirmed, synthesis stops without falling back to ordinary routing. Refresh manually after a failure, or select a different model if none qualifies. [Setup and account settings](guide.md#openrouter)
+
 The plugin retries temporary `408`, `425`, `429`, `500`, `502`, `503`, and `504` responses and transient network failures up to three total attempts with short bounded delays. It does not retry credential, model, voice, privacy-policy, malformed-request, or unexpected-content errors. A final `HTTP 502` therefore indicates that OpenRouter or its upstream provider remained unavailable after the limited retries, rather than normally indicating an unsupported text character.
 
 Create a dedicated API key in [OpenRouter API Keys](https://openrouter.ai/settings/keys). Use a low spending limit and an expiration date where appropriate. If you select the external key-file fallback, a suitable path is:
@@ -344,7 +367,7 @@ Then open `Settings -> CozyCat Read Aloud`:
 4. Choose a built-in ZDR-compatible model and one of its voices, or enter custom IDs.
 5. Keep OpenRouter account-level input/output logging and input/output data sharing disabled.
 
-New installations start with MAI-Voice 2.1 Flash for OpenRouter. The retained Fish preset currently lacks an eligible public route. Fish has six curated voice presets covering Mandarin Chinese, US English, and UK English, with one male and one female option for each. Other built-in models default to female voices: MAI-Voice-2.1 Flash uses UK English `Emily`, older MAI models use US English `Harper`, ElevenLabs uses `Sarah`, and Gemini uses `Sulafat`. Existing saved choices are preserved; selecting a different model chooses its default. Voice IDs are model-specific and are not interchangeable.
+On desktop and mobile, the default OpenRouter model is **Kokoro 82M** (`hexgrad/kokoro-82m`) with **Emma** (`bf_emma`, UK English). An update never replaces a saved model or voice. If you pick a different model, the plugin selects that model’s default voice. Voice IDs are model-specific. The Fish preset remains available, but a request requires an eligible route. ElevenLabs defaults to `Sarah`.
 
 - `microsoft/mai-voice-2.1-flash`: defaults to UK English female `en-GB-Emily:MAI-Voice-2.1-Flash`. Ten curated OpenRouter-listed voices cover Mandarin Chinese, UK English and US English, with male and female choices. OpenRouter lists 97 voices across 23 languages at `$15/M characters`; this model appeared in its speech + ZDR directory on 2026-10-02. See the [model page](https://openrouter.ai/microsoft/mai-voice-2.1-flash).
 
@@ -352,7 +375,7 @@ New installations start with MAI-Voice 2.1 Flash for OpenRouter. The retained Fi
 - `microsoft/mai-voice-2`: defaults to US English female `en-US-Harper:MAI-Voice-2`; additional US English and Mandarin Microsoft ShortNames remain compatibility presets when omitted from OpenRouter metadata.
 - `google/gemini-3.1-flash-tts-preview`: offers 12 curated presets from the 30 voices exposed by OpenRouter and defaults to `Sulafat`, which Google describes as warm and lists as female in its [Cloud TTS voice table](https://docs.cloud.google.com/text-to-speech/docs/gemini-tts). Actual delivery and accent can vary.
 - `fish-audio/s2.1-pro`: six public Fish Audio voice-reference presets: Mandarin Chinese female and male, US English female and male, and UK English female and male. The default is a UK English female voice.
-- `hexgrad/kokoro-82m`: low-cost alternative with 12 presets covering Mandarin Chinese, US English, and UK English, with male and female options for each group. Its default is UK English female `bf_emma`.
+- `hexgrad/kokoro-82m`: default model with 12 presets covering Mandarin Chinese, US English, and UK English, with male and female options for each group. Its default is UK English female `bf_emma`.
 
 Fish voice presets use 32-character public Fish Audio reference IDs; Kokoro keeps its own short voice IDs. OpenRouter's model metadata does not enumerate Fish presets, so the plugin offers curated IDs from Fish Audio's public voice library; if an upstream endpoint rejects a preset, the custom voice field remains available for another verified ID. Fish Audio voices may have separate usage rights; check the voice page before using one beyond personal reading.
 
@@ -393,7 +416,7 @@ In Balanced mode, a quiet inline suggestion can appear after a five-second natur
 
 For MiMo, OpenRouter and Azure, after 8 seconds the player shows the elapsed wait and **Retry current part**. The open mini outline for the document being read offers the same controls, without opening the main toolbar. If the button is disabled, the wait row explains why. It becomes available after at least 15 seconds of foreground waiting with no request progress for 15 seconds, or when the same request has spent 60 seconds in the foreground, even if data is still arriving. Time paused, prefetching, or waiting on an earlier attempt does not count toward the minute. A confirmed manual retry discards any data received and resends only this audio part, once. It may not be faster, and a paid provider may charge for both requests. Pause and rate limits still prevent a manual retry.
 
-Prepared audio and in-flight requests are reused within the reading session. The scheduler retains up to 256 ready part references; temporary files keep the existing cleanup policy. Changing synthesis settings continues to follow the existing session snapshot behavior. Exports are unchanged.
+Prepared audio and in-flight requests are reused within the reading session. The scheduler retains up to 256 ready part references; temporary files keep the existing cleanup policy. Changing synthesis settings continues to follow the existing session snapshot behavior. Playback buffering and temporary export segments are separate.
 
 **Optional device audio reuse:** in Export and storage, **Reuse audio on this device** is off by default. It keeps online speech in device-local IndexedDB, outside the vault, for up to 24 hours / 64 MiB / 128 parts (8 MiB per part). Expired audio is removed on use, on enabled startup and every ten minutes while enabled. Matching text, model, voice, pronunciation and enabled context can reuse audio without another synthesis request. Keys are hashes; note text, titles, paths and credentials are not stored as records. The audio itself can contain sensitive content and is not encrypted by this plugin; OS backups may include it. Disabling the option or **Clear reusable device audio** clears this separate cache without deleting exports or stopping current playback. System/local-model speech and exports do not use it. Storage failure falls back to ordinary synthesis, which may incur fees. Cache reuse removes synthesis waiting on a hit, not audio loading or document parsing time.
 
@@ -403,30 +426,56 @@ In a long-wait entry, `transfer` describes the most recent relevant request atte
 
 ## Commands
 
-- `Open voice reader controls`
-- `Read current note, PDF or HTML aloud`
-- `Export audio from current note, PDF or HTML`
-- `Export audio from the current note and insert it`
-- `Retry pending audio export merge only`
-- `Resume reading current note, PDF or HTML`
-- `Read current PDF aloud`
-- `Read current PDF from selection aloud`
-- `Read selection aloud`
-- `Read from selection aloud`
-- `Pause or resume voice reading`
-- `Seek backward 5 seconds`
-- `Seek forward 5 seconds`
-- `Move to previous reading chunk`
-- `Move to next reading chunk`
-- `Stop voice reading`
+Search for these English labels in the command palette. For the Chinese interface, see [the Chinese command list](reference.zh-CN.md#使用方式).
+
+| Task | Common commands |
+| --- | --- |
+| Controls | Open voice reader controls; Toggle reading toolbar in current note, PDF, HTML or web page |
+| Start or resume | Read current note, PDF, HTML or web page aloud; Read selection aloud; Read from selection aloud; Resume reading current note, PDF or HTML |
+| Playback | Pause or resume voice reading; Seek backward 5 seconds; Seek forward 5 seconds; Move to previous reading chunk; Move to next reading chunk; Sleep timer; Stop voice reading |
+| Other reading modes | Toggle focus reading / Narrator document; Read saved Copilot chat |
+| Practice | Shadowing; Replay sentence or current audio part; Replay previous sentence |
+| PDF | Read current PDF aloud; Read current PDF from selection aloud; Preview the current PDF page for reading; Preview selected PDF text; PDF outline and bookmarks |
+| Export | Export audio from current note, PDF, HTML or web page; Export audio from the current note and insert it; Retry pending audio export merge only |
+| Waiting for audio | Retry current audio part; Copy playback waiting-time summary |
+
+**Playback speed and synthesis speed are separate.** The player’s 0.5× to 3× setting applies to current and subsequent playback without resynthesis. It is not baked into exports. For engines that support it, **Playback and interface → Synthesis speed** (0.5 to 2) affects newly generated speech and can affect exports. System speech, BYOK and ElevenLabs models through OpenRouter use normal synthesis speed and hide that slider. MiMo interprets speed as an instruction, not an exact rate.
 
 ## Audio Export
 
-Open a Markdown note, text-based PDF or local HTML file and choose `Export audio`. A scope picker offers `Entire document`, `Selected text only`, and `From selection to end`; the latter two require a usable text selection. Local text extraction and position matching run before confirmation. The subsequent confirmation reports the exact readable character count, selected engine, synthesis segment count, scope, and planned save path, and its checkbox must be selected before synthesis starts. HTML and PDF exports save an attachment; inserting the result directly is available for Markdown notes only.
+Choose **Export audio** in a Markdown note, text-based PDF, local HTML file or loaded Web viewer page. Choose the entire document, selected text only or from selection to end. The latter two require a usable selection. After local extraction and matching, review the scope, engine, segment count, character count and vault destination. Check the confirmation box before starting. Only Markdown supports inserting the result directly.
 
-Local mode combines PCM WAV segments into one WAV file. Edge, Azure, and OpenRouter combine validated MP3 frames into one MP3 file. `Audio export save location` can use Obsidian's attachment folder (the default), the source file's folder, or a custom vault folder. Entire, selected, and remaining exports use filenames such as `Note name - narration.mp3`, `Note name - selection narration.mp3`, and `Note name - continued narration.mp3`, with a numeric suffix when needed. For Markdown, `Export & insert audio` embeds the result at the current cursor or appends it to the original note. PDF export saves an audio attachment only because a PDF cannot be edited to insert an Obsidian embed.
+System speech, local CosyVoice, MiMo and OpenAI Realtime combine PCM WAV segments into one WAV file. Edge, Azure, and OpenRouter combine validated MP3 frames into one MP3 file. `Audio export save location` can use Obsidian's attachment folder (the default), the source file's folder, or a custom vault folder. Entire, selected, and remaining exports use filenames such as `Note name - narration.mp3`, `Note name - selection narration.mp3`, and `Note name - continued narration.mp3`, with a numeric suffix when needed. For Markdown, `Export & insert audio` embeds the result at the current cursor or appends it to the original note. PDF export saves an audio attachment only because a PDF cannot be edited to insert an Obsidian embed.
 
-Export processes exactly the displayed chunks in sequence and does not perform playback prefetch. If synthesis fails or the task is stopped, no partial attachment is added. If every segment has already been synthesized but merging or attachment finalization fails, the control panel exposes `Retry merge only`; it reuses the kept local segments and makes no TTS API request. Starting another export is blocked until that retry succeeds or `Clear temporary data` discards the kept segments.
+Export synthesizes segments in order, without playback prefetch or the reusable device cache. If it fails, check which stage the message describes.
+
+### Interrupted synthesis
+
+1. **Look for a message that audio was kept for 30 minutes.** Keep the plugin loaded. Within 30 minutes of the interruption, go back to the same source and repeat the original export action and scope. For selections, select the same text at the same position. Do not try another export first.
+2. Check the reused segment count, remaining segments and remaining characters. For example, if 7 of 12 segments were completed, confirming again requests only the last 5. New requests and earlier failed attempts may be billed.
+3. If the source, selection, segmentation, engine configuration, consent or kept files no longer match, resumption stops. It does not silently restart a paid export from the beginning. Cancelling the resume, failed validation, expiry, clearing temporary data or unloading the plugin discards the pending work. Without a reuse notice, a new confirmation may cover the full range.
+
+Only the matching digest, paths, file state and deadline are kept in the in-memory resume record. Completed audio is in local temporary files. You cannot resume across restarts. Pressing Stop is not a way to save a checkpoint.
+
+### Failed merge or save after synthesis
+
+If the message says all segments were kept, choose **Retry merge only** in the control panel or use the corresponding command. This does not make a TTS request. Another export is blocked until the retry succeeds or **Clear temporary data** discards the segments. This is separate from the 30-minute synthesis recovery above. Check the destination before retrying because a write that has started cannot be recalled.
+
+## Timer and media keys
+
+**Sleep timer.** During reading, click the moon in the right sidebar player, run **Sleep timer** from the command palette, or choose **Sleep timer** in the top toolbar’s **More controls** or the docked outline’s **Outline options**. These entries share one timer. The sidebar shows the countdown or stopping point. Reopen any entry to change or cancel it.
+
+**15, 30 or 60 minutes** count elapsed time, including pauses. The timer stops reading and clears when the session ends. System sleep or app suspension may delay the stop.
+
+**Stop after current chapter** looks for the next usable Markdown heading or PDF outline entry, including a possible subheading. Try opening a PDF’s outline before starting playback. The last identified section ends at the end of the reading range. Without chapter information, the menu offers **Stop after segment (no chapter found)**. A stop within audio may be estimated from text position, not timed to a specific word. To include subsections, select a section range in the outline instead.
+
+**Fade-out.** When the player can adjust volume, a timed stop fades over the final five seconds. A chapter or segment stop uses a shorter fade of up to 2.4 seconds when the remaining audio duration is known. On expiry the audio goes silent before stopping. Cancelling during the fade instead restores the current playback level, including any volume changes you made.
+
+**Volume leveling** is off by default. It reduces louder audio parts locally from the next segment without boosting quiet ones or changing the saved volume or exported audio. If the system controls volume, player volume, leveling and fade-out may be unavailable. Use the device volume controls. The timer still stops reading.
+
+**System media keys and Bluetooth headsets.** The plugin requests control only once reading audio plays, not for voice tests or exports. It yields to an existing media session. Play, pause and stop control this reading. Previous and next track change reading segments. Back, forward and system scrubbing seek within the current audio part; the default step is five seconds when the device supplies no interval. The media title is the plugin name, not the document name or text.
+
+Not all devices expose these buttons. If another player takes over, use the in-app toolbar. Headset controls cannot start a different document after the reading session ends.
 
 ## Keyboard And Progress Seeking
 
@@ -448,13 +497,15 @@ Both overall timelines use measured audio durations when available and estimates
 
 ## PDF Reading
 
-Open a PDF stored in the vault, then click `Read file` in the control panel or run a PDF-capable command. Text extraction happens locally page by page. Once enough text for the first configured chunk is available, synthesis and playback can begin while later pages continue parsing. The Stop button cancels parsing, playback, and outstanding synthesis requests.
+Open a PDF stored in the vault, then click `Read file` in the control panel or run a PDF-capable command. Text extraction happens locally page by page. Once enough text for the first configured chunk is available, synthesis and playback can begin while later pages continue parsing. Stop ends playback and further parsing and attempts to cancel outstanding synthesis. Sent requests may still be billed.
 
 **Preview the current PDF page for reading** is available under the PDF toolbar's **More controls** and in the command palette. It shows the current page after applying the reading filters and formula rules, with deferred footnotes shown separately if enabled. Whole-document segmentation can span pages. The preview runs locally and does not start playback, call a speech API, or change the PDF.
 
-To start at a specific position, select text in the PDF text layer and click `Read from selection`, or run `Read current PDF from selection aloud`. The plugin starts extraction on that page and combines the selection's relative page coordinates with text matching, so repeated wording in an abstract and a later column can be distinguished. `Read selection` reads only the selected PDF text. If coordinates are unavailable, text matching remains as a compatibility fallback; if neither locator can be matched, the plugin displays a notice and starts at the beginning of the selected page.
+Select text in the PDF text layer. **Read selection** reads just that text. **Read from selection** or **Read current PDF from selection aloud** starts there and continues to the end. The reader checks text and available page coordinates to distinguish repeated phrases. If the selection or starting point cannot be verified, it asks you to select again instead of starting at the top of the page. Wait for the page to render and select a slightly longer phrase in one column.
 
 The PDF must contain selectable embedded text. Password-protected, damaged, scanned, or image-only files cannot be extracted; run OCR or unlock the file first. The reader uses text coordinates to recognize common two-column pages and read each vertical band left column before right column, while treating full-width headings as boundaries. Unusual layouts, rotated text, sidebars, and complex tables can still require a manual selection start or a better-tagged source PDF.
+
+**Check the layout.** Margin detection accounts for the position of the cropped page area. On rotated pages or when coordinates are unreliable, uncertain text is generally kept. Footnote separators and formula overbars depend on line and glyph positions; not every horizontal line is a formula. If the preview omits body text, try disabling **Skip PDF headers and footers** or restoring the original order with footnotes, then preview again.
 
 Use `Resume file` in the control panel or `Resume reading current note, PDF or HTML` in the command palette. PDF resume checks the file timestamp and locates the saved anchor on its page. Markdown and HTML resume match the saved text anchor. If the location cannot be reliably matched, reading does not start automatically; choose a new selection or read from the beginning.
 

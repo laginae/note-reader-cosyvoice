@@ -1,5 +1,6 @@
 'use strict';
 
+const { workspaceFocus } = require('./workspace-focus');
 const KEYBOARD_SEEK_SECONDS = 5;
 
 function plainPlaybackKey(event) {
@@ -36,7 +37,7 @@ function bindPdfPlaybackKeys(plugin, doc) {
     if (!plainPlaybackKey(event)) return;
     const space = isSpaceKeyEvent(event), delta = getKeyboardSeekDeltaSeconds(event);
     if (!space && !delta) return;
-    const session = plugin.activeSession, view = plugin.app.workspace.activeLeaf?.view;
+    const session = plugin.activeSession, view = workspaceFocus(plugin.app.workspace).view;
     if (!session || session.stopped || session.kind === 'audio-export' || session.sourceKind !== 'pdf'
       || (space && !plugin.readerState?.canPause) || !view?.file?.path || view.file.path !== session.filePath
       || view.getViewType?.() !== 'pdf' || view.contentEl?.ownerDocument !== doc) return;

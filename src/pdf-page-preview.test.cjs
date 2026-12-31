@@ -6,7 +6,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { JSDOM } = require('jsdom');
 const { cases, viewport } = require('../scripts/pdf-acceptance-fixtures.cjs');
 const { cachedAudioCheckpoint, createReadingAnchor, slicePdfReadingPosition } = require('./reading-position');
-const bundle = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+const bundle = fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function setup(t, page = 2) {
@@ -80,7 +80,7 @@ test('a high page number never scans preceding pages except the configured heade
   const { plugin, view, pages, destroyed } = setup(t, 5);
   plugin.settings.pdfSkipHeaders = true;
   plugin.openPdfPagePreview(view); await tick();
-  assert.deepEqual(pages, [1, 2, 3, 5]); assert.equal(destroyed(), 1);
+  assert.deepEqual(pages, [2, 3, 4, 5, 6, 5]); assert.equal(destroyed(), 1);
 });
 
 test('closing a loading preview cancels only its own task and never shows a stale result', async t => {

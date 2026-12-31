@@ -43,6 +43,43 @@ test('empty workspace is safe', () => {
   const o = new SidebarOutline({ settings: {}, getCurrentReadableFile: () => null }, new JSDOM('').window.document);
   o.refresh(); assert.equal(o.rows.size, 0); o.destroy();
 });
+test('pointer tracking follows an adopted sidebar, leaves clicks alone and releases on blur or cancellation', t => {
+  const { outline, doc, calls } = fixture();
+  const pop = new JSDOM('<main/>').window;
+  t.after(() => { outline.destroy(); pop.close(); doc.defaultView.close(); });
+  function pointer(node, type, id = 1) {
+    const event = new (node.ownerDocument || node).defaultView.Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'pointerId', { value: id });
+    node.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, false);
+  }
+  pointer(outline.expand, 'pointerdown');
+  assert.equal(outline.pointerBusy, true);
+  pop.document.body.append(outline.root);
+  assert.equal(outline.pointerBusy, false);
+  pointer(outline.expand, 'pointerdown');
+  pointer(doc, 'pointerup');
+  pointer(pop.document, 'pointerup', 2);
+  assert.equal(outline.pointerBusy, true);
+  outline.expand.addEventListener('pointerup', event => event.stopPropagation(), { once: true });
+  pointer(outline.expand, 'pointerup');
+  assert.equal(outline.pointerBusy, false);
+  outline.expand.click();
+  assert.equal(outline.rows.size, 4);
+  for (const type of ['pointercancel', 'lostpointercapture', 'blur', 'pagehide']) {
+    pointer(outline.expand, 'pointerdown');
+    if (type === 'blur' || type === 'pagehide') pop.dispatchEvent(new pop.Event(type));
+    else pointer(pop.document, type);
+    assert.equal(outline.pointerBusy, false);
+  }
+  pointer(outline.expand, 'pointerdown');
+  doc.body.append(outline.root);
+  outline.destroy();
+  pointer(outline.expand, 'pointerdown');
+  assert.equal(outline.pointerBusy, false);
+  assert.equal(outline.releasePointer, null);
+  assert.deepEqual(calls, []);
+});
 test('outline controls use one Obsidian tooltip without a duplicate native title', () => {
   const { outline } = fixture();
   for (const control of outline.root.querySelectorAll('[aria-label]')) {

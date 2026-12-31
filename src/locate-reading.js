@@ -1,10 +1,9 @@
 'use strict';
 
 const { currentSourceRanges, markdownReadingHighlight } = require('./markdown-source');
-const { getHtmlReaderDocument } = require('./html-text');
+const { getHtmlReaderDocument, htmlSpeechOptions } = require('./html-text');
 const { highlightDocument } = require('./dom-highlights');
 const { getWebPageUrl, updateWebHighlight } = require('./web-page');
-const { academicOptions } = require('./academic-speech');
 const { htmlReadingTarget } = require('./html-highlights');
 const { pdfReadingPage } = require('./pdf-highlights');
 const { readingLeaf } = require('./reading-pane');
@@ -17,7 +16,7 @@ async function locateReading(plugin, initiator) {
   const workspace = plugin.app.workspace;
   const current = () => plugin.activeSession === session && session.currentChunkIndex === index;
   const options = { text: session.chunks[index], locateOnly: true,
-    academic: academicOptions(session.synthesisSettings || plugin.settings) };
+    academic: htmlSpeechOptions(session.synthesisSettings || plugin.settings) };
   if (['html', 'web'].includes(session.sourceKind)) {
     const highlight = plugin.getCurrentReadingHighlight?.();
     if (highlight?.index === index) options.text = htmlReadingTarget(session, highlight, plugin.settings).text;
@@ -88,7 +87,8 @@ async function locateReading(plugin, initiator) {
     } else {
       const highlight = plugin.getCurrentReadingHighlight?.();
       const number = pdfReadingPage(session, highlight?.index === index ? highlight : { index }, plugin.settings,
-        text => plugin.sanitizeAudioExportText(text, session.synthesisSettings || plugin.settings));
+        text => plugin.preparePdfPageSpeechText?.(text, session.synthesisSettings || plugin.settings)
+          ?? plugin.sanitizeAudioExportText(text, session.synthesisSettings || plugin.settings));
       if (!Number.isInteger(number)) return 'unmatched';
       const page = (view.contentEl || view.containerEl)?.querySelector(`[data-page-number="${number}"]`);
       if (page) {

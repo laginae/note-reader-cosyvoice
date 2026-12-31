@@ -17,7 +17,18 @@ function speechEnvironment(wrapper = false, source = systemEnvironment) {
 
 function localPath(file, platform = os.platform()) {
   if (typeof file !== 'string' || /[\0\r\n]/.test(file) || /^[/\\]{2}/.test(file)) return false;
-  return platform === 'win32' ? /^[A-Za-z]:[\\/][^:]*$/.test(file) : path.posix.isAbsolute(file);
+  if (platform !== 'win32') return path.posix.isAbsolute(file);
+  if (!/^[A-Za-z]:[\\/][^:\x00-\x1f<>"|?*]*$/.test(file)) return false;
+  return file.slice(3).split(/[\\/]/).every(part => part === '.' || part === '..'
+    || (!/[. ]$/.test(part) && !/^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9\u00b9\u00b2\u00b3]) *(?:\.|$)/i.test(part)));
+}
+
+function windowsSpeechFiles(inputPath, outputPath) {
+  if (![inputPath, outputPath].every(file => localPath(file, 'win32') && !/[\\/.]$/.test(file))
+    || inputPath.length + outputPath.length > 8192) return null;
+  const input = path.win32.normalize(inputPath).toLowerCase();
+  const output = path.win32.normalize(outputPath).toLowerCase();
+  return input === output ? null : { input, output };
 }
 
 function resolvePowerShellExecutable(root = systemEnvironment.SystemRoot) {
@@ -49,4 +60,35 @@ async function edgeProgram(file, platform = os.platform(), searchPath = systemEn
   return null;
 }
 
-module.exports = { speechEnvironment, localPath, resolvePowerShellExecutable, validWrapper, edgeProgram };
+// Only compare filesystem aliases. Never strip a device prefix to authorize a
+// program, a named pipe, or an arbitrary device as a local drive path.
+function comparisonPath(value, paths) {
+  if (typeof value !== 'string' || /[\0\r\n]/.test(value)) return null;
+  if (paths !== path.win32) return value;
+  const file = value.replace(/\//g, '\\');
+  if (!/^\\\\[.?]\\/.test(file)) return file;
+  const rest = file.slice(4);
+  if (/^[A-Za-z]:\\/.test(rest)) return rest;
+  if (/^UNC\\[^\\]+\\[^\\]+(?:\\|$)/i.test(rest)) return '\\\\' + rest.slice(4);
+  return null;
+}
+
+function isInsideDirectory(file, directory, paths = path) {
+  const target = comparisonPath(file, paths);
+  const root = comparisonPath(directory, paths);
+  if (!target || !root) return false;
+  const relative = paths.relative(paths.resolve(root), paths.resolve(target));
+  return relative !== '..' && !relative.startsWith('..' + paths.sep) && !paths.isAbsolute(relative);
+}
+
+async function externalProgram(file, vault) {
+  if (!localPath(file)) return null;
+  if (!vault) return file;
+  if (isInsideDirectory(file, vault)) return null;
+  try {
+    const [program, root] = await Promise.all([fs.promises.realpath(file), fs.promises.realpath(vault)]);
+    return localPath(program) && !isInsideDirectory(program, root) && (await fs.promises.stat(program)).isFile() ? program : null;
+  } catch { return null; }
+}
+
+module.exports = { speechEnvironment, localPath, windowsSpeechFiles, resolvePowerShellExecutable, validWrapper, edgeProgram, isInsideDirectory, externalProgram };

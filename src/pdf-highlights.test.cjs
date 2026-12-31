@@ -261,6 +261,107 @@ function columnFollowFixture() {
     ['Left ending.',40,700], ['Right ending.',330,700]], 'Left ending. Right first. Right middle.');
 }
 
+test('projected split and merged spans keep source column order, filtering, and audio-part clipping', t => {
+  const f = columnFollowFixture();
+  t.after(() => { f.highlighter.destroy(); f.dom.window.close(); });
+  const source = f.session.pdfHighlightPages.get(1);
+  source.omittedRegions = [{ xMin: 39, xMax: 261, yMin: 699, yMax: 701 }];
+  const last = f.page.querySelectorAll('span')[4];
+  const end = last.cloneNode();
+  last.textContent = 'Left '; end.textContent = 'ending.';
+  const rect = (left, width) => () => ({ left, right: left + width, top: 700 - f.scroller.scrollTop,
+    bottom: 712 - f.scroller.scrollTop, width, height: 12 });
+  last.getBoundingClientRect = rect(40, 80); end.getBoundingClientRect = rect(120, 140);
+  last.before(end);
+  const right = source.items[1];
+  source.items.splice(1, 1, { ...right, str: 'Right', width: 100 },
+    { ...right, str: 'first.', width: 120, transform: [12,0,0,12,430,700] });
+  f.highlighter.update();
+  const cache = f.highlighter.cached.get(f.view);
+  assert.deepEqual(cache.nodes.map(n => n.textContent), ['Left ', 'ending.', 'Right first.', 'Right middle.']);
+  assert.equal(f.scroller.scrollTop, 228);
+  assert.equal(cache.pages[0].text.includes('Leftfirst.'), false);
+  f.session.audioParts = { 0: ['Left ending.', 'Right first.', 'Right middle.'] };
+  f.session.currentPartIndex = 1;
+  f.highlighter.update();
+  assert.equal(f.scroller.scrollTop, 44);
+  assert.deepEqual(f.marked(), ['Right first.']);
+  assert.deepEqual(cache.selections.get(cache.nodes[0]), { start: 0, end: 12 });
+});
+
+test('source-only overlays apply the crop matrix and zoom and yield to real text when it mounts', t => {
+  const f = playbackFixture([['First.', 40, 100], ['Later.', 40, 200]], 'First.');
+  t.after(() => { f.highlighter.destroy(); f.dom.window.close(); });
+  const layer = f.page.querySelector('.textLayer');
+  layer.remove();
+  f.session.pdfHighlightPages.get(1).viewport.transform = [1, 0, 0, -1, -10, 820];
+  f.page.getBoundingClientRect = () => ({ left: 20, top: 40, width: 1200, height: 1600 });
+  f.highlighter.update();
+  const mark = f.page.querySelector('.note-reader-pdf-rectangle');
+  assert.equal(mark.style.left, '5%');
+  assert.ok(Math.abs(parseFloat(mark.style.top) - 13.8) < 0.01);
+  assert.equal(f.marked().length, 0);
+  f.page.append(layer);
+  f.highlighter.update();
+  assert.deepEqual(f.marked(), ['First.']);
+  assert.equal(f.page.querySelectorAll('.note-reader-pdf-rectangle').length, 1);
+  f.view.file.stat.mtime++;
+  f.highlighter.update();
+  assert.equal(f.page.querySelector('.note-reader-pdf-overlay'), null);
+});
+
+test('bounded PDF pages restore exact source, math changes and cross-page anchors on a backward jump', t => {
+  const { PdfHighlightPageStore } = require('./pdf-highlight-pages');
+  const { pdfReadingPage } = require('./pdf-highlights');
+  const f = playbackFixture([['First.', 40, 100], ['Ending.', 40, 200]], 'Ending. Next.');
+  t.after(() => { f.highlighter.destroy(); f.dom.window.close(); });
+  const pages = new PdfHighlightPageStore(2);
+  const original = f.session.pdfHighlightPages.get(1);
+  pages.set(1, original);
+  pages.get(1).mathChanges = [];
+  const rows = [['Next.', 40, 100], ['Later.', 40, 200]];
+  pages.set(2, sourceRows(rows));
+  pdfPage(f.doc, 2, rows);
+  for (let i = 3; i <= 120; i++) pages.set(i, sourceRows([['Sample ' + i, 40, 100]]));
+  assert.equal(pages.size, 2);
+  assert.ok(pages.has(1)); assert.equal(pages.get(121), undefined);
+  f.session.pdfHighlightPages = pages;
+  f.session.audioParts = { 0: ['Ending.', 'Next.'] }; f.session.currentPartIndex = 1;
+  assert.equal(pdfReadingPage(f.session, { index: 0 }, f.plugin.settings, x => x), 2);
+  assert.deepEqual(pages.get(1), original); assert.notEqual(pages.get(1), original);
+  f.highlighter.update(); assert.deepEqual(f.marked(), ['Next.']);
+  f.session.currentPartIndex = 0; f.highlighter.update(); assert.deepEqual(f.marked(), ['Ending.']);
+  assert.equal(pages.size, 2);
+  pages.clear(); assert.equal(pages.has(1), false); assert.equal(pages.has(120), false);
+});
+
+test('progressive extraction keeps live source identity, cached layout and the located page pair', t => {
+  const { PdfHighlightPageStore } = require('./pdf-highlight-pages');
+  const { pdfReadingPage } = require('./pdf-highlights');
+  const f = playbackFixture([['First.',40,100], ['Ending.',40,200]], 'Ending. Next.');
+  t.after(() => { f.highlighter.destroy(); f.dom.window.close(); });
+  const pages = new PdfHighlightPageStore(2);
+  const rows = [['Next.',40,100], ['Later.',40,200]];
+  pages.set(1,f.session.pdfHighlightPages.get(1)).set(2,sourceRows(rows));
+  pdfPage(f.doc,2,rows);
+  f.session.pdfHighlightPages = pages;
+  f.highlighter.update();
+  const cache = f.highlighter.cached.get(f.view);
+  assert.deepEqual(f.marked(),['Ending.','Next.']);
+  for (let n=3; n<=30; n++) {
+    pages.set(n,sourceRows([['Page ' + n + '.',40,100]]));
+    f.highlighter.update();
+    assert.strictEqual(f.highlighter.cached.get(f.view),cache);
+  }
+  f.session.chunkPageNumbers = [10];
+  f.session.chunks = ['Page 10. Page 11.'];
+  assert.equal(pdfReadingPage(f.session,{index:0},f.plugin.settings,x=>x),10);
+  const located = pages.get(10), following = pages.get(11);
+  pages.set(31,sourceRows(rows));
+  assert.strictEqual(pages.get(10),located);
+  assert.strictEqual(pages.get(11),following);
+});
+
 test('cross-column follow keeps the reading start at the left foot, not the top of the next column', () => {
   const f = columnFollowFixture();
   f.highlighter.update();

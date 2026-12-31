@@ -1,8 +1,21 @@
-# CozyCat Read Aloud: desktop guide
+# CozyCat Read Aloud: desktop guide (3.0.0)
 
 [Home](../README.md) · [简体中文](guide.zh-CN.md) · [Detailed reference](reference.md) · [Changelog](../CHANGELOG.md)
 
 Jump to [system speech](#system-speech), [MiMo](#xiaomi-mimo), [Edge](#edge-tts), [OpenRouter](#openrouter), [OpenAI](#openai-realtime), [a local server](#local-speech-server) or [other APIs](#other-speech-apis). For installed models, see [local CosyVoice](local-cosyvoice-setup.md).
+
+## Quick start for 3.0.0
+
+1. **Test a voice.** On Windows and macOS, start with **System speech**. On Linux, choose and configure an engine under **Speech engine** first. Use **Test voice** to hear the sample. Online services require separate permission.
+2. **Start listening.** Open a note, choose a scope on the reading toolbar and press Play. Choose **0.5× to 3×** in the player’s speed menu. Leave **Synthesis speed** alone if you just want faster playback.
+3. **Set a stopping point.** While reading, click the moon in the right sidebar player or run **Sleep timer** from the command palette. Choose **15, 30 or 60 minutes** or **Stop after current chapter**. The player shows the countdown or stopping point.
+4. **Find a setting.** Change the interface language in the settings header. Search for “voice” or “buffer” to jump to a setting, even inside a collapsed group. Changing languages does not change the voice.
+
+**Sleep timer.** You can also use **More controls → Sleep timer** on the top toolbar or **Outline options → Sleep timer** in the docked outline. All four entries control the same timer. Pauses count toward a timed stop. Without a usable heading or PDF outline, **Stop after segment** stops at the end of the current reading segment, which may differ from a paragraph. To hear a specific section, choose **Read this section only** in the outline.
+
+**Fade-out and volume.** On supported devices, audio fades over the last five seconds of a timed stop, or briefly before a chapter or segment ends. The reader stops without turning the volume back up. To keep listening, reopen the menu and cancel the timer. This restores the current playback level. If the system controls volume, the player slider, **Volume leveling** and fade-out may be unavailable. Use the device controls. The timer can still stop reading.
+
+[Timer and media keys](reference.md#timer-and-media-keys) · [Resume an export](#resume-an-export)
 
 ## Reading controls
 
@@ -12,7 +25,7 @@ Open a note, text PDF, local HTML file or a loaded Web viewer page. Open the rea
 
 **For local HTML:** first install and enable [HTML Reader](https://community.obsidian.md/plugins/obsidian-html-plugin) from **Settings -> Community plugins -> Browse**, then open a vault-local `.html` or `.htm` file in it. HTML Reader is required for HTML selections, reading from a selected position, and the original-page toolbar, highlighting and outline navigation. Whole-file text extraction itself does not depend on that renderer. External web pages use Obsidian's built-in **Web viewer**, not HTML Reader.
 
-Use pause/resume, playback speed, volume, segment navigation and seeking without starting a new synthesis just to change playback speed. For exports, review the scope, character count and destination before confirming.
+Use the player to pause, resume, adjust volume, change segments and seek. Changing playback speed does not resynthesize prepared audio. The player’s speed and volume are not applied to exported files.
 
 **Change the voice.** Choose the speech icon next to playback speed, or open **More** in a narrow pane. Pick a preset for the current engine. Audio already playing or buffered keeps its voice; the next synthesis uses your new choice. For a custom API, open **Voice settings** to review the profile and confirm the new voice.
 
@@ -24,11 +37,23 @@ Use pause/resume, playback speed, volume, segment navigation and seeking without
 
 ### Text and PDF previews
 
+**Selections.** If the reader cannot verify the selected text or its starting point, return to the source and select it again. For a PDF, wait for the text layer to load and select a distinctive phrase in one column. The reader won’t start at the top of the page instead.
+
+**Extracted text.** Text from PDFs, HTML and OCR is not parsed as Markdown. For example, `100%% finished` won’t cause the rest of a passage to be treated as a comment.
+
+**Markdown footnotes.** With **Strip Markdown** on, the reader skips markers such as `[^1]` but keeps the note text in `[^1]: Source details` and inline notes such as `^[A short explanation]`. PDF footnotes use separate layout settings.
+
+**Mixed Chinese and English.** A short formula follows the surrounding sentence. For example, `$x > 0$` can read as “x 大于 0” in Chinese or “x greater than 0” in English. An abbreviation like `SOC` in a Chinese sentence won’t by itself trigger an English reading. When the context is unclear, the reader uses **Math reading language**. Your selected voice stays the same.
+
 **Parentheses in prose.** Keep the words with natural pauses, leave punctuation unchanged, or omit asides. Check the local preview before omitting important details.
 
 **Check a PDF before listening.** In **More controls** on the PDF toolbar, preview the current page or selected text. Both commands work locally and can show examples of detected changes.
 
+For two-column, cropped or footnote-heavy pages, compare the preview with the source. If filtering removes body text, turn off **Reading content → Skip PDF headers and footers** and start reading again. Scans without a usable text layer need OCR first.
+
 ### Playback keys
+
+**Media keys and Bluetooth headsets.** Start reading in the plugin first. Depending on your device, you can play, pause, stop, move to the previous or next segment with the track buttons, or seek within the current audio part. The system progress bar is not the whole document. Headset buttons cannot start a new reading after Stop. If another player controls the media keys, use the reading toolbar.
 
 **Keyboard playback:** In the PDF you are listening to, press **Space** to pause or resume, **Left Arrow** to go back five seconds, or **Right Arrow** to go forward five seconds. The toolbar can stay closed. Seeking while paused does not resume playback. During buffering, the arrows do not turn the page. Stop reading or switch to another file and the keys work as usual. Switch back to the PDF while its session is still active to use the shortcuts again.
 
@@ -62,9 +87,18 @@ In Markdown **Live Preview** or **Source mode**, right-click to **Read aloud fro
 
 For a floating speaker icon, separately install and enable the optional **Editing Toolbar** community plugin. Ordinary reading does not require it. In **Playback and interface**, enable **Floating toolbar reading icon** and choose its action: **Read selected text** (default), or **Read from selection** to continue to the document end. Both require a selection.
 
-The context menu and floating icon have independent switches in **Playback and interface**. After changing floating-toolbar options, reselect text to refresh the icon and its tooltip.
+The context menu and floating icon have separate switches. CozyCat updates its own Editing Toolbar entry only when you explicitly toggle **Floating toolbar reading icon** or change its action. Starting the plugin, changing language or saving unrelated settings does not rewrite the toolbar. If the icon or label is stale, check that Editing Toolbar is enabled, switch the icon off and on, then select text again.
 
 [Editing Toolbar demo](../README.md#editing-toolbar-demo) · [Right-click demo](../README.md#right-click-menu-demo)
+
+### Resume an export
+
+Check the scope, character count, segment count and destination before the first export. If it fails, use the message to decide what to do:
+
+- **Synthesis interrupted, some audio kept:** keep the plugin loaded. Within **30 minutes**, return to the same source, select the same range and use the original export action. Look for the reused segment count and remaining work in the confirmation dialog. Confirm again to synthesize only the remainder. Cancelling discards the kept parts.
+- **All segments synthesized, but the merge or save failed:** choose **Retry merge only**. This makes no new synthesis request.
+
+Sent or failed requests may still be billed. If there is no reuse notice, review the cost as a new export. [Retention and cleanup](reference.md#audio-export)
 
 ## Voice setup and reading
 
@@ -72,11 +106,13 @@ Choose one service under **Settings → CozyCat Read Aloud → Speech engine**. 
 
 ### System speech
 
-On Windows and macOS, new installations use system speech by default. You can start listening without an API key.
+On first install and after you reset **Speech engine** or all settings, Windows and macOS default to **System speech** without an API key. Linux shows **Setup needed** until you configure a supported engine. An update keeps your existing engine and voice.
 
 1. Set **Reading method** to **System speech**, or click **Use system speech** in **Quick start**.
 2. Keep **System default** or choose an installed voice. If you just installed one, click **Refresh**.
 3. Click **Test voice**, then open a note and press **Play**.
+
+On Windows, consecutive segments can share a local SAPI process. No setup is needed. The process exits when idle and can restart on demand.
 
 Choose an offline voice to keep the text on your computer. Windows Narrator's Natural and Natural HD voices aren't available through the plugin. [Find compatible system voices](reference.md#system-voice-details)
 
@@ -99,11 +135,17 @@ The helper is third-party software, not bundled with the plugin. Speech is onlin
 
 ### OpenRouter
 
-Refresh the public voice list manually. Strict endpoint filtering uses a catalog less than one hour old and excludes safety retention. Also choose ZDR only for Google and other models in [account settings](https://openrouter.ai/settings/privacy), with content logging and sharing disabled. [ZDR requests depend on account policy](https://openrouter.ai/docs/guides/features/zdr); no training does not mean no retention.
+**OpenRouter defaults.** Desktop and mobile both start with **Kokoro 82M** (`hexgrad/kokoro-82m`) and **Emma** (`bf_emma`, UK English). Updating the plugin keeps your saved model and voice. This preset does not turn on online speech.
+
+**Strict endpoint filter.** Select OpenRouter, click **Refresh catalog** once, then enable **Strict endpoint filter**. The public catalog lasts only for this plugin run. Once it is an hour old, the next strict synthesis request triggers a recheck. There is no hourly background poll. Catalog checks send neither reading text nor API keys. Synthesis still sends the text you choose to read.
+
+If the check fails or the model has no eligible endpoint explicitly listed without safety retention, synthesis stops without relaxing the filter. Refresh manually after a plugin reload or a failed refresh. If no route qualifies, choose another model.
+
+Built-in choices include Qwen3 TTS (serena), Chatterbox, Voxtral 3.1, Inworld Flash and MAI-Voice 2.1. Also choose ZDR only for Google and other models in [account settings](https://openrouter.ai/settings/privacy), with content logging and sharing disabled. [ZDR requests depend on account policy](https://openrouter.ai/docs/guides/features/zdr); no training does not mean no retention.
 
 1. Create an [OpenRouter API key](https://openrouter.ai/settings/keys), set a spending limit, and ensure the account has usable credit.
 2. Choose **OpenRouter** under **Speech service**, store the key in **Obsidian SecretStorage**, and enable **Allow OpenRouter online processing**.
-3. Choose a model and one of its compatible voices. Test a short selection before a long reading or export.
+3. Choose a model and a compatible voice. Selecting **Custom voice ID** opens the advanced options and focuses **OpenRouter TTS voice**, not the model field. Test a short selection first.
 4. Keep account-level logging and data sharing disabled for private content.
 
 The plugin always requests ZDR and denies provider data collection; it does not relax these settings if a route is unavailable. Text still passes through OpenRouter and an eligible provider. Voices and prices differ by model.
@@ -165,5 +207,7 @@ Select a term to correct its pronunciation, or add rules in settings, such as `A
 **Prefer no cloud text processing?** Use installed offline system voices for the easiest setup, or configure [local CosyVoice](local-cosyvoice-setup.md) for a dedicated local model. For CosyVoice, install and test the runtime and model, select **Local CosyVoice**, and set **CosyVoice script** to your compatible wrapper. Keep online consent switches off. The configured runtime and wrapper remain part of your trust boundary.
 
 **Already using Azure?** Select **Microsoft Azure Speech**, configure your Speech resource's cloud and region, save its key in SecretStorage, and enable Azure online processing. See [Azure configuration](reference.md#configure-microsoft-azure-speech).
+
+**Clearing audio and revoking permission are separate actions.** **Export and storage → Clear reusable device audio** removes the cross-session cache without stopping playback or deleting exports. To prevent further online synthesis, turn off the current service’s processing permission. Sent requests cannot be recalled. To remove the cached copies as well, turn off **Reuse audio on this device** separately.
 
 Online speech, temporary audio, exported attachments and vault synchronization have different privacy boundaries. No service choice makes every part of the workflow automatically private. See [Privacy and disclosures](reference.md#privacy) for details.

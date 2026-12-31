@@ -13,7 +13,7 @@ function createSettingsHeader(root, language, onChange) {
   const doc = root.ownerDocument;
   const header = doc.createElement('div');
   header.className = 'note-reader-settings-header';
-  const title = doc.createElement('h2');
+  const title = doc.createElement('strong');
   title.textContent = 'CozyCat Read Aloud';
   const select = doc.createElement('select');
   select.className = 'note-reader-settings-language';

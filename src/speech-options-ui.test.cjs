@@ -62,7 +62,7 @@ test('voice guidance and placeholders follow model switches in English and Chine
 
 test('synthesis receives substituted text while original highlight text and request-local context survive', async () => {
   const f = settingsFixture('english', 'openrouter-tts', {openRouterModel:'elevenlabs/eleven-v4', openRouterContext:true,
-    speechTermsEnabled:true,speechTerms:'AI = artificial intelligence'});
+    openRouterConsent:true,speechTermsEnabled:true,speechTerms:'AI = artificial intelligence'});
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'reader-terms-test-'));
   try {
     const plugin = Object.create(f.pluginClass.prototype);
@@ -73,12 +73,12 @@ test('synthesis receives substituted text while original highlight text and requ
       totalChunks:3,currentChunkIndex:1,synthesisSettings:{...plugin.settings},speechPartLimit:800};
     planSpeechParts(session,1);
     plugin.runSpeechEngine = async (input, output, snapshot, engine, context) => {
-      assert.equal(await fs.readFile(input,'utf8'), 'artificial intelligence works.');
+      assert.equal(input.text, 'artificial intelligence works.');
       assert.equal(snapshot, session); assert.equal(engine, 'openrouter-tts');
       const request = JSON.parse(f.api.buildOpenRouterTtsRequestBody('artificial intelligence works.', snapshot.synthesisSettings, context));
       assert.deepEqual(request.provider, {data_collection:'deny', zdr:true, options:{elevenlabs:{previous_text:'Before.',next_text:'After.'}}});
-      await fs.writeFile(output, new Uint8Array(100));
-      return {boundaries:[], duration:1};
+      assert.equal(output, null);
+      return Buffer.alloc(100);
     };
     const prepared = await plugin.prepareChunk('AI works.',1,session);
     assert.deepEqual(prepared.sentenceCues, []);

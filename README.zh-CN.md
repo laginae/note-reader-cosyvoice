@@ -10,7 +10,7 @@
 
 **语言：** [English](README.md) | 简体中文 | [Deutsch](docs/i18n/README.de.md) | [Français](docs/i18n/README.fr.md) | [Русский](docs/i18n/README.ru.md) | [한국어](docs/i18n/README.ko.md) | [日本語](docs/i18n/README.ja.md) | [Español](docs/i18n/README.es.md) | [Italiano](docs/i18n/README.it.md) | [Português](docs/i18n/README.pt.md)
 
-[2.6.3](docs/releases/2.6.3.md) · Cozy Read Aloud 已更名为 **CozyCat Read Aloud**，直接更新即可保留设置。[全部更新日志](CHANGELOG.md)
+[3.0.0](docs/releases/3.0.0.md) · 睡眠定时、长篇 PDF 按需预读和音频续导。直接更新即可保留设置。[全部更新日志](CHANGELOG.md)
 
 ## 只听选中的一段
 

@@ -17,11 +17,8 @@ async function digest(value) {
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 async function audioCacheKey(text, settings, context = {}, sourceText = text) {
-  // Only synthesis-affecting configuration; never persist this preimage.
-  const fields = Object.keys(settings).filter(key => /^(speechEngine|systemVoice|edgeTts|azure|openRouter|mimo|byok|remote|speed$|speechTerms|mathReadingLanguage|academic|scriptPath|speaker|reference)/.test(key));
-  const version = settings.speechEngine === 'mimo-tts' ? 'cozy-mimo-once-v2' : 'cozy-audio-v1';
-  return digest([version, text, sourceText, canonical(Object.fromEntries(fields.map(key => [key, settings[key]]))),
-    canonical(settings.openRouterContext === true ? context : {})]);
+  const { synthesisKey } = require('@laginae/note-reader-core/synthesis-key');
+  return digest(['cozy-audio-v3', canonical(synthesisKey(text, settings, context, sourceText))]);
 }
 function expired(row, now) {
   return !Number.isFinite(row?.created) || row.created > now || row.created + TTL_MS <= now;
@@ -39,7 +36,8 @@ function evictionKeys(rows, now) {
 class IndexedAudioStore {
   constructor(namespace, indexedDB = globalThis.indexedDB) { this.namespace = namespace; this.indexedDB = indexedDB; }
   async open() {
-    if (!this.pending) this.pending = digest(this.namespace).then(hash => new Promise((resolve, reject) => {
+    if (this.pending) return this.pending;
+    const pending = this.pending = digest(this.namespace).then(hash => new Promise((resolve, reject) => {
       if (!this.indexedDB) return reject(new Error('Device storage unavailable'));
       const request = this.indexedDB.open(`cozy-audio-${hash}`, 1);
       let timedOut = false;
@@ -50,10 +48,11 @@ class IndexedAudioStore {
       };
       request.onsuccess = () => { clearTimeout(timer); const db = request.result;
         if (timedOut) { db.close(); return; }
-        db.onversionchange = () => { db.close(); this.pending = null; }; resolve(db); };
-      request.onerror = request.onblocked = () => { clearTimeout(timer); reject(new Error('Device storage unavailable')); };
+        db.onversionchange = () => { db.close(); if (this.pending === pending) this.pending = null; }; resolve(db); };
+      request.onerror = request.onblocked = () => { timedOut = true; clearTimeout(timer); reject(new Error('Device storage unavailable')); };
     }));
-    return this.pending;
+    try { return await pending; }
+    catch (error) { if (this.pending === pending) this.pending = null; throw error; }
   }
   async transaction(action) {
     const db = await this.open();
@@ -91,6 +90,7 @@ class IndexedAudioStore {
     });
   }
   clear() { return this.transaction((meta, audio) => { meta.clear(); audio.clear(); }); }
+  delete(key) { return this.transaction((meta, audio) => { meta.delete(key); audio.delete(key); }); }
   async close() { if (this.pending) { try { (await this.pending).close(); } catch {} this.pending = null; } }
 }
 class DeviceAudioCache {
@@ -131,6 +131,7 @@ class DeviceAudioCache {
     try { await this.serialize(() => this.store.prune(this.now())); } catch { this.failed = true; }
   }
   clear() { this.generation++; return this.serialize(() => this.store.clear()); }
+  discard(key) { return this.serialize(() => this.store.delete?.(key)).catch(() => {}); }
   close() { this.generation++; return this.serialize(() => this.store.close()); }
 }
 function deviceCacheFor(plugin) {

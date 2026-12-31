@@ -31,10 +31,12 @@ function registerDockedOutline(plugin) {
     const { DockedOutlineView } = require('./docked-outline-view');
     return new DockedOutlineView(leaf, plugin, manager);
   });
-  const name = plugin.settings.settingsLanguage === 'chinese' ? '打开目录与朗读' : 'Open outline and reader';
-  const open = () => { void plugin.runUserAction(name, () => manager.open()); };
-  plugin.addCommand({ id: 'open-outline-reader', name, callback: open });
-  plugin.addRibbonIcon('list-tree', name, open);
+  const { translate } = require('./i18n');
+  const name = 'Open outline and reader', zh = '打开目录与朗读';
+  const label = () => translate(plugin.settings.settingsLanguage, name, zh);
+  const open = () => { void plugin.runUserAction(label(), () => manager.open()); };
+  require('./command-language').localizedCommands(plugin, translate)(zh, { id: 'open-outline-reader', name, callback: open });
+  plugin.addRibbonIcon('list-tree', label(), open);
   plugin.register(() => { for (const view of views) view.dispose(); views.clear(); });
   return manager;
 }

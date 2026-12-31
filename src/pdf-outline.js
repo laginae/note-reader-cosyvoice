@@ -30,7 +30,7 @@ function indexedLines(layout) {
 }
 
 function inferOutline(pages) {
-  return detectPdfHeadings(pages.map(page => ({
+  return detectPdfHeadings(pages.map(page => page.bodySize ? page : ({
     ...outlineTypography({ text: page.text, lines: page.lines }, page.items, page.styles,
       { height: page.height, viewBox: page.view }), number: page.number,
   })));
@@ -38,49 +38,64 @@ function inferOutline(pages) {
 
 async function scanPdfOutline(pdf, { isCurrent = () => true, progress = () => {} } = {}) {
   if (pdf.numPages > 2000) throw new Error('PDF exceeds the 2,000-page outline limit.');
-  const pages = []; let chars = 0;
+  const pages = []; let chars = 0, lastYield = Date.now();
   for (let n = 1; n <= pdf.numPages; n++) {
     if (!isCurrent()) throw new Error('Cancelled');
     const page = await pdf.getPage(n);
     try {
-      const content = await page.getTextContent(), viewport = page.getViewport({ scale: 1, rotation: 0 });
+      const content = await page.getTextContent(), viewport = page.getViewport({ scale: 1 });
+      if (!isCurrent()) throw new Error('Cancelled');
       const layout = extractPdfTextLayout(content.items, { viewport });
       chars += layout.text.length;
       if (chars > 5000000) throw new Error('PDF exceeds the outline text limit.');
-      const items = content.items.filter(i => i.str?.trim() && i.transform);
-      const heights = items.map(i => Math.abs(i.height || i.transform[3])).sort((a,b) => a-b);
-      pages.push({ number: n, text: layout.text, lines: indexedLines(layout), height: viewport.height,
-        view: page.view || viewport.viewBox, width: viewport.width,
-        items, styles: content.styles || {}, bodyHeight: heights[Math.floor(heights.length / 2)] || 10 });
+      const view = page.view || viewport.viewBox;
+      const typography = outlineTypography({text:layout.text,lines:indexedLines(layout)},content.items,
+        content.styles || {},{height:viewport.height,viewBox:view,rotation:viewport.rotation ?? page.rotate});
+      pages.push({ ...typography, number:n, view, width:viewport.width });
       progress(n, pdf.numPages);
     } finally { page.cleanup?.(); }
+    if (Date.now()-lastYield >= 24) {
+      await new Promise(resolve=>setTimeout(resolve,0));
+      lastYield = Date.now();
+    }
   }
   const bookmarks = [];
+  let visited = 0;
   async function visit(nodes, level = 1) {
-    if (level > 20 || bookmarks.length > 2000) throw new Error('PDF bookmark tree is too large.');
-    for (const node of nodes || []) {
+    if (level > 20 || !Array.isArray(nodes)) return;
+    for (const node of nodes) {
+      if (++visited > 2000) throw new Error('PDF bookmark tree is too large.');
       if (!isCurrent()) throw new Error('Cancelled');
-      let dest = node.dest;
-      if (typeof dest === 'string') dest = await pdf.getDestination(dest);
-      if (Array.isArray(dest)) {
-        const pageIndex = Number.isInteger(dest[0]) ? dest[0] : await pdf.getPageIndex(dest[0]);
-        const page = pages[pageIndex];
-        if (page) {
+      if (!node || typeof node !== 'object') continue;
+      try {
+        const title = typeof node.title === 'string' ? node.title.trim().slice(0,500) : '';
+        const dest = typeof node.dest === 'string' ? await pdf.getDestination(node.dest) : node.dest;
+        const ref = Array.isArray(dest) ? dest[0] : null;
+        const index = ref && typeof ref === 'object' ? await pdf.getPageIndex(ref) : ref;
+        const page = Number.isInteger(index) && pages[index];
+        if (title && page) {
           const kind = dest[1]?.name;
           const y = kind === 'XYZ' ? dest[3] : /^(FitH|FitBH)$/.test(kind) ? dest[2] : null;
           const x = kind === 'XYZ' ? dest[2] : null;
-          const line = Number.isFinite(y) ? [...page.lines].sort((a,b) =>
-            (Math.abs(a.y-y) + (Number.isFinite(x) ? Math.abs(a.xMin-x) * 0.2 : 0)) -
-            (Math.abs(b.y-y) + (Number.isFinite(x) ? Math.abs(b.xMin-x) * 0.2 : 0)))[0] : null;
-          bookmarks.push({ title: String(node.title || '').slice(0,500), level: Math.min(6,level), page: page.number,
-            offset: Math.max(0,line?.offset || 0), x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : page.height,
+          const distance = l => Math.abs(l.y-y)+(Number.isFinite(x) ? Math.abs(l.xMin-x)*.2 : 0);
+          let line;
+          if (!page.rotated && Number.isFinite(y)) for (const candidate of page.lines) {
+            if (candidate.offset >= 0 && (!line || distance(candidate)<distance(line))) line = candidate;
+          }
+          bookmarks.push({ title, level: Math.min(6,level), page: page.number,
+            offset: line?.offset || 0, x: Number.isFinite(x) ? x : page.view?.[0] ?? 0,
+            y: Number.isFinite(y) ? y : page.origin+page.height,
             inferred: false });
         }
-      }
+      } catch { /* Ignore a broken destination, but keep valid descendants. */ }
+      if (!isCurrent()) throw new Error('Cancelled');
       await visit(node.items, level + 1);
     }
   }
-  await visit(await pdf.getOutline());
+  let roots;
+  try { roots = await pdf.getOutline?.(); } catch { /* Fall back to headings. */ }
+  await visit(roots);
+  if (!isCurrent()) throw new Error('Cancelled');
   return { pages, bookmarks, entries: bookmarks.length
     ? bookmarks.map(entry => numberedBookmark(entry, pages[entry.page - 1])) : inferOutline(pages) };
 }
@@ -88,9 +103,9 @@ async function scanPdfOutline(pdf, { isCurrent = () => true, progress = () => {}
 function sectionRange(entries, index, pages, remaining = false) {
   const start = entries[index];
   if (!start) throw new Error('Choose a section.');
-  const later = entries.slice(index + 1).find(e => e.level <= start.level
-    && (e.page > start.page || (e.page === start.page && e.offset > start.offset)));
-  const end = remaining ? null : later;
+  const end = remaining ? null : entries.filter(e => e.level <= start.level
+    && (e.page > start.page || (e.page === start.page && e.offset > start.offset)))
+    .sort((a,b)=>a.page-b.page || a.offset-b.offset)[0];
   return { startPage: start.page, startOffset: start.offset,
     endPage: end?.page || pages.length, endOffset: end ? end.offset : pages[pages.length-1].text.length };
 }

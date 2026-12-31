@@ -186,3 +186,51 @@ test('mergeMp3Files strips tags and joins valid Layer III frames', async () => {
     fs.rmSync(directory, { force: true, recursive: true });
   }
 });
+
+test('MP3 tails accept bounded tags and padding, never a partial frame or an invalid APE size', () => {
+  const frame = createMp3Frame();
+  const ape = Buffer.alloc(32);
+  ape.write('APETAGEX');
+  ape.writeUInt32LE(2000, 8);
+  ape.writeUInt32LE(32, 12);
+  const tag = Buffer.alloc(128);
+  tag.write('TAG');
+  for (const tail of [[createId3Tag(), ape, tag], [tag, Buffer.alloc(4)], [Buffer.alloc(2), tag]]) {
+    assert.deepEqual(extractMp3Frames(Buffer.concat([frame, ...tail])).frames, [frame]);
+  }
+  ape.writeUInt32LE(99, 12);
+  for (const tail of [ape, createId3Tag().subarray(0, 11), frame.subarray(0, 2), Buffer.from([0, 1])]) {
+    assert.throws(() => extractMp3Frames(Buffer.concat([frame, tail])), /MP3/);
+  }
+});
+
+test('merge reads WAV once, batches MP3 frames, honors size limits and unlinks cancelled output', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-merge-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const originalRead = fs.promises.readFile, originalOpen = fs.promises.open;
+  let reads = 0, writes = 0;
+  t.mock.method(fs.promises, 'readFile', (...args) => { reads++; return originalRead(...args); });
+  t.mock.method(fs.promises, 'open', async (...args) => {
+    const handle = await originalOpen(...args);
+    const write = handle.write.bind(handle);
+    handle.write = (...values) => { writes++; return write(...values); };
+    return handle;
+  });
+  for (const merge of [mergeWaveFiles, mergeMp3Files]) {
+    const input = path.join(dir, 'input'), output = path.join(dir, 'output');
+    const mp3 = merge === mergeMp3Files;
+    const data = mp3 ? Buffer.concat(Array(200).fill(createMp3Frame())) : createPcmWave([22, 33]);
+    fs.writeFileSync(input, data);
+    reads = writes = 0;
+    const result = await merge([input, input], output);
+    assert.equal(reads, 2);
+    assert.equal(writes, mp3 ? 2 : 3);
+    if (mp3) assert.deepEqual(fs.readFileSync(output), Buffer.concat([data, data]));
+    await assert.rejects(merge([input, input], output, { maxBytes: result.bytes - 1 }), /safety limit/);
+    assert.equal(fs.existsSync(output), false);
+    reads = writes = 0;
+    await assert.rejects(merge([input, input], output, { cancelled: () => writes > 0 }), /cancelled/);
+    assert.equal(reads, 1);
+    assert.equal(fs.existsSync(output), false);
+  }
+});

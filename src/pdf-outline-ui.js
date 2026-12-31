@@ -210,9 +210,9 @@ class PdfOutlineModal extends Modal {
   }
 }
 
-function addPdfOutlineSettings(container, plugin) {
+function addPdfOutlineSettings(container, plugin, Row = Setting) {
   const zh = plugin.settings.settingsLanguage === 'chinese';
-  new Setting(container).setName(zh ? 'PDF 书签默认覆盖原文件' : 'Overwrite original PDF for bookmarks by default')
+  new Row(container).setName(zh ? 'PDF 书签默认覆盖原文件' : 'Overwrite original PDF for bookmarks by default')
     .setDesc(zh ? '默认关闭。开启后，写入前仍需确认并自动保存原文件备份；加密或带签名的 PDF 不允许写入。' : 'Off by default. Overwrites still require confirmation and a verified backup. Encrypted or signed PDFs cannot be written.')
     .addToggle(toggle => toggle.setValue(plugin.settings.pdfBookmarksOverwrite === true).onChange(async value => {
       plugin.settings.pdfBookmarksOverwrite = value; await plugin.saveSettings();

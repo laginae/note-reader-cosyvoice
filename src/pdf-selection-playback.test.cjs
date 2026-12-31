@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { splitPdfSpeechChunks } = require('./pdf-chunker');
 const loaded = {exports:{}};
-new Function('require','module','exports',fs.readFileSync(`${__dirname}/../main.js`,'utf8'))(
+new Function('require','module','exports',fs.readFileSync(`${__dirname}/../dist/test-entry.cjs`,'utf8'))(
   name => name === 'obsidian' ? new Proxy({}, {get:()=>class {}}) : require(name), loaded, loaded.exports);
 
 test('PDF selection reaches playback with sentence chunks, not page-line chunks', async () => {

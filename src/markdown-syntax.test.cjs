@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { maskMarkdownNonSpeech, cleanMarkdownPresentation } = require('./markdown-syntax');
 const { buildMarkdownSource, currentSourceRanges } = require('./markdown-source');
 const loaded = { exports: {} };
-new Function('require','module','exports',fs.readFileSync(`${__dirname}/../main.js`,'utf8'))(
+new Function('require','module','exports',fs.readFileSync(`${__dirname}/../dist/test-entry.cjs`,'utf8'))(
   name => name === 'obsidian' ? new Proxy({}, {get:()=>class {}}) : require(name), loaded, loaded.exports);
 const {sanitizeTextForSpeech: clean, selectMarkdownAudioExportText: select} = loaded.exports.__test;
 

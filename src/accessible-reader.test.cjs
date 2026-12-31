@@ -19,7 +19,7 @@ new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname
   moduleObject, moduleObject.exports);
 const { AccessibleReaderView } = moduleObject.exports;
 
-function fixture(chunks = ['First sentence. Second sentence.']) {
+function fixture(chunks = ['First sentence. Second sentence.'], build = true) {
   const dom = new JSDOM('<main></main>');
   const plugin = {
     settings: { settingsLanguage: 'english', readingHighlight: 'sentence', readingFollow: false },
@@ -31,7 +31,7 @@ function fixture(chunks = ['First sentence. Second sentence.']) {
     activateControlView: async () => {}, activateDocumentView: async () => {}, toggleDocumentView: async () => {}, readDocumentFrom: async () => {}, app: {},
   };
   const view = new AccessibleReaderView({ root: dom.window.document.querySelector('main') }, plugin);
-  view.build(); view.render();
+  if (build) { view.build(); view.render(); }
   return { dom, plugin, view };
 }
 
@@ -44,6 +44,46 @@ test('full text is real accessible DOM, including offscreen paragraphs; raw HTML
   assert.equal(view.body.querySelector('script,img,iframe'), null);
   assert.match(view.body.textContent, /Public paragraph 30/);
   assert.equal(dom.window.stolen, undefined);
+});
+
+test('moving a reader rebinds selection once, drops old ranges and releases both documents on close', async t => {
+  const { dom, view, plugin } = fixture(['Sample text.'], false);
+  const pop = new JSDOM('<main></main>');
+  t.after(() => { dom.window.close(); pop.window.close(); });
+  const mainDoc = dom.window.document, popDoc = pop.window.document;
+  let layout;
+  plugin.app.workspace = {
+    on(name, fn) { assert.equal(name, 'layout-change'); layout = fn; return fn; },
+    offref(ref) { assert.equal(ref, layout); layout = null; },
+  };
+  await view.onOpen();
+  const change = doc => doc.dispatchEvent(new doc.defaultView.Event('selectionchange'));
+  const select = doc => {
+    const range = doc.createRange();
+    range.selectNodeContents(view.nodes[0].paragraph);
+    doc.getSelection().addRange(range);
+    change(doc);
+  };
+  let calls = 0;
+  const capture = view.captureSelection.bind(view);
+  view.captureSelection = () => { calls++; capture(); };
+  select(mainDoc);
+  assert.equal(view.selectionRange.toString(), 'Sample text.');
+  popDoc.body.append(view.contentEl);
+  layout(); layout(); view.render();
+  assert.equal(view.selectionRange, null);
+  change(mainDoc); assert.equal(calls, 1);
+  select(popDoc); assert.equal(calls, 2);
+  assert.equal(view.selectionRange.toString(), 'Sample text.');
+  mainDoc.body.append(view.contentEl);
+  view.render(); change(popDoc); change(mainDoc);
+  assert.equal(calls, 3);
+  popDoc.body.append(view.contentEl); // Close before the next layout notification.
+  await view.onClose();
+  assert.equal(layout, null);
+  change(mainDoc); change(popDoc);
+  assert.equal(calls, 3);
+  assert.equal(view.selectionDocument, null);
 });
 
 test('progress, pause and sentence highlighting preserve paragraph identity, selection and focus', () => {

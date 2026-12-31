@@ -58,7 +58,7 @@ test('local formula speech maps complete cross-node paragraphs without changing 
   dom.window.close();
 });
 
-test('whole paragraph speech conversion locates inline formulas and uses only one pale background', () => {
+test('whole paragraph speech conversion locates inline formulas with a visible range and lighter paragraph tint', () => {
   const { dom, doc, marks } = fixture();
   const raw = 'Because R>=0, this complete paragraph describes the maximum envelope and its limits.';
   const spoken = raw.replace('R>=0', 'R is greater than or equal to zero');
@@ -67,7 +67,7 @@ test('whole paragraph speech conversion locates inline formulas and uses only on
   const before = doc.body.innerHTML;
   assert.equal(highlightDocument(doc, { text: spoken, speechTransform }), true);
   assert.equal([...marks.get('note-reader-speech')].map(r => r.toString()).join(''), raw);
-  assert.match(doc.querySelector('style').textContent, /background-color: transparent/);
+  assert.match(doc.querySelector('style').textContent, /::highlight\(note-reader-speech\).*#e5b83d 22%/);
   assert.match(doc.querySelector('style').textContent, /#e5b83d 10%/);
   assert.equal(doc.body.innerHTML, before);
   clearDocumentHighlight(doc); dom.window.close();
@@ -80,6 +80,80 @@ function fixture() {
   win.Highlight = class extends Set { constructor(...ranges) { super(ranges); } };
   return { dom, doc: win.document, marks: win.CSS.highlights };
 }
+
+test('headings get visible ranges; direct hits skip conversion and transformed streams are cached until mutation', t => {
+  const { dom, doc, marks } = fixture();
+  t.after(() => { clearDocumentHighlight(doc); dom.window.close(); });
+  doc.body.innerHTML = '<h2>Heading.</h2><p>Value A=1.</p><p>Value B=2.</p>';
+  let calls = 0;
+  const speechTransform = text => { calls++; return text.replaceAll('=', ' equals '); };
+  const show = text => highlightDocument(doc, { text, color: '#3190af', strength: 37, speechTransform });
+  assert.ok(show('Heading.'));
+  assert.match(doc.querySelector('style').textContent, /::highlight\(note-reader-speech\).*#3190af 37%/);
+  assert.equal(calls, 0);
+  assert.ok(show('Value A equals 1.'));
+  const converted = calls;
+  assert.ok(converted > 0);
+  assert.ok(show('Value B equals 2.'));
+  assert.equal(calls, converted);
+  assert.equal([...marks.get('note-reader-speech')][0].toString(), 'Value B=2.');
+  doc.querySelector('p').textContent = 'Value A=3.';
+  assert.ok(show('Value A equals 3.'));
+  assert.ok(calls > converted);
+});
+
+test('spoken table rows map real cells, including repeated values, captions, split nodes and empty cells', t => {
+  const { dom, doc, marks } = fixture();
+  t.after(() => { clearDocumentHighlight(doc); dom.window.close(); });
+  const { academicOptions } = require('./academic-speech');
+  const { extractHtmlTreeText } = require('./html-text');
+  const html = '<table><caption>Sample table</caption><tr><th>Label</th><th>One</th><th>Two</th></tr>'
+    + '<tr><td>Alpha</td><td>12</td><td></td></tr><tr><td>Be<b>ta</b></td><td>12</td><td>34</td></tr></table>';
+  doc.body.innerHTML = html;
+  for (const academic of [academicOptions(), ...[true, false].map(academicTableRepeatHeaders =>
+    academicOptions({ academicTableRepeatHeaders, academicTableMode: 'all' }))]) {
+    const speech = extractHtmlText(html, academic);
+    assert.equal(extractHtmlTreeText(doc.body, null, { ...academic, onText() {} }).text, speech);
+    assert.ok(highlightDocument(doc, { text: speech.split('\n').at(-1), academic }));
+    const ranges = [...marks.get('note-reader-speech')];
+    assert.equal(ranges.map(range => range.toString()).join(''), 'Beta1234');
+    assert.ok(ranges.every(range => doc.querySelector('tr:last-child').contains(range.startContainer)));
+    assert.ok(highlightDocument(doc, { text: speech, academic }));
+    assert.equal([...marks.get('note-reader-speech')].map(range => range.toString()).join(''), 'Sample tableLabelOneTwoAlpha12Beta1234');
+    assert.equal(highlightDocument(doc, { text: 'Row 2.', academic }), false);
+    assert.ok(highlightDocument(doc, { text: 'Beta; 12; 34;', academic }));
+  }
+  assert.ok(highlightDocument(doc, { text: 'Sample table', academic: academicOptions({ academicTableMode: 'skip' }) }));
+  assert.equal([...marks.get('note-reader-speech')][0].toString(), 'Sample table');
+});
+
+test('clear releases the index and mark observers and manual-follow handlers, even after replacing a mark', t => {
+  const { dom, doc } = fixture(), win = dom.window;
+  t.after(() => dom.window.close());
+  const observing = new Set(), handlers = new Set();
+  win.MutationObserver = class extends win.MutationObserver {
+    observe(...args) { observing.add(this); super.observe(...args); }
+    disconnect() { observing.delete(this); super.disconnect(); }
+  };
+  for (const name of ['addEventListener', 'removeEventListener']) {
+    const original = doc[name].bind(doc);
+    doc[name] = (type, fn, ...args) => {
+      if (type === 'wheel') handlers[name === 'addEventListener' ? 'add' : 'delete'](fn);
+      return original(type, fn, ...args);
+    };
+  }
+  const options = { text: 'Second paragraph.', follow: true };
+  highlightDocument(doc, options);
+  doc.dispatchEvent(new win.Event('wheel'));
+  highlightDocument(doc, { ...options, text: 'First public paragraph.' });
+  assert.equal(observing.size, 2); assert.equal(handlers.size, 1);
+  assert.equal(require('./dom-highlights').isDocumentFollowingPaused(doc), true);
+  clearDocumentHighlight(doc);
+  assert.equal(observing.size, 0); assert.equal(handlers.size, 0);
+  assert.equal(require('./dom-highlights').isDocumentFollowingPaused(doc), false);
+  assert.equal(highlightDocument(doc, { locateOnly: true, text: 'Absent.' }), false);
+  assert.equal(observing.size, 0);
+});
 
 test('rendered inline formulas retain the opening paragraph instead of only a later complete caption', () => {
   const { dom, doc, marks } = fixture();

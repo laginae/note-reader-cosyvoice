@@ -23,7 +23,7 @@ test('Edge failures show actionable messages without subprocess paths, text or t
 test('Edge subprocess failures use sanitized errors in the actual plugin path', async () => {
   const loaded = { exports: {} };
   let child, invocation;
-  new Function('require', 'module', 'exports', fs.readFileSync(`${__dirname}/../main.js`, 'utf8'))(
+  new Function('require', 'module', 'exports', fs.readFileSync(`${__dirname}/../dist/test-entry.cjs`, 'utf8'))(
     name => name === 'obsidian' ? { Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {} }
       : name === 'child_process' ? { spawn: (executable, args, options) => {
         invocation = { executable, args, options };
@@ -33,7 +33,7 @@ test('Edge subprocess failures use sanitized errors in the actual plugin path', 
   const plugin = Object.create(loaded.exports.default.prototype);
   const path = require('node:path');
   const edgeTtsExecutable = path.resolve(process.platform === 'win32' ? 'edge-tts.exe' : 'edge-tts');
-  plugin.settings = { settingsLanguage: 'chinese', edgeTtsExecutable }; plugin.isActive = () => true;
+  plugin.settings = { settingsLanguage: 'chinese', edgeTtsExecutable, edgeTtsConsent:true }; plugin.isActive = () => true;
   const pending = plugin.runEdgeTts('public-input.txt', 'public-output.mp3', {});
   await Promise.resolve();
   assert.equal(invocation.executable, edgeTtsExecutable);

@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const { JSDOM }=require('jsdom');
 const { PAGES,createSettingsPages }=require('./settings-pages');
-const { LANGUAGES }=require('./i18n');
+const { LANGUAGES, translate }=require('./i18n');
 const { settingsFixture }=require('./test-helpers/settings-fixture.cjs');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -101,8 +101,10 @@ test('all languages and engine branches render five panels with unchanged settin
     assert.equal(plugin.saves,0);
     const privacy = doc.querySelector('[data-settings-page=privacy]');
     assert.equal(privacy.firstElementChild.querySelector('.setting-item-name').textContent,
-      language === 'chinese' ? '通用隐私说明（适用于所有语音模式）' : 'General privacy (all speech engines)');
-    assert.match(privacy.firstElementChild.textContent, language === 'chinese' ? /遥测/ : /telemetry/);
+      translate(language, 'General privacy (all speech engines)', '通用隐私说明（适用于所有语音模式）'));
+    assert.equal(privacy.firstElementChild.querySelector('.setting-item-description').textContent,
+      translate(language, 'The plugin provides no developer-operated relay for reading text or API keys and has no built-in usage telemetry. Online reading sends text to your selected speech service or configured endpoint. Local wrappers and third-party programs control their own network behavior.',
+        '插件不提供用于中转朗读正文或 API 密钥的开发者服务器，也不内置使用情况遥测。在线朗读文本发送给你选择或配置的语音服务；本地包装脚本、第三方程序的网络行为由它们自身决定。'));
     dom.window.close();
   }
 });
@@ -138,8 +140,13 @@ test('buffering copy distinguishes segment synthesis from sentence grouping and 
 
 test('compact header language control saves the language and preserves the current settings page',async()=>{
   const {dom,doc,plugin}=settingsFixture('chinese');
+  const commands = [];
+  plugin.addCommand = command => { commands.push(command); return command; };
+  const add = require('./command-language').localizedCommands(plugin, require('./i18n').translate);
+  add('停止朗读', { id: 'stop-reading', name: 'Stop voice reading' });
+  assert.equal(commands[0].name, '停止朗读');
   const header=doc.querySelector('.note-reader-settings-header');
-  assert.equal(header.querySelectorAll('h2').length,1);
+  assert.equal(header.querySelector('strong').textContent,'CozyCat Read Aloud');
   assert.equal(header.querySelectorAll('.setting-item').length,0);
   const language=header.querySelector('select');
   assert.equal(language.options.length,10);
@@ -154,6 +161,9 @@ test('compact header language control saves the language and preserves the curre
   assert.equal(JSON.stringify(plugin.settings),before);
   assert.equal(doc.querySelector('[role=tabpanel]:not([hidden])').dataset.settingsPage,'academic');
   assert.equal(doc.querySelector('.note-reader-settings-language').value,'portuguese');
+  assert.equal(doc.activeElement, doc.querySelector('.note-reader-settings-language'));
+  assert.equal(commands.length, 1);
+  assert.equal(commands[0].name, 'Parar leitura');
   const note=[...doc.querySelectorAll('.setting-item-description')].find(el=>el.textContent.includes('Algumas instruções avançadas'));
   assert.equal(note.closest('[role=tabpanel]').dataset.settingsPage,'privacy');
   dom.window.close();

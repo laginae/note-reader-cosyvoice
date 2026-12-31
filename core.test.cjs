@@ -38,7 +38,7 @@ assert.strictEqual(
 
 assert.strictEqual(
   sanitizeTextForSpeech('短公式 $a_b$ 和 $\\frac{a}{b}$ 中文读。', { mathReadingLanguage: 'chinese' }),
-  '短公式 a 下标 b 和 a 分之 b 中文读。'
+  '短公式 a 下标 b 和 b 分之 a 中文读。'
 );
 
 assert.strictEqual(

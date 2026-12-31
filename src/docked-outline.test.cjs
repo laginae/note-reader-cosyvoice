@@ -196,6 +196,34 @@ test('playback paints stable DOM without parsing and separates browsing from rea
   v.stop.click(); v.updatePlayback(); assert.equal(v.pause.hidden, true);
 });
 
+test('return to reading requires a live session for the current file and rechecks on click', async t => {
+  const { view, original, plugin, calls, source, workspace } = await fixture(t);
+  const session = { kind: 'reading', filePath: original.file.path };
+  plugin.readerState = { status: 'running', isPaused: true };
+  for (const invalid of [null, { sourceKind: 'web' }, { sourceKind: 'ocr', filePath: '' },
+    { ...session, filePath: 'Other.md' }, { ...session, kind: 'audio-export' }, { ...session, stopped: true }]) {
+    plugin.activeSession = session;
+    view.updatePlayback();
+    assert.equal(view.returnButton.disabled, false);
+    plugin.activeSession = invalid;
+    view.returnButton.click();
+    await tick();
+    assert.equal(view.returnButton.disabled, true);
+    assert.deepEqual(calls, []);
+  }
+  plugin.activeSession = session;
+  view.updatePlayback();
+  workspace.activeLeaf = source('Other', '# Example').leaf;
+  view.returnButton.click();
+  await tick();
+  assert.deepEqual(calls, []);
+  workspace.activeLeaf = original.leaf;
+  view.updatePlayback();
+  view.returnButton.click();
+  await tick();
+  assert.deepEqual(calls.map(call => call[0]), ['reveal', 'return']);
+});
+
 test('export blocks audio actions but not locating or browsing', async t => {
   const f = await fixture(t), v = f.view;
   f.plugin.activeSession = { kind: 'audio-export' }; v.updatePlayback();
@@ -223,6 +251,49 @@ test('quiet header keeps four icons; depth menu retains expand and collapse oper
   v.depthMenu({}); lastMenu.items[2].run(); assert.deepEqual([...v.rows.keys()], [0, 1, 3]);
   v.depthMenu({}); lastMenu.items[3].run(); assert.equal(v.rows.size, 4);
   v.expand(false); v.depthMenu({}); lastMenu.items[0].run(); assert.equal(v.rows.size, 4);
+});
+
+test('outline options expose the current timer without adding toolbar icons or targeting another session', async t => {
+  const { view: v, plugin } = await fixture(t);
+  const { desktopSleepTimer } = require('./desktop-playback');
+  const timer = plugin.sleepTimer = desktopSleepTimer(plugin);
+  plugin.renderReaderViews = () => v.updatePlayback();
+  t.after(() => timer.cancel());
+  const open = t.mock.method(timer, 'open', () => {});
+  const more = v.root.querySelector('[data-icon="ellipsis"]');
+  assert.equal(more.getAttribute('aria-haspopup'), 'menu');
+  more.click();
+  assert.equal(lastMenu.items.find(item => item.title === 'Sleep timer').disabled, true);
+  plugin.activeSession = { id: 1, kind: 'reading', chunks: ['One paragraph.'] };
+  plugin.settings.settingsLanguage = 'chinese';
+  timer.start('chapter');
+  more.click();
+  const entry = lastMenu.items.find(item => item.title === '睡眠定时 · 读完本段停');
+  assert.equal(entry.disabled, false);
+  entry.run();
+  assert.deepEqual(open.mock.calls[0].arguments, [more, true]);
+  plugin.activeSession.id++;
+  entry.run();
+  assert.equal(open.mock.callCount(), 1);
+});
+
+test('docked speed selector uses the complete shared list and retains custom rates', async t => {
+  const { view: v, plugin, doc, calls } = await fixture(t);
+  const { ALL_SPEEDS } = require('./playback-speeds');
+  const rates = () => Array.from(v.speed.options, option => Number(option.value));
+  assert.deepEqual(rates(), ALL_SPEEDS);
+  for (const rate of [2.25, 2.75]) {
+    v.speed.value = String(rate);
+    v.speed.dispatchEvent(new doc.defaultView.Event('change'));
+    assert.deepEqual(calls.at(-1), ['speed', rate]);
+  }
+  plugin.settings.playbackSpeed = 1.65;
+  v.updatePlayback();
+  assert.equal(v.speed.value, '1.65');
+  plugin.settings.playbackSpeed = 2.75;
+  v.updatePlayback();
+  assert.equal(v.speed.value, '2.75');
+  assert.deepEqual(rates(), ALL_SPEEDS);
 });
 
 test('heading badges are opt-in, survive restored UI state and do not rebuild navigation', async t => {
