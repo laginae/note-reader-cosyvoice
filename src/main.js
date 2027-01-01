@@ -4748,7 +4748,8 @@ class CosyVoiceReaderPlugin extends Plugin {
     const rawText = view.editor.getValue();
     const clean = value => this.settings.stripMarkdown
       ? sanitizeTextForSpeech(value, academicOptions(this.settings)) : normalizeLineBreaks(value).trim();
-    const fullText = clean(require('./markdown-syntax').maskMarkdownNonSpeech(rawText, { preserveCode: !this.settings.stripMarkdown }));
+    const maskedText = require('./markdown-syntax').maskMarkdownNonSpeech(rawText, { preserveCode: !this.settings.stripMarkdown });
+    const fullText = clean(maskedText);
     let resumeSlice = sliceOriginalTextFromReadingPosition(fullText, position);
     if (!resumeSlice.matched && this.settings.stripMarkdown && this.settings.proseBrackets!=='keep') {
       const spokenAnchor=require('@laginae/note-reader-core/prose').proseSpeech(position.anchor || '',this.settings);
@@ -4770,7 +4771,8 @@ class CosyVoiceReaderPlugin extends Plugin {
     const readingChunks = splitResumedChunks(resumeSlice.text, configuration.chunkLimits,
       this.settings.persistentAudioCache ? position.cachedAudio : null);
     const markdownSource = buildMarkdownSource(rawText,
-      [fullText.slice(0, resumeSlice.offset), ...readingChunks], clean, { filePath: file.path });
+      [fullText.slice(0, resumeSlice.offset), ...readingChunks], clean,
+      { filePath: file.path, maskedText, preparedText: fullText });
     if (markdownSource) markdownSource.ranges.shift();
     await this.activateControlView();
     await this.startReading(resumeSlice.text, `${file.basename || file.name || 'note'} (resumed)`, {
@@ -6601,7 +6603,7 @@ class CosyVoiceReaderPlugin extends Plugin {
         'Content-Length': Buffer.byteLength(body, 'utf8'),
         'Content-Type': 'application/ssml+xml',
         'Ocp-Apim-Subscription-Key': subscriptionKey,
-        'User-Agent': 'note-reader-cosyvoice/3.3.2',
+        'User-Agent': 'note-reader-cosyvoice/3.3.3',
         'X-Microsoft-OutputFormat': AZURE_SPEECH_OUTPUT_FORMAT,
       },
       body,
@@ -6714,7 +6716,7 @@ class CosyVoiceReaderPlugin extends Plugin {
         Authorization: `Bearer ${apiKey}`,
         'Content-Length': Buffer.byteLength(body, 'utf8'),
         'Content-Type': 'application/json',
-        'User-Agent': 'note-reader-cosyvoice/3.3.2',
+        'User-Agent': 'note-reader-cosyvoice/3.3.3',
       },
       body,
       outputPath,
@@ -8415,6 +8417,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
 
     if (selectedSpeechEngine === 'system-tts') this.displaySystemSpeechSettings(containerEl, settingsLanguage);
     if (selectedSpeechEngine === 'byok-tts') displayByokSettings(this, containerEl, {
+      Setting,
       canUseSecrets: hasObsidianSecretStorageUi(this.app),
       credentialError: profile => getRemoteCredentialConfigurationError(profile, this.plugin.vaultBasePath, this.app, 'BYOK API'),
       openPrivacy: () => {

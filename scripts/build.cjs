@@ -26,6 +26,6 @@ const options = {
 };
 // A local patch build has no release assets of its own.
 buildSync({ ...options, dropLabels: ['COZY_TEST'], define: {
-  ...options.define, __COZY_OCR_TAG__: local ? JSON.stringify('3.3.1') : 'undefined',
+  ...options.define, __COZY_OCR_TAG__: local ? JSON.stringify('3.3.2') : 'undefined',
 } });
 buildSync({ ...options, outfile: 'dist/test-entry.cjs' });

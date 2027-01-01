@@ -88,11 +88,13 @@ function edgeWords(plugin, session, runtime, request, launch=spawn) {
     plugin.currentProcess=child;
     const chunks=[];
     let size=0,metadata='',done=false;
+    let pipeTimer;
     const timer=setTimeout(()=>finish(failure('','timeout')),120000);
     function finish(error) {
       if (done) return;
       done=true;
       clearTimeout(timer);
+      clearTimeout(pipeTimer);
       if (plugin.currentProcess===child) plugin.currentProcess=null;
       if (error) { child.kill?.();reject(error);return; }
       let events;
@@ -100,7 +102,14 @@ function edgeWords(plugin, session, runtime, request, launch=spawn) {
       resolve({audioBytes:Buffer.concat(chunks,size),events});
     }
     child.on('error',()=>finish(failure('','command')));
-    child.stdin.on('error',()=>finish(failure()));
+    // Python may exit before consuming stdin. Wait for its import result,
+    // but never retry on a broken pipe or an ambiguous network error alone.
+    function inputFailed(error) {
+      if (done) return;
+      if (error?.code !== 'EPIPE') { finish(failure()); return; }
+      pipeTimer ??= setTimeout(()=>finish(failure()),2000);
+    }
+    child.stdin.on('error',inputFailed);
     child.stderr.on('error',()=>finish(failure()));
     child.stdout.on('error',()=>finish(failure()));
     child.stderr.on('data',b=>{ if (!done) metadata=(metadata+b.toString()).slice(-512*1024); });
@@ -115,13 +124,14 @@ function edgeWords(plugin, session, runtime, request, launch=spawn) {
       try { check(); } catch (error) { finish(error);return; }
       if (code===0 && size) { finish(null); return; }
       const error=failure(metadata);
-      if (!size && (metadata.includes('COZY_EDGE_IMPORT_ERROR') || /ModuleNotFoundError|No module named ['"]?edge_tts['"]?/i.test(metadata))) {
+      if (!size && code===78 && metadata.trimEnd().split(/\r?\n/).at(-1)==='COZY_EDGE_IMPORT_ERROR') {
         if (session && typeof session==='object') session.edgeWordsUnavailable=true;
         error.edgeWordsFallback=true;
       }
       finish(error);
     });
-    try { check(); child.stdin.end(JSON.stringify(request)); } catch (error) { finish(error); }
+    try { check(); child.stdin.end(JSON.stringify(request)); }
+    catch (error) { if (error?.code === 'EPIPE') inputFailed(error); else finish(error); }
   });
 }
 module.exports={edgeInterpreter,edgeWords,findInterpreterCandidates};

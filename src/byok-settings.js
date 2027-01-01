@@ -27,9 +27,10 @@ class ByokConfirmModal extends Modal {
   onClose() { this.contentEl.empty(); this.afterByokClose(); }
 }
 
-function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError, openPrivacy }) {
+function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError, openPrivacy, Setting }) {
   const plugin = tab.plugin;
   const t = (en, zh) => translate(plugin.settings.settingsLanguage, en, zh);
+  const title = (en, zh) => [t(en, zh), en];
   const profile = getByokProfile(plugin.settings);
   const find = () => plugin.settings.byokProfiles.find(item => item.id === profile?.id);
   const stop = async () => {
@@ -53,10 +54,10 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
     if (redraw) tab.display();
   };
 
-  new Setting(containerEl).setName(t('Custom speech API (BYOK)', '自定义语音 API（BYOK）'))
+  new Setting(containerEl).setName(...title('Custom speech API (BYOK)', '自定义语音 API（BYOK）'))
     .setDesc(t('OpenAI-compatible speech, ElevenLabs, MiniMax, experimental OpenAI Realtime (WAV), or an OpenAI-compatible speech server on this computer. Chat-only compatibility is not enough. Credentials go directly to the configured service.',
       '支持 OpenAI 兼容语音接口、ElevenLabs、MiniMax、实验性 OpenAI Realtime（WAV），以及本机上的 OpenAI 兼容语音服务。仅兼容聊天接口不能用于朗读；密钥直接发送到配置的服务。'));
-  new Setting(containerEl).setName(t('API profile', '接口配置'))
+  new Setting(containerEl).setName(...title('API profile', '接口配置'))
     .addDropdown(dropdown => {
       profileDropdown = dropdown;
       dropdown.addOption('', t('Select a profile', '请选择配置'));
@@ -80,17 +81,17 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
   if (!profile) return;
   const local = isLocalByokProfile(profile);
   const consentHost = containerEl.createDiv({ cls: 'note-reader-byok-consent' });
-  const apiNotice = new Setting(containerEl).setName(t('OpenAI API notice', 'OpenAI 接口提醒'));
+  const apiNotice = new Setting(containerEl).setName(...title('OpenAI API notice', 'OpenAI 接口提醒'));
   if (profile.provider === 'openai-realtime') new Setting(containerEl)
-    .setName(t('Experimental Realtime reading', '实验性 Realtime 朗读'))
+    .setName(...title('Experimental Realtime reading', '实验性 Realtime 朗读'))
     .setDesc(t('Separate short-lived session per segment; no microphone or tools. Audio is checked against its transcript before playback and WAV export. Mismatches stop reading. Numbers may fail this conservative check. Audio-token billing applies; no automatic retry or privacy guarantee. Live account and mobile-device validation is still required.',
       '每段独立短期会话，不使用麦克风或工具。音频转写通过核对后才播放或导出 WAV，不一致则停止；数字读法差异也可能被拦截。按音频 token 计费，不自动重试、不保证 ZDR。仍需真实账户和移动真机验证。'));
   if (local) new Setting(containerEl)
-    .setName(t('Speech server on this computer', '本机语音服务'))
+    .setName(...title('Speech server on this computer', '本机语音服务'))
     .setDesc(t('Start a trusted OpenAI-compatible speech server on this computer first. Use HTTP on localhost, 127.0.0.1 or [::1]. No redirects. Leave the key blank unless your server requires its own key. Never use a cloud API key here.',
       '请先在本机启动可信的 OpenAI 兼容语音服务。仅支持 localhost、127.0.0.1 或 [::1] 上的 HTTP 地址，不跟随重定向。密钥通常留空；如有需要，只填写本机服务专用密钥，不要使用云端 API 密钥。'));
 
-  new Setting(containerEl).setName(t('Profile name', '配置名称'))
+  new Setting(containerEl).setName(...title('Profile name', '配置名称'))
     .setDesc(t('Default names follow the API type. A name you enter is kept.', '默认名称随接口类型更新；手动命名后保留自定义名称。'))
     .addText(text => text.setValue(profile.name).onChange(value => update({ name: value })))
     .addExtraButton(button => button.setIcon('trash-2').setTooltip(t('Delete profile', '删除配置')).onClick(() => {
@@ -102,7 +103,7 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
           await plugin.saveSettings(); tab.display();
         }).open();
     }));
-  new Setting(containerEl).setName(t('API type', '接口类型'))
+  new Setting(containerEl).setName(...title('API type', '接口类型'))
     .addDropdown(dropdown => {
       for (const [id, preset] of Object.entries(BYOK_PROVIDERS)) dropdown.addOption(id, t(preset.name));
       dropdown.setValue(profile.provider).onChange(provider => {
@@ -110,7 +111,7 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
         return update({ provider, endpoint: preset.endpoint, model: preset.model, voice: preset.voice, chunkLimit: preset.chunkLimit || 800 }, true);
       });
     });
-  const endpointSetting = new Setting(containerEl).setName(t('Speech endpoint', '语音接口地址'))
+  const endpointSetting = new Setting(containerEl).setName(...title('Speech endpoint', '语音接口地址'))
     .setDesc(t('Changing this address clears credential references and requires new consent. Stored secrets are not deleted.',
       '修改地址会清除密钥关联并要求重新确认；已保存的秘密不会被删除。'));
   if (profile.provider === 'openai-compatible' || local) {
@@ -125,9 +126,9 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
       dropdown.setValue(profile.endpoint).onChange(endpoint => update({ endpoint }, true));
     });
   }
-  new Setting(containerEl).setName(t('Model ID', '模型 ID'))
+  new Setting(containerEl).setName(...title('Model ID', '模型 ID'))
     .addText(text => text.setValue(profile.model).setDisabled(profile.provider === 'openai-realtime').onChange(value => update({ model: value })));
-  const voiceSetting = new Setting(containerEl).setName(t('Voice ID', '音色 ID'))
+  const voiceSetting = new Setting(containerEl).setName(...title('Voice ID', '音色 ID'))
     .setDesc(t('Use a voice ID available to your account; a display name may not work. This voice is AI-generated.',
       '填写当前账户可用的音色 ID，不一定是音色显示名称。此音色为 AI 合成。'))
     [profile.provider === 'openai-realtime' ? 'addDropdown' : 'addText'](control => {
@@ -139,12 +140,12 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
         const url = BYOK_PROVIDERS[profile.provider]?.docs || BYOK_PROVIDERS['openai-compatible'].docs;
         if (!openExternalUrl(url)) new Notice(url, 8000);
       }));
-  new Setting(containerEl).setName(t('Credential source', '密钥来源'))
+  new Setting(containerEl).setName(...title('Credential source', '密钥来源'))
     .addDropdown(dropdown => dropdown.addOption('obsidian-secret', t('Obsidian secret storage', 'Obsidian 秘密存储'))
       .addOption('key-file', t('Key file outside vault', '库外密钥文件')).setValue(profile.credentialSource)
       .onChange(value => update({ credentialSource: value }, true)));
   if (profile.credentialSource === 'obsidian-secret') {
-    const setting = new Setting(containerEl).setName(t('API secret', 'API 秘密'))
+    const setting = new Setting(containerEl).setName(...title('API secret', 'API 秘密'))
       .setDesc(t('Only the secret name is saved in plugin settings, never the key. Re-select a secret after changing the endpoint.',
         '插件设置只保存秘密名称，不保存密钥。更换接口地址后需重新选择秘密。'));
     if (canUseSecrets) setting.addComponent(element => {
@@ -157,12 +158,12 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
     else setting.setDesc(t('Requires Obsidian 1.11.4+ secret storage. Alternatively choose a key file outside the vault.',
       '需要 Obsidian 1.11.4+ 的秘密存储；也可以选择库外密钥文件。'));
   } else {
-    new Setting(containerEl).setName(t('API key file', 'API 密钥文件'))
+    new Setting(containerEl).setName(...title('API key file', 'API 密钥文件'))
       .setDesc(t('Absolute path to a one-line key file outside the vault. Do not paste a key here.', '库外单行密钥文件的绝对路径，不要在这里粘贴密钥。'))
       .addText(text => { secretControl = text; text.setValue(profile.keyPath).onChange(value => update({ keyPath: value })); });
   }
   const advanced = disclosure(containerEl, t('API advanced options', '接口高级选项'));
-  new Setting(advanced).setName(t('Maximum characters per chunk', '每段字符上限'))
+  new Setting(advanced).setName(...title('Maximum characters per chunk', '每段字符上限'))
     .setDesc(profile.provider === 'openai-realtime'
       ? t('50-800, default 200. Each segment uses a separate session; playback speed is adjusted locally.', '50–800，默认 200。每段使用独立会话，播放倍速在本地调整。')
       : t('50-2000, default 800. Also capped by online chunk settings; reduce for services with lower limits. Playback speed is adjusted locally.',
@@ -177,7 +178,7 @@ function displayByokSettings(tab, containerEl, { canUseSecrets, credentialError,
     syncingConsent = true;
     try { consentToggle?.setValue(value); } finally { syncingConsent = false; }
   };
-  const consentSetting = new Setting(consentHost).setName(t('Allow this configuration to process text', '允许此配置处理朗读文本'));
+  const consentSetting = new Setting(consentHost).setName(...title('Allow this configuration to process text', '允许此配置处理朗读文本'));
   const riskText = local ? t(
     'Reading text, and the API key if one is selected, go to the server at this address on this computer; the plugin sends them nowhere else. It cannot see what that server does with them: a server that forwards text to another machine or an online service is outside this check, so review how yours is set up. This permission authorizes synthesis only.',
     '朗读文本以及所选的 API 密钥（如有）只发送到此地址的本机服务，插件不会把它们发送到其他地方。插件无法得知该服务如何处理这些内容：如果它把文本转发到其他设备或在线服务，则不在此检查范围内，请自行确认其配置。此授权仅用于合成。') : t(

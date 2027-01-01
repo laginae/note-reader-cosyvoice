@@ -47,6 +47,15 @@ test('a context-sensitive block does not disable exact surrounding blocks', () =
   assert.equal(currentSourceRanges(source, { index: 2 })[0].from, raw.indexOf('After.'));
 });
 
+test('inline backticks and leading rules keep following paragraphs separate', () => {
+  for (const prefix of ['---','```sample```']) {
+    const text = prefix + '\r\n\r\nFirst.\r\n\r\nLast.';
+    const blocks = sourceBlocks(text);
+    assert.deepEqual(blocks.map(b => b.text.trim()), [prefix, 'First.', 'Last.']);
+    assert.equal(blocks[2].from, text.indexOf('Last.'));
+  }
+});
+
 test('fenced code and multiline formulas with blank lines stay in a single block', () => {
   assert.equal(sourceBlocks('```js\nFirst\n\nSecond\n```\n\nAfter.').length, 2);
   assert.equal(sourceBlocks('$$\nFirst\n\nSecond\n$$\n\nAfter.').length, 2);

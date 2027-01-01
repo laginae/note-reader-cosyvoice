@@ -77,7 +77,7 @@ function azureWords(plugin, options, Socket = require('ws')) {
       if (done) return;
       try {
         current();
-        socket.send(frame('speech.config','application/json',JSON.stringify({context:{system:{name:'CozyCat',version:'3.3.2'}}})));
+        socket.send(frame('speech.config','application/json',JSON.stringify({context:{system:{name:'CozyCat',version:'3.3.3'}}})));
         socket.send(frame('synthesis.context','application/json',JSON.stringify({synthesis:{audio:{
           outputFormat:options.headers['X-Microsoft-OutputFormat'],
           metadataOptions:{wordBoundaryEnabled:true,sentenceBoundaryEnabled:false,punctuationBoundaryEnabled:false},

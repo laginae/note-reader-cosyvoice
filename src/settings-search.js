@@ -28,6 +28,14 @@ const synonyms = [
   [/公式|formula|数学|math reading/, '公式 数学 math formula latex'],
   [/表格|表头|table reading|table header/, '表格 表头 table'],
   [/自定义|custom/, '自定义 custom'],
+  [/迷你目录|mini outline/, '迷你目录 mini outline toc'],
+  [/目录宽度|outline width/, '目录宽度 outline width'],
+  [/透明背景|transparent background/, '透明背景 transparent background'],
+  [/悬浮播放控制|floating playback controls/, '悬浮播放控制 floating playback controls'],
+  [/悬浮播放按钮样式|floating playback button style/, '悬浮播放按钮样式 floating playback button style'],
+  [/悬浮工具栏朗读图标|floating toolbar reading icon/, '悬浮工具栏朗读图标 floating toolbar reading icon editing toolbar'],
+  [/接口类型|api type/, '接口类型 api type byok'],
+  [/语音接口地址|speech endpoint/, '语音接口地址 speech endpoint byok'],
 ];
 
 function installSettingsSearch(tabs, language, sections, setIcon) {

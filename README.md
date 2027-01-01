@@ -10,7 +10,7 @@ Select a passage to hear it read aloud, or pick a chapter from the mini outline 
 
 **Language:** English | [简体中文](README.zh-CN.md) | [Deutsch](docs/i18n/README.de.md) | [Français](docs/i18n/README.fr.md) | [Русский](docs/i18n/README.ru.md) | [한국어](docs/i18n/README.ko.md) | [日本語](docs/i18n/README.ja.md) | [Español](docs/i18n/README.es.md) | [Italiano](docs/i18n/README.it.md) | [Português](docs/i18n/README.pt.md)
 
-[3.3.2](docs/releases/3.3.2.md) · Improve reading position tracking and restore floating controls for system voices. [Changelog](CHANGELOG.md)
+[3.3.3](docs/releases/3.3.3.md) · Improve Edge TTS startup, Markdown highlighting and settings search. [Changelog](CHANGELOG.md)
 
 ## Listen to a selection
 

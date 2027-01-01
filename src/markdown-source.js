@@ -1,6 +1,6 @@
 'use strict';
 const { speechPartOffset } = require('./reading-highlights');
-const { maskMarkdownNonSpeech } = require('./markdown-syntax');
+const { maskMarkdownNonSpeech, markdownFence, propertiesEnd } = require('./markdown-syntax');
 
 function compact(text) { return String(text || '').replace(/\s/g, ''); }
 const lineIndexes = new WeakMap();
@@ -33,22 +33,23 @@ function markdownReadingHighlight(session, highlight, settings = {}) {
 
 function sourceBlocks(text) {
   const blocks = [];
-  let start = 0, offset = 0, fence = '', math = false, frontmatter = text.startsWith('---\n') || text.startsWith('---\r\n');
+  const propsEnd = propertiesEnd(text);
+  let start = 0, offset = 0, fence = '', math = false;
   let kind = 'paragraph';
   const flush = end => { if (end > start) blocks.push({ from: start, to: end, text: text.slice(start, end), kind }); start = end; kind = 'paragraph'; };
   for (const line of text.split(/(?<=\n)/)) {
-    const trimmed = line.trim();
-    if (!fence && !math && !frontmatter && /^(?:[ \t]*(?:[-+*]|\d+[.)])\s+|#{1,6}\s+)/.test(line)) {
-      flush(offset); kind = /^\s*(?:[-+*]|\d+[.)])\s+/.test(line) ? 'list' : 'heading';
-    } else if (!fence && !math && !frontmatter && kind === 'heading') flush(offset);
-    const marker = trimmed.match(/^(`{3,}|~{3,})/);
-    if (marker && !frontmatter) {
-      if (!fence) fence = marker[1];
-      else if (marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = '';
+    if (offset < propsEnd) {
+      offset += line.length;
+      if (offset >= propsEnd) flush(offset);
+      continue;
     }
+    const trimmed = line.trim();
+    if (!fence && !math && /^(?:[ \t]*(?:[-+*]|\d+[.)])\s+|#{1,6}\s+)/.test(line)) {
+      flush(offset); kind = /^\s*(?:[-+*]|\d+[.)])\s+/.test(line) ? 'list' : 'heading';
+    } else if (!fence && !math && kind === 'heading') flush(offset);
+    if (!math) fence = markdownFence(line, fence);
     if (!fence && trimmed === '$$') math = !math;
-    if (frontmatter && offset > 0 && trimmed === '---') frontmatter = false;
-    if (!trimmed && !fence && !math && !frontmatter) {
+    if (!trimmed && !fence && !math) {
       flush(offset);
       start = offset + line.length;
     }

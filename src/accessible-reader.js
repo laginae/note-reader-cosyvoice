@@ -311,7 +311,7 @@ class AccessibleReaderView extends ItemView {
     const node = mode !== 'off' && highlight ? this.nodes[highlight.index] : null;
     this.activeSentence = highlight?.sentence;
     let precise = false;
-    if (node && wantsWords(mode) && highlight.sentence) {
+    if (node && highlight.sentence && (wantsWords(mode) || (nativeMarkdown && mode === 'sentence'))) {
       const text = chunks[highlight.index], span = compactSpan(text,highlight.sentence);
       const base = nativeMarkdown ? model.markdownSource.ranges[highlight.index]?.start : 0;
       const block = nativeMarkdown && span && this.renderedBlocks?.find(b =>

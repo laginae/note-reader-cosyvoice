@@ -176,8 +176,24 @@ test('edgeInterpreter matches Windows parent/same-dir case-insensitive CRLF sheb
   assert.deepEqual(findInterpreterCandidates('C:\\Py\\Scripts\\edge-tts.exe',Buffer.from('#!c:\\py\\python.exe\r\n'),'win32'),['C:\\Py\\python.exe']);
 });
 
+test('a broken Edge pipe alone times out without retrying or resending',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const plugin={settings:{edgeTtsConsent:true},isActive:()=>true};
+  const session={};
+  let killed=0;
+  const promise=edgeWords(plugin,session,'dummy',{text:'Sample.'},()=>Object.assign(new EventEmitter(),{
+    stdout:new EventEmitter(),stderr:new EventEmitter(),kill(){killed++;},
+    stdin:Object.assign(new EventEmitter(),{end(){throw Object.assign(new Error('Closed'),{code:'EPIPE'});}}),
+  }));
+  t.mock.timers.tick(2000);
+  await assert.rejects(promise,error=>!error.edgeWordsFallback);
+  assert.equal(killed,1);
+  assert.equal(session.edgeWordsUnavailable,undefined);
+  assert.equal(plugin.currentProcess,null);
+});
+
 test('edgeWords flags missing edge_tts under Python -I for graceful fallback without flagging network errors',async()=>{
-  const run=(stderr,code)=>{
+  const run=(stderr,code,pipeFirst=false)=>{
     let child;
     const session={};
     const plugin={settings:{edgeTtsConsent:true},isActive:()=>true};
@@ -188,16 +204,22 @@ test('edgeWords flags missing edge_tts under Python -I for graceful fallback wit
       child.kill=()=>{};
       return child;
     });
+    if (pipeFirst) child.stdin.emit('error',Object.assign(new Error('Closed'),{code:'EPIPE'}));
     child.stderr.emit('data',Buffer.from(stderr));
     child.emit('close',code);
     return {pending,session};
   };
-  for (const [stderr,code] of [['COZY_EDGE_IMPORT_ERROR\n',78],["ModuleNotFoundError: No module named 'edge_tts'\n",1]]) {
-    const {pending,session}=run(stderr,code);
+  for (const pipeFirst of [false,true]) {
+    const {pending,session}=run('COZY_EDGE_IMPORT_ERROR\n',78,pipeFirst);
     await assert.rejects(pending,err=>err.edgeWordsFallback===true);
     assert.equal(session.edgeWordsUnavailable,true);
   }
   const net=run('HTTP 403 Forbidden\n',1);
   await assert.rejects(net.pending,err=>!err.edgeWordsFallback && /403/.test(err.message));
   assert.equal(net.session.edgeWordsUnavailable,undefined);
+  for (const [detail,code] of [['',78], ['COZY_EDGE_IMPORT_ERROR',1], ['ModuleNotFoundError: unrelated',1]]) {
+    const {pending,session}=run(detail,code,true);
+    await assert.rejects(pending,err=>!err.edgeWordsFallback);
+    assert.equal(session.edgeWordsUnavailable,undefined);
+  }
 });

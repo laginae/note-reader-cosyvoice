@@ -32,6 +32,18 @@ test('search navigates tabs and folded groups without submitting settings or ind
   assert.equal(plugin.settingsPreview,undefined);
 });
 
+test('Chinese labels can be found by their public English names', t => {
+  const {dom,doc}=settingsFixture('chinese','byok-tts');
+  t.after(()=>dom.window.close());
+  const input=doc.querySelector('.cozy-settings-search input');
+  for (const [query,name] of [['Outline width','目录宽度'],['Transparent background','透明背景'],
+    ['API profile','接口配置'],['Floating playback controls','悬浮播放控制']]) {
+    input.focus();input.value=query;input.dispatchEvent(new dom.window.Event('input'));
+    const labels=[...doc.querySelectorAll('.cozy-setting-results [role=option]')].map(row=>row.firstChild.textContent);
+    assert.ok(labels.includes(name),query);
+  }
+});
+
 test('engine overview uses safe voice labels and credential references, never API secret contents', t => {
   const {dom,doc,plugin,tab}=settingsFixture('chinese','openrouter-tts',{openRouterVoice:'user-voice-id',openRouterSecretName:'private-name'});
   t.after(()=>dom.window.close());

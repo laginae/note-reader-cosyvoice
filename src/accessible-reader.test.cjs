@@ -199,6 +199,26 @@ test('native Markdown preserves headings, lists and tables; audio updates keep s
   assert.equal(view.getDisplayText(), 'Focus reading');
 });
 
+test('focus reading uses the timed sentence inside rendered Markdown and falls back without ranges', async t => {
+  const text = 'First. Second.';
+  const { view, plugin, dom } = fixture([text], false);
+  t.after(() => dom.window.close());
+  dom.window.CSS.highlights = new Map();
+  dom.window.Highlight = class extends Set {};
+  markdownHandler = async (_app, _markdown, target) => { target.innerHTML = '<p>First. <strong>Second.</strong></p>'; };
+  plugin.documentModel.markdownSource = require('./markdown-source').buildMarkdownSource(text,[text],s=>s);
+  plugin.highlight = { index: 0, sentence: { start: 7, end: 14 } };
+  view.build(); view.render();
+  await new Promise(resolve => setImmediate(resolve));
+  const layers = dom.window.CSS.highlights;
+  assert.equal([...layers.get('cozycat-sentence')][0].toString(), 'Second.');
+  assert.equal(view.body.querySelector('.is-current-segment'), null);
+  dom.window.Highlight = undefined;
+  view.render();
+  assert.equal(layers.size, 0);
+  assert.ok(view.body.querySelector('.is-current-segment'));
+});
+
 test('a delayed old Markdown render writes only into its detached container', async () => {
   const { view, plugin } = fixture(['First.']); let finish;
   markdownHandler = async (_app, _markdown, target) => {

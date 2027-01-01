@@ -883,19 +883,20 @@ function registerMiniOutline(plugin, adapter) {
 function addMiniOutlineSettings(plugin, container, Setting) {
   const { translate } = require('./i18n');
   const t = (cn, en) => translate(plugin.settings.settingsLanguage, en, cn);
+  const title = (cn, en) => [t(cn, en), en];
   const options = (dropdown, entries) => { for (const [key, label] of Object.entries(entries)) dropdown.addOption(key, label); return dropdown; };
   const save = async (key, value) => { plugin.settings[key] = value; await plugin.saveSettings(); plugin.miniOutline?.sync(); };
   require('./settings-heading').settingsHeading(container, Setting, t('迷你目录', 'Mini outline'));
-  new Setting(container).setName(t('启动时打开迷你目录', 'Open mini outline on startup'))
+  new Setting(container).setName(...title('启动时打开迷你目录', 'Open mini outline on startup'))
     .setDesc(t('默认关闭。工作区恢复后，为当前文档自动打开并固定目录，展开时不显示侧边入口。不启动朗读；手动收起后不再自动弹出，是否显示入口由下面的设置决定。', 'Off by default. After the workspace restores, open and pin the current document outline, hiding its edge entry while expanded. Does not start speech. After manual dismissal it stays collapsed; the setting below controls its entry.'))
     .addToggle(toggle => toggle.setValue(plugin.settings.miniOutlineStartup === true).onChange(value => save('miniOutlineStartup', value)));
-  new Setting(container).setName(t('迷你目录按钮', 'Mini outline button'))
+  new Setting(container).setName(...title('迷你目录按钮', 'Mini outline button'))
     .setDesc(t('在文档侧边显示目录按钮，点击打开迷你目录。自动模式下，启用 Floating TOC 等浮动目录插件时隐藏此按钮；仍可通过朗读工具栏或命令打开迷你目录，不影响其他插件。', 'Show a button at the document edge to open the mini outline. Auto hides it when Floating TOC or another supported floating outline is enabled. The reading toolbar and command can still open the mini outline; other plugins are unaffected.'))
     .addDropdown(d => {
       options(d, { auto: t('自动（推荐）', 'Auto (recommended)'), always: t('始终显示', 'Always show'), off: t('隐藏按钮', 'Hide button') })
         .setValue(normalizeMiniSettings(plugin.settings).miniOutlineMode).onChange(v => save('miniOutlineMode', v));
     });
-  const widthSetting = new Setting(container).setName(t('目录宽度', 'Outline width'))
+  const widthSetting = new Setting(container).setName(...title('目录宽度', 'Outline width'))
     .setDesc(t('180–600 像素，超出当前文档窗格时自动缩小。较窄时，顶部／底部按钮移至目录选项。恢复默认后，桌面使用 300 像素，触屏或窄窗口使用 340 像素。', '180–600 pixels, limited to the current document pane. In narrow outlines, top/bottom actions move into Outline options. Reset restores 300 pixels on desktop and 340 on touch screens or narrow windows.'));
   widthSetting.settingEl.addClass('cozy-mini-width-setting');
   let widthSlider;
@@ -915,31 +916,31 @@ function addMiniOutlineSettings(plugin, container, Setting) {
   };
   updateWidthLabel(normalizeMiniSettings(plugin.settings).miniOutlineWidth);
   widthSetting.addExtraButton(button => button.setIcon('rotate-ccw').setTooltip(t('恢复默认宽度', 'Reset outline width')).onClick(() => changeWidth(0)));
-  new Setting(container).setName(t('标题显示行数', 'Heading display lines'))
+  new Setting(container).setName(...title('标题显示行数', 'Heading display lines'))
     .setDesc(t('超出的文字省略；可右键标题，或在顶部目录选项中展开该节的完整标题。', 'Longer titles are truncated; right-click a heading or use Outline options to reveal its full title.'))
     .addDropdown(d => options(d, { 1: t('一行（紧凑）', 'One line (compact)'), 2: t('两行（默认）', 'Two lines (default)'), 3: t('三行', 'Three lines'), 4: t('四行', 'Four lines') })
       .setValue(String(normalizeMiniSettings(plugin.settings).miniOutlineTitleLines)).onChange(v => save('miniOutlineTitleLines', Number(v))));
   const advanced = container.createEl('details', { cls: 'cozy-mini-settings-advanced' });
   advanced.createEl('summary', { text: t('更多目录选项', 'More outline options') });
-  new Setting(advanced).setName(t('收起样式', 'Collapsed appearance'))
+  new Setting(advanced).setName(...title('收起样式', 'Collapsed appearance'))
     .setDesc(t('自动：鼠标操作显示章节短线，触屏显示目录图标。短线按章节顺序排列，并非页码或进度百分比；章节较多时显示概要。首次尚无目录数据时使用图标，不额外解析 PDF。', 'Auto uses chapter lines for a mouse and an outline icon for touch. Lines show chapter order, not page numbers or progress percentages; dense outlines are summarized. An icon is used until headings are loaded, without extra PDF parsing.'))
     .addDropdown(d => options(d, { auto: t('自动（推荐）', 'Auto (recommended)'), rail: t('章节短线', 'Chapter lines'), icon: t('目录图标', 'Outline icon') })
       .setValue(normalizeMiniSettings(plugin.settings).miniOutlineCollapsedStyle).onChange(v => save('miniOutlineCollapsedStyle', v)));
-  new Setting(advanced).setName(t('播放按钮显示方式', 'Playback button visibility'))
+  new Setting(advanced).setName(...title('播放按钮显示方式', 'Playback button visibility'))
     .setDesc(t('默认随顶栏自动隐藏：鼠标进入目录或使用键盘操作时显示，移出后仅保留固定提示。也可选择有朗读会话时常显。触屏始终可见；不影响播放或独立悬浮按钮。', 'By default, follow the header: show on hover or keyboard interaction, leaving only the pinned indicator otherwise. Alternatively, keep the button visible during a reading session. Always visible on touch screens; does not affect playback or the separate floating button.'))
     .addDropdown(d => options(d, { toolbar: t('随顶栏自动隐藏（默认）', 'Follow header (default)'), session: t('朗读时常显', 'Visible during reading') })
       .setValue(normalizeMiniSettings(plugin.settings).miniOutlinePlaybackDisplay).onChange(v => save('miniOutlinePlaybackDisplay', v)));
-  new Setting(advanced).setName(t('目录位置', 'Outline side')).addDropdown(d => options(d, { left: t('左侧', 'Left'), right: t('右侧', 'Right') })
+  new Setting(advanced).setName(...title('目录位置', 'Outline side')).addDropdown(d => options(d, { left: t('左侧', 'Left'), right: t('右侧', 'Right') })
     .setValue(normalizeMiniSettings(plugin.settings).miniOutlineSide).onChange(v => save('miniOutlineSide', v)));
-  new Setting(advanced).setName(t('默认展开层级', 'Default expanded levels')).addDropdown(d => options(d, { 1: '1', 2: '2', 3: '3', 6: t('全部', 'All') })
+  new Setting(advanced).setName(...title('默认展开层级', 'Default expanded levels')).addDropdown(d => options(d, { 1: '1', 2: '2', 3: '3', 6: t('全部', 'All') })
     .setValue(String(normalizeMiniSettings(plugin.settings).miniOutlineDepth)).onChange(v => save('miniOutlineDepth', Number(v))));
-  new Setting(advanced).setName(t('透明背景', 'Transparent background'))
+  new Setting(advanced).setName(...title('透明背景', 'Transparent background'))
     .setDesc(t('桌面端在页边留白处保持透明，覆盖正文或操作目录时自动增强底色。手机和平板保留实色背景。', 'Transparent in desktop margins. The background becomes more opaque over text or during interaction. Phones and tablets retain a solid background.'))
     .addToggle(tg => tg.setValue(plugin.settings.miniOutlineTransparent === true).onChange(v => save('miniOutlineTransparent', v)));
-  new Setting(advanced).setName(t('双击标题开始朗读', 'Double-click heading to read'))
+  new Setting(advanced).setName(...title('双击标题开始朗读', 'Double-click heading to read'))
     .setDesc(t('默认关闭，仅鼠标操作生效。开启后，单击目录标题只定位并保留目录，双击从该节继续朗读；点击目录外可收起未固定的目录。触屏请使用顶部目录选项中的章节操作。', 'Off by default; mouse only. When enabled, a single click navigates and keeps the outline open; a double-click starts reading from that section onward. Click outside to dismiss an unpinned outline. On touch screens use the section actions in Outline options.'))
     .addToggle(tg => tg.setValue(plugin.settings.miniOutlineDoubleClick === true).onChange(v => save('miniOutlineDoubleClick', v)));
-  new Setting(advanced).setName(t('鼠标悬停展开目录图标', 'Open outline icon on hover')).setDesc(t('图标入口默认仅点击展开；开启后也可悬停展开。章节短线始终支持鼠标停留后展开。取消固定后，鼠标移出目录会自动收起；触屏始终通过点击操作。', 'The icon opens by click unless enabled here. Chapter lines always expand after a short mouse hover. Unpinned outlines collapse after the pointer leaves; touch devices always use tap.'))
+  new Setting(advanced).setName(...title('鼠标悬停展开目录图标', 'Open outline icon on hover')).setDesc(t('图标入口默认仅点击展开；开启后也可悬停展开。章节短线始终支持鼠标停留后展开。取消固定后，鼠标移出目录会自动收起；触屏始终通过点击操作。', 'The icon opens by click unless enabled here. Chapter lines always expand after a short mouse hover. Unpinned outlines collapse after the pointer leaves; touch devices always use tap.'))
     .addToggle(tg => tg.setValue(plugin.settings.miniOutlineHover === true).onChange(v => save('miniOutlineHover', v)));
 }
 module.exports = { MINI_DEFAULTS, normalizeMiniSettings, otherOutlineEnabled, headingParents, headingAt, railHeadings, MiniOutlinePanel, MiniOutlineManager, registerMiniOutline, addMiniOutlineSettings };

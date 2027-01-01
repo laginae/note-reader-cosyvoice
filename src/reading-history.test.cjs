@@ -114,6 +114,22 @@ test('resumed Markdown preserves original source mapping for note highlights', a
   await p.resumeCurrentFile();
 });
 
+test('raw Markdown resume retains fenced code mapping but not hidden comments', async () => {
+  const p = fixture({stripMarkdown:false}); await p.loadSettings(); await p.saveSessionReadingPosition(session);
+  const file = {path:entry.filePath, extension:'md'};
+  const raw = '%% OMIT %%\n\n```text\nBefore.\n```\n\n' + entry.anchor + '\n\n%% OMIT %%\nFollowing.';
+  p.getCurrentReadableFile = () => file;
+  p.getActiveMarkdownView = () => ({file, editor:{getValue:()=>raw}});
+  p.getSpeechConfiguration = () => ({chunkLimits:[200]});
+  p.activateControlView = async () => {};
+  let result;
+  p.startReading = async (text, label, opts) => { result = {text, ...opts}; };
+  await p.resumeCurrentFile();
+  assert.equal(result.markdownSource.mappingValid,true);
+  assert.match(result.markdownSource.speech,/Before/);
+  assert.doesNotMatch(result.markdownSource.speech + result.text,/OMIT/);
+});
+
 test('HTML resume passes original full-width text and paragraph breaks to playback', async () => {
   const p = fixture(); await p.loadSettings();
   const source = 'Earlier.\n\n中文：括号（２０％），下一句话。\n\n后续段落。';
