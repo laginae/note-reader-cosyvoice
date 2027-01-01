@@ -181,3 +181,82 @@ test('quick reply button works without choosing a conversation and closes the ho
   assert.equal(f.modal.closed, true); assert.equal(f.listeners.size, 0);
   f.dom.window.close();
 });
+
+test('chat destination labels BYOK local loopback, online BYOK and unconfigured states accurately', async () => {
+  const f = fixture();
+  const localProfile = { id: 'local-1', provider: 'openai-local', name: 'Local', endpoint: 'http://127.0.0.1:8880/v1/audio/speech', model: 'kokoro', voice: 'af_bella' };
+  const onlineProfile = { id: 'online-1', provider: 'elevenlabs', name: 'ElevenLabs', endpoint: 'https://api.elevenlabs.io/v1/text-to-speech', model: 'eleven_multilingual_v2', voice: 'Rachel' };
+  f.plugin.settings.byokProfiles = [localProfile, onlineProfile];
+  f.modal.preferredFile = f.files[0];
+  await f.modal.onOpen();
+
+  for (const lang of ['chinese', 'english']) {
+    f.plugin.settings.settingsLanguage = lang;
+    f.plugin.settings.speechEngine = 'unconfigured';
+    f.modal.drawDestination();
+    assert.doesNotMatch(f.modal.destination.textContent, /unconfigured|在线|online/i);
+
+    f.plugin.settings.speechEngine = 'byok-tts';
+    f.plugin.settings.byokActiveProfileId = '';
+    f.modal.drawDestination();
+    assert.doesNotMatch(f.modal.destination.textContent, /byok-tts|在线|online/i);
+
+    f.plugin.settings.byokActiveProfileId = localProfile.id;
+    f.modal.drawDestination();
+    assert.match(f.modal.destination.textContent, lang === 'chinese' ? /本机语音服务/ : /Local speech server/i);
+    assert.doesNotMatch(f.modal.destination.textContent, /byok-tts|在线|online/i);
+
+    f.plugin.settings.byokActiveProfileId = onlineProfile.id;
+    f.modal.drawDestination();
+    assert.match(f.modal.destination.textContent, /BYOK · ElevenLabs/);
+    assert.match(f.modal.destination.textContent, lang === 'chinese' ? /在线/ : /online/i);
+    assert.doesNotMatch(f.modal.destination.textContent, /byok-tts/);
+  }
+
+  // Switching active BYOK profile from local to online requires a fresh preview before reading.
+  f.plugin.settings.settingsLanguage = 'english';
+  f.plugin.settings.speechEngine = 'byok-tts';
+  f.plugin.settings.byokActiveProfileId = localProfile.id;
+  f.modal.drawPreview();
+  f.plugin.settings.byokActiveProfileId = onlineProfile.id;
+  await f.modal.read();
+  assert.equal(f.calls.length, 0);
+  assert.match(f.modal.destination.textContent, /BYOK · ElevenLabs.*online/i);
+  f.modal.close();
+  f.dom.window.close();
+});
+
+test('shadowing modal distinguishes unconfigured and local loopback BYOK from online requests', () => {
+  const { showPractice } = require('./practice-ui');
+  const localProfile = { id: 'local-1', provider: 'openai-local', name: 'Local', endpoint: 'http://127.0.0.1:8880/v1/audio/speech', model: 'kokoro', voice: 'af_bella' };
+  const onlineProfile = { id: 'online-1', provider: 'openai-compatible', name: 'Cloud', endpoint: 'https://api.openai.com/v1/audio/speech', model: 'gpt-4o-mini-tts', voice: 'coral' };
+  const captureNote = (settings) => {
+    const descs = [];
+    class Modal { constructor() { this.titleEl = { setText() {} }; this.contentEl = {}; } open() { this.onOpen(); } close() {} }
+    class Setting {
+      setName() { return this; }
+      setDesc(v) { descs.push(v); return this; }
+      addDropdown(fn) { const d = { addOption() { return d; }, setValue() { return d; }, setDisabled() { return d; }, onChange() { return d; } }; fn(d); return this; }
+      addToggle(fn) { const t = { setValue() { return t; }, onChange() { return t; } }; fn(t); return this; }
+      addButton(fn) { const b = { setButtonText() { return b; }, setCta() { return b; }, onClick() { return b; } }; fn(b); return this; }
+    }
+    showPractice({ app: {}, settings }, () => null, () => {}, Modal, Setting);
+    return descs.at(-1);
+  };
+
+  for (const lang of ['chinese', 'english']) {
+    const base = { settingsLanguage: lang, byokProfiles: [localProfile, onlineProfile] };
+    const unconfigured = captureNote({ ...base, speechEngine: 'unconfigured' });
+    assert.doesNotMatch(unconfigured, /在线请求|online requests/i);
+
+    const noProfile = captureNote({ ...base, speechEngine: 'byok-tts', byokActiveProfileId: '' });
+    assert.doesNotMatch(noProfile, /在线请求|online requests/i);
+
+    const localByok = captureNote({ ...base, speechEngine: 'byok-tts', byokActiveProfileId: localProfile.id });
+    assert.match(localByok, lang === 'chinese' ? /本机语音服务/ : /local speech server/i);
+    assert.doesNotMatch(localByok, /在线请求|online requests/i);
+
+    const onlineByok = captureNote({ ...base, speechEngine: 'byok-tts', byokActiveProfileId: onlineProfile.id });
+    assert.match(onlineByok, lang === 'chinese' ? /在线请求/ : /online requests/i);
+  }
+});

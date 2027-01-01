@@ -24,12 +24,14 @@ function applyAppearance(plugin) {
     doc.documentElement.style.setProperty('--note-reader-note-highlight-strength', `${Math.max(3, Math.round(plugin.settings.highlightStrength * 0.45))}%`);
     doc.documentElement.style.setProperty('--note-reader-note-border', plugin.settings.noteHighlightBorder
       ? 'inset 2px 0 var(--note-reader-highlight-color)' : 'none');
+    doc.documentElement.style.setProperty('--note-reader-note-border-rtl', plugin.settings.noteHighlightBorder
+      ? 'inset -2px 0 var(--note-reader-highlight-color)' : 'none');
   }
 }
 function releaseAppearance(plugin, doc) {
   plugin.highlightDocuments?.delete(doc);
   const style = doc.documentElement?.style;
-  for (const prop of ['highlight-color', 'highlight-strength', 'note-highlight-strength', 'note-border']) {
+  for (const prop of ['highlight-color', 'highlight-strength', 'note-highlight-strength', 'note-border', 'note-border-rtl']) {
     style?.removeProperty('--note-reader-' + prop);
   }
 }

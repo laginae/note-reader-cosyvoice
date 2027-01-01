@@ -33,6 +33,37 @@ function translateFields(language, fields, counts = {}) {
   }));
 }
 
+const reverseCatalogs = new Map();
+function reverseLookup(language, text) {
+  if (!text || language === 'english' || language === 'chinese') return '';
+  let map = reverseCatalogs.get(language);
+  if (!map) {
+    map = new Map();
+    const add = (translated, english) => {
+      if (!translated || translated === english) return;
+      const existing = map.get(translated);
+      if (!existing) map.set(translated, english);
+      else if (!existing.split(' | ').includes(english)) map.set(translated, `${existing} | ${english}`);
+    };
+    if (language === 'portuguese') {
+      const portuguese = require('./locales/pt.json');
+      for (const [key, value] of Object.entries(portuguese)) add(value, key);
+    } else {
+      const index = ORDER.indexOf(language);
+      if (index >= 0) {
+        const catalog = require('./locales/common.json');
+        for (const [key, values] of Object.entries(catalog)) add(values[index], key);
+      }
+    }
+    for (const [alias, target] of Object.entries(aliases)) {
+      const translated = translate(language, target);
+      if (translated !== target) add(translated, alias);
+    }
+    reverseCatalogs.set(language, map);
+  }
+  return map.get(text) || '';
+}
+
 function localizedSetting(Base, language) {
   const t = value => typeof value === 'string' ? translate(language,value) : value;
   const component = (value, methods) => {
@@ -43,9 +74,13 @@ function localizedSetting(Base, language) {
     return value;
   };
   return class extends Base {
-    setName(value) {
+    setName(value, searchName) {
       const label = t(value);
-      if (this.settingEl?.dataset && typeof value === 'string' && value !== label) this.settingEl.dataset.searchName = value;
+      if (this.settingEl?.dataset && typeof value === 'string') {
+        const english = typeof searchName === 'string' && searchName ? searchName
+          : value !== label ? value : reverseLookup(language, label);
+        if (english && english !== label) this.settingEl.dataset.searchName = english;
+      }
       return super.setName(label);
     }
     setDesc(value) { return super.setDesc(t(value)); }

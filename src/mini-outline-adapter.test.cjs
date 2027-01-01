@@ -34,8 +34,8 @@ test('desktop pause adapter follows the existing session and excludes exports an
   const volumes=[];f.plugin.setPlaybackVolume=value=>{volumes.push(value);return value;};f.plugin.renderReaderViews=()=>{};
   f.plugin.showPlaybackVolumeNotice=value=>volumes.push(['notice',value]);let saved=0;f.plugin.saveSettings=async()=>{saved++;};
   await f.adapter.setPlaybackVolume(0.7);assert.deepEqual(volumes,[0.7,['notice',0.7]]);assert.equal(saved,1);
-  session.speechEngine='system-tts';assert.equal(f.adapter.playback().canRate,false);assert.equal(f.adapter.playback().canVolume,false);session.speechEngine='mimo-tts';
-  f.plugin.activeSession.kind='audio-export';assert.equal(f.adapter.playback().active,false);
+  session.speechEngine='system-tts';assert.equal(f.adapter.playback().canRate,true);assert.equal(f.adapter.playback().canVolume,true);session.speechEngine='mimo-tts';
+  f.plugin.activeSession.kind='audio-export';assert.equal(f.adapter.playback().active,false);assert.equal(f.adapter.playback().canVolume,false);
   assert.equal(f.adapter.playback().canSeek,false);
   session.kind='reading';f.plugin.readerState.status='error';assert.equal(f.adapter.playback().canToggle,false);
 });

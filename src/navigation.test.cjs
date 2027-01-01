@@ -684,3 +684,196 @@ test('100 seeded desktop sequences protect pause, cancellation and stale audio e
     }
   }finally{global.Audio=OriginalAudio;}
 });
+
+test('malformed MP3 trailing bytes degrade to audio-only playback instead of aborting word mode', async () => {
+  const { plugin: p, session: s } = fixture(['Hello world.']);
+  Object.assign(p.settings, { speechEngine: 'azure-speech', azureSpeechConsent: true, readingHighlight: 'dual' });
+  s.speechEngine = 'azure-speech';
+  s.synthesisSettings = { ...p.settings };
+  const badMp3 = Buffer.alloc(64, 0x5a);
+  for (const events of [[], [{ text: 'Hello', start: 0, end: 0.4 }, { text: 'world', start: 0.4, end: 0.8 }]]) {
+    p.runSpeechEngine = async () => ({ audioBytes: badMp3, events });
+    const prepared = await PluginClass.prototype.synthesizeChunk.call(p, 'Hello world.', 0, s, 0);
+    assert.equal(prepared.audioBytes, badMp3);
+    assert.equal(prepared.extension, 'mp3');
+    assert.deepEqual(prepared.sentenceCues, []);
+    assert.equal(prepared.wordCues, undefined);
+  }
+});
+
+test('toggling MiMo alignment or word highlight mode during playback triggers and re-triggers alignment', async t => {
+  const { p, s, end } = shadowingFixture(t, ['Go now.'], 'off');
+  Object.assign(p.settings, { speechEngine: 'mimo-tts', mimoConsent: true, mimoLocalAlignment: false, readingHighlight: 'dual' });
+  s.speechEngine = 'mimo-tts'; s.synthesisSettings = { ...p.settings }; s.sourceKind = 'pdf';
+  p.saveData = async () => {};
+  let alignCalls = 0, disposed = 0;
+  const makeMarks = () => ({
+    sentenceCues: [{ start: 0, end: 7, time: 0.1, until: 4 }],
+    wordCues: [{ start: 0, end: 2, time: 0.1, until: 1 }, { start: 3, end: 6, time: 1.5, until: 3 }],
+  });
+  const fakeAligner = () => ({
+    request() { alignCalls++; return Promise.resolve(makeMarks()); },
+    dispose() { disposed++; },
+  });
+  p.queuePrepareChunk = async () => ({ url: 'public', audioBytes: Buffer.alloc(50) });
+  p.renderDocumentViews = () => {};
+  const run = p.runSpeechSession(s); await tick();
+  assert.equal(alignCalls, 0);
+  assert.equal(p.currentAudio.localStarted, undefined);
+
+  // Toggle mimoLocalAlignment ON mid-clip.
+  s.mimoAligner = fakeAligner();
+  p.settings.mimoLocalAlignment = true;
+  await p.saveSettings(); await tick();
+  assert.equal(alignCalls, 1);
+  assert.equal(p.currentAudio.localSentences?.length, 1);
+
+  // Switch readingHighlight away from word mode -> closes alignment and resets localStarted.
+  p.settings.readingHighlight = 'sentence';
+  await p.saveSettings(); await tick();
+  assert.equal(disposed, 1);
+  assert.equal(p.currentAudio.localSentences, null);
+  assert.equal(p.currentAudio.localStarted, false);
+
+  // Switch readingHighlight back to 'word' -> re-triggers alignment on the same clip.
+  s.mimoAligner = fakeAligner();
+  p.settings.readingHighlight = 'word';
+  await p.saveSettings(); await tick();
+  assert.equal(alignCalls, 2);
+  assert.equal(p.currentAudio.localSentences?.length, 1);
+
+  await end(); await run;
+});
+
+test('multi-sentence MiMo shadowing holds the last spoken sentence during the shadowing gap', async t => {
+  const { p, s, end } = shadowingFixture(t, ['First sentence. Second sentence.'], 'off', 1);
+  Object.assign(p.settings, { speechEngine: 'mimo-tts', mimoConsent: true, mimoLocalAlignment: true, readingHighlight: 'dual' });
+  s.speechEngine = 'mimo-tts'; s.synthesisSettings = { ...p.settings }; s.sourceKind = 'pdf';
+  s.mimoAligner = {
+    request: async () => ({
+      sentenceCues: [
+        { start: 0, end: 15, time: 0.1, until: 2 },
+        { start: 16, end: 32, time: 2, until: 4 },
+      ],
+      wordCues: [
+        { start: 0, end: 5, time: 0.1, until: 1 },
+        { start: 16, end: 22, time: 2, until: 3 },
+      ],
+    }),
+    dispose() {},
+  };
+  p.queuePrepareChunk = async () => ({ url: 'public', audioBytes: Buffer.alloc(50) });
+  p.renderDocumentViews = () => {};
+  const run = p.runSpeechSession(s); await tick();
+  assert.equal(p.currentAudio.localSentences?.length, 2);
+
+  // Enable shadowing mid-clip and enter the gap at the end of the multi-sentence part.
+  s.practice.configure({ mode: 'loop', gap: 1 });
+  await end();
+  assert.equal(s.practice.binding.holding, true);
+  const highlight = p.getCurrentReadingHighlight();
+  assert.equal(highlight.sentence?.start, 16);
+  assert.equal(highlight.sentence?.end, 32);
+
+  s.practice.configure({ mode: 'off' });
+  await p.cancelSessionOperations(s);
+  await run;
+});
+
+test('audio.onseeked refreshes document views in sentence mode while paused', async t => {
+  const { plugin: p, session: s } = fixture(['First sentence. Second sentence.']);
+  s.currentChunkIndex = 0; s.currentPartIndex = 0;
+  p.settings.readingHighlight = 'sentence';
+  p.createPlayableAudioSource = async () => ({ url: 'public-test', release() {} });
+  let docRenders = 0;
+  p.renderDocumentViews = () => { docRenders++; };
+  const OriginalAudio = global.Audio;
+  let audio;
+  global.Audio = class {
+    constructor() { audio = this; this.duration = 10; this.currentTime = 0; this.paused = true; }
+    play() { this.paused = false; this.onplaying?.(); return Promise.resolve(); }
+    pause() { this.paused = true; }
+    load() {} removeAttribute() {}
+  };
+  t.after(() => { global.Audio = OriginalAudio; });
+  const play = PluginClass.prototype.playPreparedAudio.call(p, {
+    sentenceCues: [{ start: 0, end: 15, time: 0, until: 5 }, { start: 16, end: 32, time: 5, until: 10 }],
+  }, s, 0, 1);
+  await tick();
+  audio.pause(); p.pauseRequested = true; p.readerState.phase = 'paused';
+  const before = docRenders;
+  audio.currentTime = 6;
+  audio.onseeked();
+  assert.equal(docRenders, before + 1);
+  assert.equal(p.getCurrentReadingHighlight().sentence?.start, 16);
+  audio.noteReaderCancel();
+  await play;
+});
+
+test('Edge TTS Python -I missing edge_tts falls back cleanly to standard CLI without aborting', async t => {
+  const os = require('node:os');
+  const { EventEmitter } = require('node:events');
+  const { PassThrough } = require('node:stream');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-edge-fallback-'));
+  const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-edge-vault-'));
+  t.after(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(vaultDir, { recursive: true, force: true });
+  });
+  const pyName = process.platform === 'win32' ? 'python.exe' : 'python3';
+  const pyPath = path.join(dir, pyName);
+  const launcherPath = path.join(dir, process.platform === 'win32' ? 'edge-tts.exe' : 'edge-tts');
+  fs.writeFileSync(pyPath, 'stub', { mode: 0o755 });
+  fs.writeFileSync(launcherPath, `#!${pyPath}\n`, { mode: 0o755 });
+
+  let pythonSpawns = 0;
+  const fakeChildProcess = {
+    ...require('node:child_process'),
+    spawn(_cmd, args) {
+      pythonSpawns++;
+      assert.ok(args.includes('-I'));
+      const child = new EventEmitter();
+      Object.assign(child, { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill() {} });
+      setImmediate(() => {
+        child.stderr.write('COZY_EDGE_IMPORT_ERROR\n');
+        child.emit('close', 78);
+      });
+      return child;
+    },
+  };
+  const mod = { exports: {} };
+  new Function('require', 'module', 'exports', fs.readFileSync(path.join(__dirname, '../dist/test-entry.cjs'), 'utf8'))(
+    name => name === 'obsidian' ? { Plugin: class {}, ItemView: class {}, Modal: class {}, PluginSettingTab: class {}, Notice: class {} }
+      : name === 'child_process' ? fakeChildProcess
+      : require(name),
+    mod, mod.exports
+  );
+  const p = Object.create(mod.exports.default.prototype);
+  p.sequence = 0;
+  p.settings = { ...mod.exports.__test.createDefaultSettings(), speechEngine: 'edge-tts', edgeTtsConsent: true,
+    edgeTtsExecutable: launcherPath, readingHighlight: 'dual', cleanupCache: true };
+  p.readerState = mod.exports.__test.createReaderState();
+  p.cacheDir = dir;
+  p.vaultBasePath = vaultDir;
+  p.app = { vault: { adapter: { getResourcePath: v => 'app://test/' + v } } };
+  p.writeRuntimeLog = async () => {};
+  p.updateStatus = () => {};
+  const cliCalls = [];
+  p.runSpeechEngine = async (inputPath, outputPath) => {
+    cliCalls.push({ inputText: await fs.promises.readFile(inputPath, 'utf8'), outputPath });
+    await fs.promises.writeFile(outputPath, Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(413)]));
+  };
+  const s = p.activeSession = p.createSpeechSession(['First sentence.', 'Second sentence.'], 'Public test',
+    { engineLabel: 'Edge TTS', speechEngine: 'edge-tts' });
+  const first = await p.synthesizeChunk('First sentence.', 0, s, 0);
+  assert.equal(pythonSpawns, 1);
+  assert.equal(s.edgeWordsUnavailable, true);
+  assert.equal(cliCalls.length, 1);
+  assert.equal(cliCalls[0].inputText, 'First sentence.');
+  assert.ok(first.byteLength > 44);
+  // Second chunk skips Python -I completely once edgeWordsUnavailable is set.
+  const second = await p.synthesizeChunk('Second sentence.', 1, s, 0);
+  assert.equal(pythonSpawns, 1);
+  assert.equal(cliCalls.length, 2);
+  assert.ok(second.byteLength > 44);
+});

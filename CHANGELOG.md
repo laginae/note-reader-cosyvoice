@@ -16,6 +16,7 @@ Versions are listed newest first. **Notes** open the original write-up; **GitHub
 
 | Version / 版本 | Date / 日期 | Notes / 说明 | Release / 发布 |
 | --- | --- | --- | --- |
+| 3.3.2 | 2027-01-01 | [Tracking and floating controls / 朗读定位与悬浮控制](docs/releases/3.3.2.md) | [GitHub](https://github.com/laginae/note-reader-cosyvoice/releases/tag/3.3.2) |
 | 3.3.1 | 2027-01-01 | [Reading position and shadowing / 朗读定位与跟读](docs/releases/3.3.1.md) | [GitHub](https://github.com/laginae/note-reader-cosyvoice/releases/tag/3.3.1) |
 
 ### 3.0

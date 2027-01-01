@@ -87,11 +87,23 @@ test('changed files, closed panes and toggles invalidate stale menu actions',()=
   }
 });
 test('unload restores menu hooks without removing another extension',()=>{
-  const f=fixture();f.unload();assert.equal(f.Menu.prototype.showAtMouseEvent,f.original);f.dom.window.close();
-  const g=fixture(),ours=g.Menu.prototype.showAtMouseEvent;
-  function later(...args){return ours.apply(this,args);}
+  const f=fixture();
+  const trigger=f.span.dispatchEvent(new f.dom.window.MouseEvent('contextmenu',{bubbles:true,clientX:427,clientY:106}));
+  assert.equal(trigger,true);
+  assert.notEqual(f.Menu.prototype.showAtMouseEvent,f.original);
+  f.unload();assert.equal(f.Menu.prototype.showAtMouseEvent,f.original);f.dom.window.close();
+  const g=fixture();
+  const pendingEvent=new g.dom.window.MouseEvent('contextmenu',{bubbles:true,clientX:427,clientY:106});
+  g.span.dispatchEvent(pendingEvent);
+  const ours=g.Menu.prototype.showAtMouseEvent;
+  assert.notEqual(ours,g.original);
+  let laterCalls=0;
+  function later(...args){laterCalls++;return ours.apply(this,args);}
   g.Menu.prototype.showAtMouseEvent=later;g.unload();assert.equal(g.Menu.prototype.showAtMouseEvent,later);
-  assert.equal(g.open().items.length,1);g.dom.window.close();
+  const pendingMenu=new g.Menu();
+  assert.equal(pendingMenu.showAtMouseEvent(pendingEvent),'shown');
+  assert.equal(pendingMenu.items.length,1);assert.equal(laterCalls,1);
+  assert.equal(g.open().items.length,1);assert.equal(laterCalls,2);g.dom.window.close();
 });
 test('menu augmentation failure never cancels the native menu or changes its receiver, arguments or result', t => {
   const f = fixture();
@@ -116,19 +128,33 @@ test('read-only menus remain untouched and inherited methods are restored exactl
   }
   class Fixed extends Host {}
   Object.freeze(Fixed.prototype);
-  const plugin = { app: { workspace: { getLeavesOfType: () => [], on() {} } }, registerEvent() {},
-    register(fn) { cleanup.push(fn); } };
   const cleanup = [];
-  registerPdfReadingMenu(plugin, Fixed);
+  const dom = new JSDOM('<div id="root"><div class="page" data-page-number="2"><div class="textLayer"><span>First sentence. Next sentence.</span></div></div></div>');
+  const doc = dom.window.document, root = doc.querySelector('#root'), span = root.querySelector('span'), page = root.querySelector('.page');
+  span.getBoundingClientRect = () => ({ left: 320, top: 100, right: 520, bottom: 112, width: 200, height: 12 });
+  page.getBoundingClientRect = () => ({ left: 0, top: 0, right: 600, bottom: 800, width: 600, height: 800 });
+  const file = { path: 'example.pdf', extension: 'pdf', stat: { mtime: 5 } }, view = { file, containerEl: root };
+  const plugin = { settings: { settingsLanguage: 'english' },
+    app: { workspace: { getLeavesOfType: () => [{ view }], on() {}, onLayoutReady(fn) { fn(); } } },
+    registerEvent() {}, register(fn) { cleanup.push(fn); } };
+  registerPdfReadingMenu(plugin, Fixed, () => ({ filePath: file.path, pageNumber: 2, selectedText: 'First', selectionLayout: [{ items: [] }] }));
   assert.equal(Fixed.prototype.showAtMouseEvent, Host.prototype.showAtMouseEvent);
   assert.equal(cleanup.length, 0);
   class Child extends Host {}
-  registerPdfReadingMenu(plugin, Child);
+  registerPdfReadingMenu(plugin, Child, () => ({ filePath: file.path, pageNumber: 2, selectedText: 'First', selectionLayout: [{ items: [] }] }));
+  assert.equal(Object.hasOwn(Child.prototype, 'showAtMouseEvent'), false);
+  const trigger = new dom.window.MouseEvent('contextmenu', { bubbles: true, clientX: 427, clientY: 106 });
+  span.dispatchEvent(trigger);
+  assert.equal(Object.hasOwn(Child.prototype, 'showAtMouseEvent'), true);
+  assert.notEqual(Child.prototype.showAtMouseEvent, Host.prototype.showAtMouseEvent);
   const menu = new Child(), event = {}, other = {};
   assert.deepEqual(menu.showAtMouseEvent(event, other), [menu, event, other]);
   assert.deepEqual(menu.showAtMouseEvent(), [menu]);
+  assert.equal(Object.hasOwn(Child.prototype, 'showAtMouseEvent'), true);
   cleanup.forEach(fn => fn());
   assert.equal(Object.hasOwn(Child.prototype, 'showAtMouseEvent'), false);
+  assert.equal(Child.prototype.showAtMouseEvent, Host.prototype.showAtMouseEvent);
+  dom.window.close();
 });
 
 test('window close, late layout callbacks and unload cannot reactivate PDF menu actions', t => {

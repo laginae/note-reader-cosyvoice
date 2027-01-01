@@ -65,9 +65,11 @@ function buildMarkdownSource(raw, chunks, clean, options = {}) {
   if (!Number.isInteger(offset) || offset < 0 || text.slice(offset, offset + raw.length) !== raw) return null;
   const masked = typeof options.maskedText === 'string' && options.maskedText.length === raw.length ? options.maskedText
     : options.preserveSyntax ? raw : maskMarkdownNonSpeech(text).slice(offset, offset + raw.length);
-  const blocks = sourceBlocks(masked).map(block => ({ ...block, text: raw.slice(block.from, block.to),
-    from: block.from + offset, to: block.to + offset, speech: compact(clean(block.text)),
-  })).filter(block => block.speech);
+  const blocks = sourceBlocks(masked).map(block => {
+    const original = raw.slice(block.from,block.to);
+    return { ...block, text: original, ...(original !== block.text ? {maskedText:block.text} : {}),
+      from: block.from + offset, to: block.to + offset, speech: compact(clean(block.text)) };
+  }).filter(block => block.speech);
   let position = 0;
   for (const block of blocks) {
     block.start = position; position += block.speech.length; block.end = position;

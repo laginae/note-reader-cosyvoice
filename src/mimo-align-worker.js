@@ -11,12 +11,37 @@ const { timedSpeech } = require('@laginae/note-reader-core/speech-timing');
 const { alignmentWords, wordEvents } = require('./mimo-words');
 
 // Pinned local build. No executable path, arguments or downloads from vault settings.
-const PIN = '925e04aae3435a23dd9959fce4dc7b228ef0695effbd2acdfc425626f1cfb220';
+const PIN = 'cb0f484a9454b9a21af1d0cc76c1ef987e7b6bfe7ae117b91bfd2223735408b1';
 const hash = data => createHash('sha256').update(data).digest('hex');
 function helperRoot() {
   const base = require('process').env.LOCALAPPDATA;
   if (os.platform() !== 'win32' || os.arch() !== 'x64' || !localPath(base)) return null;
   return path.join(base,'CozyCat','MiMoAlign',PIN.slice(0,16));
+}
+
+async function verifyManifestEntries(dir, files, signal) {
+  const wanted = new Set(['package.json', ...Object.keys(files)]);
+  const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.isDirectory() && ['en', 'zh'].includes(entry.name)) {
+      const subDir = path.join(dir, entry.name);
+      if (path.relative(subDir, await fs.promises.realpath(subDir))) throw Error('unsafe');
+      for (const sub of await fs.promises.readdir(subDir, { withFileTypes: true })) {
+        if (!sub.isFile() || !wanted.has(`${entry.name}/${sub.name}`)) throw Error('unexpected');
+      }
+      continue;
+    }
+    if (!entry.isFile() || !wanted.has(entry.name)) throw Error('unexpected');
+  }
+  for (const [name, digest] of Object.entries(files)) {
+    const full = path.join(dir, name);
+    if (signal?.aborted || path.relative(full, await fs.promises.realpath(full))) throw Error('unsafe');
+    const info = await fs.promises.lstat(full);
+    if (!info.isFile() || info.size > 64 * 1024 * 1024) throw Error('unsafe');
+    const check = createHash('sha256');
+    for await (const bytes of fs.createReadStream(full, { signal, highWaterMark: 1024 * 1024 })) check.update(bytes);
+    if (check.digest('hex') !== digest) throw Error('integrity');
+  }
 }
 
 async function verifyHelper(root,vault,signal) {
@@ -29,22 +54,7 @@ async function verifyHelper(root,vault,signal) {
   if (!stat.isFile() || stat.size>8192) throw Error('manifest');
   const manifest = await fs.promises.readFile(file,{signal});
   if (hash(manifest)!==PIN) throw Error('manifest');
-  const files = JSON.parse(manifest).files;
-  const wanted = new Set(['package.json',...Object.keys(files)]);
-  const entries = await fs.promises.readdir(dir,{withFileTypes:true});
-  for (const entry of entries) {
-    if (entry.isDirectory() && ['en','zh'].includes(entry.name)) continue;
-    if (!entry.isFile() || !wanted.has(entry.name)) throw Error('unexpected');
-  }
-  for (const [name,digest] of Object.entries(files)) {
-    const full = path.join(dir,name);
-    if (signal?.aborted || path.relative(full,await fs.promises.realpath(full))) throw Error('unsafe');
-    const info = await fs.promises.lstat(full);
-    if (!info.isFile() || info.size>64*1024*1024) throw Error('unsafe');
-    const check=createHash('sha256');
-    for await (const bytes of fs.createReadStream(full,{signal,highWaterMark:1024*1024})) check.update(bytes);
-    if (check.digest('hex')!==digest) throw Error('integrity');
-  }
+  await verifyManifestEntries(dir, JSON.parse(manifest).files, signal);
   return path.join(dir,'CozyAlign.exe');
 }
 
@@ -95,15 +105,18 @@ function readTiming(reply,input,source,spoken) {
 // Each process has at most one input in flight. Later foreground navigation
 // replaces queued work, never spawns additional workers or resends audio.
 class MimoAlignWorker {
-  constructor(vault,{root=helperRoot(),verify=verifyHelper,launch=spawn,idleMs=45000,timeoutMs=15000}={}) {
+  constructor(vault,{root=helperRoot(),verify=verifyHelper,launch=spawn,idleMs=45000,timeoutMs=15000,
+      verifyTimeoutMs=timeoutMs*4,coldTimeoutMs=timeoutMs*3}={}) {
     this.vault=vault; this.root=root; this.verify=verify; this.launch=launch;
-    this.idleMs=idleMs; this.timeoutMs=timeoutMs; this.sequence=0;
+    this.idleMs=idleMs; this.timeoutMs=timeoutMs;
+    this.verifyTimeoutMs=verifyTimeoutMs; this.coldTimeoutMs=coldTimeoutMs;
+    this.sequence=0; this.loadedLang=0;
     this.results=new WeakMap();
   }
   // Verify and start the process while the first clip is being prepared.
   // No transcript or audio is sent until a real alignment job is ready.
   warm(current) {
-    if (this.closed || this.child || this.active || this.pending || !current()) return;
+    if (this.closed || this.failed || this.child || this.active || this.pending || !current()) return;
     this.pending={warm:true,current,resolve(){}};
     void this.pump();
   }
@@ -131,28 +144,36 @@ class MimoAlignWorker {
     clearTimeout(this.idle);
     const job=this.active=this.pending;
     this.pending=null;
+    let abort;
     try {
       if (!job.current()) { this.finish(null,false); return; }
-      this.timer=setTimeout(()=>this.fail(),this.timeoutMs);
       if (!this.child) {
-        this.abort=new AbortController();
-        const executable=await this.verify(this.root,this.vault,this.abort.signal);
-        if (this.closed || this.failed || this.active!==job) return;
+        abort=this.abort=new AbortController();
+        this.timer=setTimeout(()=>this.recover(job),this.verifyTimeoutMs);
+        const executable=await this.verify(this.root,this.vault,abort.signal);
+        // A late verifier must not disarm the next clip's deadline.
+        if (this.closed || this.failed || this.active!==job || abort.signal.aborted) return;
+        clearTimeout(this.timer); this.timer=null;
         if (!job.current()) { this.finish(null,false); return; }
         const env=require('process').env;
         const child=this.child=this.launch(executable,['--stdio-v1'],{
           cwd:path.dirname(executable),shell:false,windowsHide:true,stdio:['pipe','pipe','ignore'],
           env:{SystemRoot:env.SystemRoot,WINDIR:env.WINDIR,PATH:path.join(env.SystemRoot || 'C:\\Windows','System32')},
         });
+        this.loadedLang=0;
         const lost=()=>{if(child===this.child)this.fail();};
         child.on('error',lost); child.on('close',lost);
         child.stdin.on('error',lost); child.stdout.on('error',lost);
         child.stdout.on('data',part=>{ if (child===this.child) this.receive(part); });
       }
       if (job.warm || !job.current()) { this.finish(null,false); return; }
+      const limit=this.loadedLang===job.input.lang ? this.timeoutMs : this.coldTimeoutMs;
+      this.timer=setTimeout(()=>this.recover(job),limit);
       this.reply=Buffer.alloc(0);
       sendFrame(this.child.stdin,job.id,job.input);
-    } catch { this.fail(); }
+    } catch {
+      if (this.active===job && !this.closed && !abort?.signal.aborted) this.fail();
+    }
   }
   receive(bytes) {
     const job=this.active;
@@ -163,6 +184,7 @@ class MimoAlignWorker {
     if (this.reply.readUInt32LE(0)!==job.id || count && count!==job.input.units.length ||
         this.reply.length>8+count*8) { this.fail(); return; }
     if (this.reply.length<8+count*8) return;
+    this.loadedLang=job.input.lang;
     try {
       if (!job.current()) { this.finish(null,false); return; }
       this.finish(count ? readTiming(this.reply,job.input,job.source,job.spoken) : null,true);
@@ -170,7 +192,7 @@ class MimoAlignWorker {
   }
   finish(result,cache) {
     const job=this.active;
-    this.active=null; this.reply=null; clearTimeout(this.timer);
+    this.active=null; this.reply=null; clearTimeout(this.timer); this.timer=null;
     if (cache) this.results.set(job.clip,result);
     job.resolve(result);
     if (this.pending) void this.pump();
@@ -179,15 +201,29 @@ class MimoAlignWorker {
       this.idle.unref?.();
     }
   }
+  recover(job) {
+    if (!job || job!==this.active) return;
+    this.active=null; this.reply=null; clearTimeout(this.timer); this.timer=null;
+    this.retire();
+    job?.resolve(null);
+    if (this.pending && !this.closed && !this.failed) void this.pump();
+  }
   retire() {
-    this.abort?.abort();
+    this.abort?.abort(); this.abort=null;
+    this.loadedLang=0;
     const child=this.child; this.child=null;
-    if (child) { child.stdin.destroy();child.kill(); }
+    if (child) {
+      child.stdin?.destroy?.();
+      child.stdout?.destroy?.();
+      child.kill();
+      child.unref?.();
+    }
   }
   fail() { this.failed=true;this.dispose(); }
   dispose() {
     this.closed=true;
     clearTimeout(this.timer);clearTimeout(this.idle);
+    this.timer=this.idle=null;
     this.active?.resolve(null); this.pending?.resolve(null);
     this.active=this.pending=this.reply=null;
     this.results=new WeakMap();
@@ -195,4 +231,4 @@ class MimoAlignWorker {
   }
 }
 
-module.exports={MimoAlignWorker,helperRoot,verifyHelper,alignmentInput};
+module.exports={MimoAlignWorker,helperRoot,verifyHelper,verifyManifestEntries,alignmentInput};

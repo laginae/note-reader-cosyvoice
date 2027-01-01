@@ -637,7 +637,7 @@ class PdfReadingHighlights {
         this.cached.set(view, cache);
       }
       const mode=plugin.settings.readingHighlight;
-      const targetKey = `${highlight.index}:${target.speechRange?.start}:${target.speechRange?.end}:${mode}`;
+      const targetKey = `${highlight.index}:${target.speechRange?.start}:${target.speechRange?.end}:${mode}:${Boolean(highlight.sentence)}`;
       cache.sentence=highlight.sentence;
       cache.followState=leaf===chosen ? state : null;
       if (cache.targetKey !== targetKey) {

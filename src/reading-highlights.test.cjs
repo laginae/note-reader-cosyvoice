@@ -35,6 +35,18 @@ test('real word times drive sentence sync, including backward seeking, pauses an
   for (const rate of [0.5, 1, 2]) assert.equal(sentenceAtTime(cues, 2.4).start, 16, `rate ${rate}`);
 });
 
+test('silent lines do not discard real SAPI cues, but missing spoken lines still do', () => {
+  const { buildWordCues } = require('@laginae/note-reader-core/word-sync');
+  for (const separator of ['---', '...', '……']) {
+    const raw = 'Hello.\n' + separator + '\nWorld.';
+    const next = raw.indexOf('World');
+    const events = [{start:0,length:5,time:0.1},{start:next,length:5,time:1}];
+    assert.deepEqual(buildSentenceCues(raw, events, 2).map(c => c.start), [0, next]);
+    assert.deepEqual(buildWordCues(raw,raw,events,2).map(c => c.start), [0, next]);
+    assert.deepEqual(buildSentenceCues(raw.replace(separator, 'X'.repeat(separator.length)),events,2), []);
+  }
+});
+
 test('missing, out-of-order or invalid timestamps never create guessed sentence timing', () => {
   const text = 'One. Two.';
   for (const words of [[], [{ start: 0, length: 3, time: 0 }],

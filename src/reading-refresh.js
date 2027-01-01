@@ -11,10 +11,12 @@ function installReadingRefresh(plugin) {
     if (disposed || plugin.systemSpeechUnloaded || plugin.activeSession !== session || session.stopped) return;
     const controller = { markdown: plugin.noteHighlights, pdf: plugin.pdfHighlights,
       html: plugin.htmlHighlights, web: plugin.htmlHighlights }[session.sourceKind];
-    if (!controller) return;
-    // Forget only the last viewport measurement, never the user's browse pause.
-    controller.resetFollowing?.();
-    controller.update();
+    if (controller) {
+      // Forget only the last viewport measurement, never the user's browse pause.
+      controller.resetFollowing?.();
+      controller.update();
+    }
+    for (const view of plugin.documentViews || []) view.render?.();
   }
   function schedule() {
     clearTimeout(first); clearTimeout(settled);

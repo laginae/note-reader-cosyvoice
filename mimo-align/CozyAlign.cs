@@ -120,9 +120,9 @@ internal static class CozyAlign {
             if (label.Length==0) continue;
             if (count>=tokens.Length || label!=tokens[count]) return null;
             int start=(int)Math.Round(interval.Start*1000), end=(int)Math.Round(interval.End*1000);
-            if (start<previous || start-previous>2000 || end>duration+20 ||
-                end-start<20 || end-start>(language==1 ? 1800 : 1200)) return null;
+            if (start<previous || start-previous>2000 || start>=duration || end>duration+20) return null;
             end=Math.Min(end,duration);
+            if (end-start<20 || end-start>(language==1 ? 1800 : 1200)) return null;
             if (Energy(signal,(int)(interval.Start*rate),(int)(interval.End*rate)) < energy*0.002) weak++;
             times[2*count]=start;
             times[2*count+1]=end;
@@ -133,12 +133,12 @@ internal static class CozyAlign {
         // Reject prominent speech before/after the path or inside a long gap.
         int last=0, step=rate/50, margin=rate/10;
         for (int i=0; i<=count; i++) {
-            int until=i<count ? times[2*i]*rate/1000-margin : signal.Length;
+            int until=i<count ? (int)((long)times[2*i]*rate/1000)-margin : signal.Length;
             int voiced=0;
             for (int k=last; k+step<=until; k+=step) {
                 if (Energy(signal,k,k+step)>energy*0.10 && ++voiced>=6) return null;
             }
-            if (i<count) last=times[2*i+1]*rate/1000+margin;
+            if (i<count) last=(int)((long)times[2*i+1]*rate/1000)+margin;
         }
         return times;
     }

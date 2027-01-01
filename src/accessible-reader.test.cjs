@@ -230,3 +230,62 @@ test('focused reader selection survives toolbar focus and is invalidated when it
   plugin.documentModel = { chunks: ['Different document.'] }; view.render();
   assert.equal(view.getSelectionContext(), null);
 });
+
+test('moving focus reading to a popout window clears old WordPaint highlights and repaints in the new window', async t => {
+  const { dom, view, plugin } = fixture(['Sample text.'], false);
+  const pop = new JSDOM('<main></main>');
+  t.after(() => { dom.window.close(); pop.window.close(); });
+  for (const win of [dom.window, pop.window]) {
+    win.CSS.highlights = new Map();
+    win.Highlight = class extends Set {};
+  }
+  const layer = (win, name) => Array.from(win.CSS.highlights.get('cozycat-' + name) || [], String);
+  let layout;
+  plugin.app.workspace = {
+    on(name, fn) { assert.equal(name, 'layout-change'); layout = fn; return fn; },
+    offref(ref) { if (ref === layout) layout = null; },
+  };
+  plugin.settings.readingHighlight = 'dual';
+  plugin.highlight = { index: 0, sentence: { start: 0, end: 12 }, word: { start: 0, end: 6 } };
+  await view.onOpen();
+  assert.deepEqual(layer(dom.window, 'word'), ['Sample']);
+  assert.deepEqual(layer(dom.window, 'sentence'), ['Sample text.']);
+  assert.equal(pop.window.CSS.highlights.size, 0);
+  // Move into popout window; layout-change triggers syncSelectionDocument() which clears & repaints.
+  pop.window.document.body.append(view.contentEl);
+  layout();
+  assert.equal(dom.window.CSS.highlights.size, 0);
+  assert.deepEqual(layer(pop.window, 'word'), ['Sample']);
+  assert.deepEqual(layer(pop.window, 'sentence'), ['Sample text.']);
+  view.updateWord({ ...plugin.highlight, word: { start: 7, end: 11 } });
+  assert.equal(dom.window.CSS.highlights.size, 0);
+  assert.deepEqual(layer(pop.window, 'word'), ['text']);
+  await view.onClose();
+  assert.equal(pop.window.CSS.highlights.size, 0);
+});
+
+test('reading-refresh re-renders documentViews on layout changes without clearing manual scroll', async t => {
+  const { installReadingRefresh } = require('./reading-refresh');
+  const dom = new JSDOM('', { pretendToBeVisual: true });
+  const handlers = {};
+  let dispose, renders = 0;
+  const view = { manualScroll: true, render() { renders++; } };
+  const plugin = {
+    app: { workspace: {
+      on(event, fn) { handlers[event] = fn; },
+      onLayoutReady: fn => fn(),
+      iterateAllLeaves: fn => fn({ view: { containerEl: dom.window.document.body } }),
+    } },
+    settings: {},
+    activeSession: { id: 1, sourceKind: 'document' },
+    documentViews: new Set([view]),
+    registerEvent() {},
+    register(fn) { dispose = fn; },
+  };
+  t.after(() => { dispose(); dom.window.close(); });
+  installReadingRefresh(plugin);
+  handlers['layout-change']();
+  await new Promise(resolve => setTimeout(resolve, 340));
+  assert.equal(renders, 2);
+  assert.equal(view.manualScroll, true);
+});

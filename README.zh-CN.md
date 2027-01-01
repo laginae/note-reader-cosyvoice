@@ -10,7 +10,7 @@
 
 **语言：** [English](README.md) | 简体中文 | [Deutsch](docs/i18n/README.de.md) | [Français](docs/i18n/README.fr.md) | [Русский](docs/i18n/README.ru.md) | [한국어](docs/i18n/README.ko.md) | [日本語](docs/i18n/README.ja.md) | [Español](docs/i18n/README.es.md) | [Italiano](docs/i18n/README.it.md) | [Português](docs/i18n/README.pt.md)
 
-[3.3.1](docs/releases/3.3.1.md) · 改进笔记和 PDF 的朗读定位与跟读体验。直接更新即可保留设置。[全部更新日志](CHANGELOG.md)
+[3.3.2](docs/releases/3.3.2.md) · 改进朗读定位，恢复系统语音的悬浮倍速和音量控制。[全部更新日志](CHANGELOG.md)
 
 ## 只听选中的一段
 

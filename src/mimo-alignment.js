@@ -29,9 +29,12 @@ function closeAlignment(session,audio) {
   if (!session) return;
   session.mimoAligner?.dispose();
   session.mimoAligner=null;
-  if (audio?.noteReaderSessionId===session.id && audio.localSentences) {
-    audio.wordClock?.stop();
-    audio.localSentences=audio.noteReaderWords=audio.wordClock=null;
+  if (audio?.noteReaderSessionId===session.id) {
+    audio.localStarted=false;
+    if (audio.localSentences) {
+      audio.wordClock?.stop();
+      audio.localSentences=audio.noteReaderWords=audio.wordClock=null;
+    }
   }
 }
 

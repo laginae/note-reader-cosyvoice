@@ -2601,10 +2601,25 @@ class CosyVoiceReaderPlugin extends Plugin {
     }
   }
 
+  syncMimoAlignment() {
+    const active = this.activeSession;
+    if (!active) return;
+    const mimo = require('./mimo-alignment');
+    if (!mimo.enabled(this, active)) {
+      if (active.mimoAligner || this.currentAudio?.localSentences || this.currentAudio?.localStarted) {
+        mimo.closeAlignment(active, this.currentAudio);
+        this.renderDocumentViews();
+      }
+      return;
+    }
+    this.currentAudio?.noteReaderAlign?.();
+  }
+
   async saveSettings() {
     const active = this.activeSession;
-    if (active?.mimoAligner && !require('./mimo-alignment').enabled(this,active)) {
-      require('./mimo-alignment').closeAlignment(active,this.currentAudio);
+    if ((active?.mimoAligner || this.currentAudio?.localSentences || this.currentAudio?.localStarted)
+      && !require('./mimo-alignment').enabled(this, active)) {
+      require('./mimo-alignment').closeAlignment(active, this.currentAudio);
       this.renderDocumentViews();
     }
     if (active?.speechEngine && !active.stopped && !active.accessRevoked && active.synthesisSettings) {
@@ -2615,6 +2630,15 @@ class CosyVoiceReaderPlugin extends Plugin {
       }
     }
     this.settings = normalizePreferences(this.settings, createDefaultSettings());
+    if (this.activeSession === active) this.syncMimoAlignment();
+    const clip = this.currentAudio;
+    if (active && clip?.untimedCache && clip.noteReaderSessionId === active.id &&
+        this.isActive(active) && requestWordTiming(active,this.settings) && !active.untimedCacheNoticeShown) {
+      const index = clip.noteReaderChunkIndex, part = clip.noteReaderPartIndex ?? 0;
+      const source = active.audioParts?.[index]?.[part];
+      if (source) this.notifyUntimedCacheHit(active, active.synthesisSettings || this.settings,
+        source, active.audioSpeechParts?.[index]?.[part] ?? source);
+    }
     applyAppearance(this);
     this.miniOutline?.sync();
     await savePreferences(this, settingsForStorage(this.settings));
@@ -3028,7 +3052,19 @@ class CosyVoiceReaderPlugin extends Plugin {
     const binding = session.practice?.binding;
     const marks = active && audio.localSentences && this.settings.mimoLocalAlignment && wantsWords(this.settings.readingHighlight)
       ? audio.localSentences : audio?.noteReaderSentenceCues;
-    const held = binding?.heldCue || (binding?.holding && marks?.length === 1 ? marks[0] : null);
+    let held = binding?.heldCue || null;
+    if (!held && binding?.holding && marks?.length) {
+      if (marks.length === 1) held = marks[0];
+      else if (marks === audio.localSentences) {
+        const time = audio.currentTime;
+        if (Number.isFinite(time)) {
+          for (let i = marks.length - 1; i >= 0; i--) {
+            if (time >= marks[i].time) { held = marks[i]; break; }
+          }
+        }
+        held ||= marks[marks.length - 1];
+      }
+    }
     const sentence = active ? held || sentenceAtTime(marks, audio.currentTime) : null;
     const word = wantsWords(this.settings.readingHighlight) && currentWord(audio, sentence, session.practice);
     return word ? { index, sentence, word } : { index, sentence };
@@ -5699,7 +5735,7 @@ class CosyVoiceReaderPlugin extends Plugin {
         ? sanitizeTextForSpeech(value, academicOptions(this.settings))
         : normalizeLineBreaks(value).trim(), { sourceText: options.sourceText, sourceOffset: options.sourceOffset, filePath: options.file?.path,
           preserveSyntax: !this.settings.stripMarkdown,
-          maskedText: this.settings.stripMarkdown && typeof options.sourceText === 'string' ? speechRaw : undefined,
+          maskedText: !options.resumePosition ? speechRaw : undefined,
           preparedText: text }) : null);
     if (options.focusDisplay) {
       const display = options.focusDisplay;
@@ -6054,6 +6090,18 @@ class CosyVoiceReaderPlugin extends Plugin {
     }
   }
 
+  notifyUntimedCacheHit(session, synthesis, chunkText, speechText) {
+    if (!requestWordTiming(session, this.settings) || session.untimedCacheNoticeShown) return;
+    if (speechText !== chunkText && !(synthesis.naturalPauses && applyTerms(chunkText, synthesis) === chunkText)) return;
+    const supportsWordTiming = ['azure-speech','edge-tts'].includes(session.speechEngine)
+      || (session.speechEngine === 'openrouter-tts' && Boolean(routerGranularity(normalizeOpenRouterModel(synthesis.openRouterModel), speechText)));
+    if (!supportsWordTiming) return;
+    session.untimedCacheNoticeShown = true;
+    new Notice(translateInterface(this.settings.settingsLanguage,
+      'Cached audio has no word timings. This clip was not sent again. Clear device audio cache only if you want to synthesize again; charges may apply.',
+      '缓存音频缺少逐词时间标记，本段没有重新发送。仅在需要重新合成时清除本机音频缓存，重新朗读可能产生费用。'), 8000);
+  }
+
   async prepareChunk(chunkText, index, session, part = 0) {
     const cleanupStarted = this.playbackTimings?.now();
     await this.startupCleanup;
@@ -6070,7 +6118,14 @@ class CosyVoiceReaderPlugin extends Plugin {
     if (!this.isActive(session)) throw new Error('Reading stopped.');
     if (cached) {
       const restored = await this.materializeCachedAudio(cached, session);
-      if (restored) return restored;
+      if (restored) {
+        const speechText = session.audioSpeechParts?.[index]?.[part] ?? applyTerms(chunkText, synthesis);
+        // Timing metadata is optional. A cache hit never authorizes a new transmission.
+        if (!restored.wordCues?.length || !restored.sentenceCues?.length) {
+          this.notifyUntimedCacheHit(session, synthesis, chunkText, speechText);
+        }
+        return restored;
+      }
       await cache.discard?.(key);
       this.assertAudioCachePermission(session);
     }
@@ -6128,6 +6183,11 @@ class CosyVoiceReaderPlugin extends Plugin {
         || token !== cache.token() || !this.settings.persistentAudioCache) return null;
       this.assertAudioCachePermission(session);
       const prepared = await this.materializeCachedAudio(cached, session, 0, part);
+      if (prepared && (!prepared.wordCues?.length || !prepared.sentenceCues?.length)) {
+        const synthesis = session.synthesisSettings || this.settings;
+        const speechText = session.audioSpeechParts?.[0]?.[part] ?? applyTerms(parts[part], synthesis);
+        this.notifyUntimedCacheHit(session, synthesis, parts[part], speechText);
+      }
       return token === cache.token() && this.settings.persistentAudioCache ? prepared : null;
     } catch { return null; }
   }
@@ -6145,20 +6205,20 @@ class CosyVoiceReaderPlugin extends Plugin {
     const engineLabel = session.engineLabel || getSpeechEngineLabel(this.settings);
     const outputExtension = getAudioExportExtension(speechEngine, session.synthesisSettings || this.settings);
     const speechText = session.audioSpeechParts?.[index]?.[part] ?? applyTerms(chunkText, session.synthesisSettings || this.settings);
-    const edgeRuntime = speechEngine === 'edge-tts' && requestWordTiming(session,this.settings)
+    const edgeRuntime = speechEngine === 'edge-tts' && !session.edgeWordsUnavailable && requestWordTiming(session,this.settings)
       ? await require('./edge-words').edgeInterpreter(normalizeEdgeTtsExecutable(synthesis.edgeTtsExecutable),this.vaultBasePath) : null;
-    const memory = edgeRuntime || speechProvider(speechEngine, synthesis).memory;
+    let useMemory = Boolean(edgeRuntime || speechProvider(speechEngine, synthesis).memory);
     const basename = `${temporaryPrefix(session)}-${index}-${part}`;
-    const inputPath = memory ? { text: speechText } : path.join(this.cacheDir, `${basename}.txt`);
-    const outputPath = memory && session.kind !== 'audio-export' ? null : path.join(this.cacheDir, `${basename}.${outputExtension}`);
+    let inputPath = useMemory ? { text: speechText } : path.join(this.cacheDir, `${basename}.txt`);
+    let outputPath = useMemory && session.kind !== 'audio-export' ? null : path.join(this.cacheDir, `${basename}.${outputExtension}`);
     const context = adjacentContext(getSpeechParts(session, index), part, session.chunks?.[index - 1] || '', session.chunks?.[index + 1] || '');
-    if (!memory) {
+    if (!useMemory) {
       await fs.promises.writeFile(inputPath, speechText, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
       session.files.push(inputPath);
     }
     if (outputPath) session.files.push(outputPath);
     if (!this.isActive(session)) {
-      if (!memory) await this.removeTempFile(inputPath);
+      if (!useMemory) await this.removeTempFile(inputPath);
       throw new Error('Reading stopped.');
     }
 
@@ -6186,14 +6246,32 @@ class CosyVoiceReaderPlugin extends Plugin {
     }
     let alignment;
     try {
-      alignment = edgeRuntime ? await require('./edge-words').edgeWords(this,session,edgeRuntime,{
-        voice:normalizeEdgeTtsVoice(synthesis.edgeTtsVoice),rate:formatEdgeTtsRate(synthesis.speed),text:speechText,
-      }) : await this.runSpeechEngine(inputPath, outputPath, session, speechEngine, context, index + ':' + part, synthesis);
+      if (edgeRuntime) {
+        try {
+          alignment = await require('./edge-words').edgeWords(this,session,edgeRuntime,{
+            voice:normalizeEdgeTtsVoice(synthesis.edgeTtsVoice),rate:formatEdgeTtsRate(synthesis.speed),text:speechText,
+          });
+        } catch (error) {
+          if (!error?.edgeWordsFallback) throw error;
+          session.edgeWordsUnavailable = true;
+          assertSpeechPermission(session, this.settings);
+          if (!this.isActive(session)) throw new Error('Reading stopped.');
+          useMemory = false;
+          inputPath = path.join(this.cacheDir, `${basename}.txt`);
+          outputPath = path.join(this.cacheDir, `${basename}.${outputExtension}`);
+          await fs.promises.writeFile(inputPath, speechText, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+          session.files.push(inputPath, outputPath);
+          if (!this.isActive(session)) throw new Error('Reading stopped.');
+          alignment = await this.runSpeechEngine(inputPath, outputPath, session, speechEngine, context, index + ':' + part, synthesis);
+        }
+      } else {
+        alignment = await this.runSpeechEngine(inputPath, outputPath, session, speechEngine, context, index + ':' + part, synthesis);
+      }
     } catch (error) {
       if (speechEngine === 'system-tts' && this.settings.cleanupCache) await this.removeTempFile(outputPath);
       throw error;
     } finally {
-      if (!memory) await this.removeTempFile(inputPath);
+      if (!useMemory) await this.removeTempFile(inputPath);
     }
 
     if (!outputPath) {
@@ -6202,10 +6280,12 @@ class CosyVoiceReaderPlugin extends Plugin {
       const audioBytes = alignment?.audioBytes ?? alignment;
       if (!audioBytes?.byteLength || audioBytes.byteLength <= 44) throw new Error('Invalid speech audio.');
       let timing;
-      if (alignment?.audioBytes && outputExtension==='mp3') {
-        const duration = require('./audio-export').mp3Seconds(audioBytes);
+      if (alignment?.audioBytes && alignment.events?.length > 0 && outputExtension==='mp3') {
         if (speechText === chunkText || (synthesis.naturalPauses && applyTerms(chunkText,synthesis)===chunkText)) {
-          timing=timedSpeech(chunkText,speechText,alignment.events,duration);
+          try {
+            const duration = require('./audio-export').mp3Seconds(audioBytes);
+            timing=timedSpeech(chunkText,speechText,alignment.events,duration);
+          } catch { /* Non-standard MP3 framing degrades to audio-only playback. */ }
         }
       }
       return {audioBytes,extension:outputExtension,byteLength:audioBytes.byteLength,sentenceCues:[],...timing};
@@ -6521,7 +6601,7 @@ class CosyVoiceReaderPlugin extends Plugin {
         'Content-Length': Buffer.byteLength(body, 'utf8'),
         'Content-Type': 'application/ssml+xml',
         'Ocp-Apim-Subscription-Key': subscriptionKey,
-        'User-Agent': 'note-reader-cosyvoice/3.3.1',
+        'User-Agent': 'note-reader-cosyvoice/3.3.2',
         'X-Microsoft-OutputFormat': AZURE_SPEECH_OUTPUT_FORMAT,
       },
       body,
@@ -6634,7 +6714,7 @@ class CosyVoiceReaderPlugin extends Plugin {
         Authorization: `Bearer ${apiKey}`,
         'Content-Length': Buffer.byteLength(body, 'utf8'),
         'Content-Type': 'application/json',
-        'User-Agent': 'note-reader-cosyvoice/3.3.1',
+        'User-Agent': 'note-reader-cosyvoice/3.3.2',
       },
       body,
       outputPath,
@@ -6740,6 +6820,7 @@ class CosyVoiceReaderPlugin extends Plugin {
           audio.wordClock = null;
           audio.localSentences = null;
           audio.noteReaderWords = null;
+          audio.noteReaderAlign = null;
           audio.onratechange = audio.onseeked = null;
           audio.noteReaderFinished = true;
           audio.noteReaderCancel = null;
@@ -6769,6 +6850,7 @@ class CosyVoiceReaderPlugin extends Plugin {
         audio.noteReaderChunkIndex = index;
         audio.noteReaderPartIndex = part;
         audio.noteReaderAudioId = prepared.audioId;
+        audio.untimedCache = !!prepared.fromDeviceCache && (!prepared.wordCues?.length || !prepared.sentenceCues?.length);
         const partOffset = session.chunks?.[index] === undefined ? null
           : speechPartOffset(session.chunks[index], getSpeechParts(session, index), part);
         audio.noteReaderSentenceCues = partOffset === null ? [] : (prepared.sentenceCues || []).map(cue => ({
@@ -6780,6 +6862,16 @@ class CosyVoiceReaderPlugin extends Plugin {
           }));
           audio.wordClock = wordClock(this, audio, session);
         }
+        const alignActiveAudio = () => {
+          if (settled || !this.isActive(session) || this.currentAudio !== audio || audio.noteReaderFinished || audio.ended || session.seekTarget) return;
+          if (session.speechEngine === 'mimo-tts' && this.settings.mimoLocalAlignment && wantsWords(this.settings.readingHighlight) && !audio.localStarted) {
+            void require('./mimo-alignment').alignClip(this, session, prepared, index, part, audio, partOffset,
+              () => new Notice(translateInterface(this.settings.settingsLanguage,
+                'Local alignment unavailable. Check the helper installation. Passage highlighting remains active.',
+                '本机对齐助手不可用，已保留分段高亮。请检查助手安装。'))).catch(() => {});
+          }
+        };
+        audio.noteReaderAlign = alignActiveAudio;
         audio.preload = 'auto';
         let measuredPlaying = false;
         const measurePlaying = () => {
@@ -6875,6 +6967,7 @@ class CosyVoiceReaderPlugin extends Plugin {
               progress: progressAt(session, index, this.getSegmentTiming(session, index, part, audio.currentTime).fraction, getPlaybackTotal()),
             });
             if (!this.pauseRequested) void startPlayback();
+            else alignActiveAudio();
             return;
           }
           session.requestedChunkIndex = target.index;
@@ -6889,12 +6982,7 @@ class CosyVoiceReaderPlugin extends Plugin {
           applyPlaybackSpeed(); measurePlaying();
           practiceAudio?.tick();
           this.updateStatus('CozyCat Read Aloud playing', { preparationStatus: '', isPaused: false, phase: 'playing', status: 'running' });
-          if (session.speechEngine==='mimo-tts' && this.settings.mimoLocalAlignment && !audio.localStarted) {
-            void require('./mimo-alignment').alignClip(this,session,prepared,index,part,audio,partOffset,
-              ()=>new Notice(translateInterface(this.settings.settingsLanguage,
-                'Local alignment unavailable. Check the helper installation. Passage highlighting remains active.',
-                '本机对齐助手不可用，已保留分段高亮。请检查助手安装。'))).catch(()=>{});
-          }
+          alignActiveAudio();
         };
         audio.onwaiting = audio.onstalled = () => {
           if (settled || !this.isActive(session) || this.currentAudio !== audio || this.pauseRequested) return;
@@ -6990,9 +7078,15 @@ class CosyVoiceReaderPlugin extends Plugin {
             complete, fail: error => finish(reject,error), update: () => this.renderReaderViews(true),
           });
         }
-        audio.onratechange = audio.onseeked = () => {
+        audio.onratechange = () => {
           practiceAudio?.tick();
           if (!settled && audio.wordClock && wantsWords(this.settings.readingHighlight) && this.currentAudio === audio)
+            this.renderDocumentViews();
+        };
+        audio.onseeked = () => {
+          practiceAudio?.tick();
+          if (!settled && this.currentAudio === audio
+            && (this.settings.readingHighlight === 'sentence' || wantsWords(this.settings.readingHighlight)))
             this.renderDocumentViews();
         };
         audio.onended = () => {
@@ -8208,7 +8302,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
       if (sequence === this.displaySequence && !plugin.systemSpeechUnloaded
         && plugin.settings.speechEngine === 'system-tts') this.display();
     };
-    new Setting(this.systemHelp || containerEl).setName(label('Local speech privacy', '系统本地语音与隐私'))
+    new Setting(this.systemHelp || containerEl).setName(label('Local speech privacy', '系统本地语音与隐私'), 'Local speech privacy')
       .setDesc(label(
         'Uses installed Windows SAPI or macOS say voices. No API key, local model, automatic download or cloud fallback. Offline voices keep reading text on this computer, like local CosyVoice. Downloads need internet; exported audio and vault sync have separate privacy implications.',
         '调用已安装的 Windows SAPI 或 macOS say 音色，无需 API 密钥或本地模型，不自动下载，也不回退到云端。离线音色与本地 CosyVoice 一样让朗读正文留在本机。下载需要联网；导出音频和库同步的隐私需另外考虑。'));
@@ -8220,7 +8314,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
       : plugin.systemVoicesReady ? label('{count} installed voices accessible to this plugin.', '检测到 {count} 种插件可调用的已安装音色。').replace('{count}', String(voices.length))
       : label('Detecting installed voices...', '正在检测已安装音色……');
     new Setting(containerEl).setClass('note-reader-cosyvoice-system-voice')
-      .setName(label('Installed system voice', '已安装的系统音色')).setDesc(status)
+      .setName(label('Installed system voice', '已安装的系统音色'), 'Installed system voice').setDesc(status)
       .addDropdown(dropdown => {
         dropdown.addOption('', label('System default (already installed)', '系统默认（已安装音色）'));
         for (const voice of voices) {
@@ -8243,14 +8337,14 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
           finally { redraw(); }
         }));
     containerEl = this.systemHelp || containerEl;
-    new Setting(containerEl).setName(label('Playback speed', '播放倍速'))
+    new Setting(containerEl).setName(label('Playback speed', '播放倍速'), 'Playback speed')
       .setDesc(label('System speech is synthesized at its normal pace. Use the reader panel playback rate and volume controls; exported WAV audio remains at normal pace.',
         '系统语音按正常语速合成。使用朗读面板调节播放倍速和音量；导出的 WAV 音频保持正常语速。'));
-    new Setting(containerEl).setName(label('Windows Narrator natural voices: no direct synthesis', 'Windows 讲述人自然音色：不能直接合成'))
+    new Setting(containerEl).setName(label('Windows Narrator natural voices: no direct synthesis', 'Windows 讲述人自然音色：不能直接合成'), 'Windows Narrator natural voices: no direct synthesis')
       .setDesc(label(
         'This plugin cannot currently call Windows Narrator Natural / Natural HD voices for direct audio synthesis, even after download. Microsoft does not currently provide a supported public interface for this plugin to use those Narrator voices; Windows system speech uses SAPI, not Narrator. Downloading again or refreshing cannot unlock them. Alternatively, open Reading text and explicitly start Narrator to use its selected natural voice; plugin pause, seek, sentence sync and export do not control Narrator. This limitation does not apply to macOS voices or Microsoft online speech services.',
         '当前插件不能调用 Windows 讲述人的 Natural / Natural HD 自然音色进行直接音频合成，即使已下载安装也不例外。微软目前尚未提供可供本插件受支持地调用这些讲述人音色的公开接口；Windows 系统语音使用 SAPI，并非讲述人。重复下载或刷新不能解锁。替代方式：打开“朗读正文”并主动启动讲述人，使用讲述人设置中的自然音色；插件的暂停、跳转、句子同步和导出不能控制讲述人。此限制不针对 macOS 音色或微软在线语音服务。'));
-    new Setting(containerEl).setName(label('Windows: voice downloads and compatibility', 'Windows：音色下载与兼容性'))
+    new Setting(containerEl).setName(label('Windows: voice downloads and compatibility', 'Windows：音色下载与兼容性'), 'Windows: voice downloads and compatibility')
       .setDesc(label(
         'For ordinary system voices usable by this plugin: Settings -> Time & language -> Speech -> Manage voices -> Add voices; then Refresh above. Narrator-only downloads are separate: recent Windows 11 uses Settings -> Accessibility -> Narrator (or Win+Ctrl+N) -> Narrator\'s voice -> Add voices -> Add. Older layouts may say Add natural voices / Add legacy voices. Downloading Narrator Natural / Natural HD voices does not enable direct synthesis by this plugin; use Reading text with Narrator instead. Do not change the registry to expose them.',
         '安装本插件可用的普通系统音色：设置 → 时间和语言 → 语音 → 管理语音 → 添加语音，安装后点击上方刷新。仅供讲述人使用的音色另行下载：新版 Windows 11 为设置 → 辅助功能 → 讲述人（或按 Win+Ctrl+N）→ 讲述人的声音 → 添加语音 → 添加。旧版界面可能显示“添加自然语音”或“添加旧版语音”。下载讲述人的 Natural / Natural HD 自然音色不会使本插件获得直接合成能力，可改用“朗读正文”配合讲述人；不建议修改注册表强行开放。'))
@@ -8258,7 +8352,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
         const url = 'https://support.microsoft.com/en-us/accessibility/windows/narrator/appendix-a-supported-languages-and-voices';
         if (!openExternalUrl(url)) new Notice(url, 8000);
       }));
-    new Setting(containerEl).setName(label('macOS: more / enhanced voices', 'macOS：更多音色 / 增强音色'))
+    new Setting(containerEl).setName(label('macOS: more / enhanced voices', 'macOS：更多音色 / 增强音色'), 'macOS: more / enhanced voices')
       .setDesc(label(
         'System Settings -> Accessibility -> Read & Speak (Spoken Content on older versions) -> System voice -> manage voices / download. Choose the language and an offered enhanced voice, finish downloading, then refresh above. Names vary by macOS version; Siri-only voices may not appear in say. Downloading is optional.',
         '系统设置 → 辅助功能 → 朗读与说话（旧版为朗读内容）→ 系统声音 → 管理声音 / 下载。选择语言及可用的增强音色，完成下载后点击上方刷新。不同 macOS 版本名称可能不同；仅供 Siri 使用的音色可能不会出现在 say 列表中。下载并非必需。'))
@@ -8295,12 +8389,12 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
 
     const pages = createSettingsPages(containerEl, settingsLanguage, this.settingsPage, page => { this.settingsPage = page; }, setIcon);
     new Setting(pages.privacy)
-      .setName(translateInterface(settingsLanguage, 'General privacy (all speech engines)', '通用隐私说明（适用于所有语音模式）'))
+      .setName(translateInterface(settingsLanguage, 'General privacy (all speech engines)', '通用隐私说明（适用于所有语音模式）'), 'General privacy (all speech engines)')
       .setDesc(translateInterface(settingsLanguage,
         'The plugin provides no developer-operated relay for reading text or API keys and has no built-in usage telemetry. Online reading sends text to your selected speech service or configured endpoint. Local wrappers and third-party programs control their own network behavior.',
         '插件不提供用于中转朗读正文或 API 密钥的开发者服务器，也不内置使用情况遥测。在线朗读文本发送给你选择或配置的语音服务；本地包装脚本、第三方程序的网络行为由它们自身决定。'));
     new Setting(pages.privacy)
-      .setName(translateInterface(settingsLanguage, 'What may be stored locally', '哪些数据可能保存在本地'))
+      .setName(translateInterface(settingsLanguage, 'What may be stored locally', '哪些数据可能保存在本地'), 'What may be stored locally')
       .setDesc(translateInterface(settingsLanguage,
         'Reading may create temporary text and audio, removed according to cleanup settings. Configuration, exported audio, optional reading history and diagnostic logs may remain locally. Provider training and retention policies are separate; see the notice for each speech mode. Revoking permission cannot recall data already sent.',
         '朗读可能生成临时文本和音频，按清理设置删除。配置、导出音频、可选续读记录及诊断日志可能保存在本地。服务商的训练和留存政策需另行核实，请查看各语音模式的说明；撤销授权不能收回已经发送的数据。'));
@@ -8334,7 +8428,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
     if (selectedSpeechEngine === 'mimo-tts') {
       const label = (en, cn) => translateInterface(settingsLanguage, en, cn);
       new Setting(containerEl)
-        .setName(label('Allow MiMo online processing', '允许 MiMo 在线处理'))
+        .setName(label('Allow MiMo online processing', '允许 MiMo 在线处理'), 'Allow MiMo online processing')
         .setDesc(label(
           'Sends reading text to Xiaomi. Xiaomi states that supplied text is not used for training without prior consent. Zero data retention is NOT confirmed. This switch permits synthesis only, not model training.',
           '朗读文本会发送给小米。小米声明未经事先同意不会将提供的文本用于训练，但未确认零数据保留（ZDR）。此开关仅授权在线合成，不授权模型训练。'))
@@ -8343,7 +8437,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         }));
       new Setting(containerEl)
-        .setName(label('MiMo model and pricing', 'MiMo 模型与价格'))
+        .setName(label('MiMo model and pricing', 'MiMo 模型与价格'), 'MiMo model and pricing')
         .setDesc(label('mimo-v2.5-tts with built-in voices. Listed as temporarily free on 2026-09-27; limits and pricing may change. Speed is a natural-language instruction, not an exact synthesis rate.',
           '使用 mimo-v2.5-tts 官方预置音色。2026-09-27 官方列为限时免费，额度及价格可能变化。合成语速通过自然语言指令控制，不保证精确倍率。'))
         .addButton(button => button.setButtonText(label('Pricing', '官方价格')).onClick(() => {
@@ -8355,18 +8449,20 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
           if (!openExternalUrl(url)) new Notice(url, 8000);
         }));
       if (os.platform()==='win32' && os.arch?.()==='x64') {
-        new Setting(containerEl).setName(label('Local MiMo word alignment (experimental)', 'MiMo 本地逐词对齐（实验性）'))
+        new Setting(containerEl).setName(label('Local MiMo word alignment (experimental)', 'MiMo 本地逐词对齐（实验性）'), 'Local MiMo word alignment (experimental)')
           .setDesc(label('Requires CozyAlign and a word highlight mode. Aligns supported Chinese or English clips locally after playback starts. MiMo synthesis remains online. No extra speech requests.',
             '需安装 CozyAlign，并选择逐词或双层高亮。播放开始后在本机对齐中文或英文片段，不额外合成。MiMo 语音合成本身仍需联网。'))
           .addToggle(toggle=>toggle.setValue(this.plugin.settings.mimoLocalAlignment===true).onChange(async value=>{
             this.plugin.settings.mimoLocalAlignment=value;
             await this.plugin.saveSettings();
+            this.plugin.syncMimoAlignment?.();
+            this.plugin.renderDocumentViews();
           }));
       }
-      new Setting(engineAdvanced).setName(label('MiMo completeness protection', 'MiMo 完整性保护'))
+      new Setting(engineAdvanced).setName(label('MiMo completeness protection', 'MiMo 完整性保护'), 'MiMo completeness protection')
         .setDesc(label('Abnormal completion stops reading without automatic resynthesis. Normal completion does not prove every word was spoken.',
           '异常结束会停止朗读，不自动重新合成。正常结束标记仍不能证明每个字都已读出。'));
-      new Setting(engineAdvanced).setName(label('MiMo chunk character cap', 'MiMo 每段字符上限'))
+      new Setting(engineAdvanced).setName(label('MiMo chunk character cap', 'MiMo 每段字符上限'), 'MiMo chunk character cap')
         .setDesc(label('Client precaution, not an API limit. Default 200; adjustable 50-2000. Effective size is the smaller of this cap and online chunk limits. Smaller chunks increase request count.',
           '客户端保守值，不是接口上限。默认 200，可调 50–2000；与在线分段设置取较小值。较小的分段会增加请求次数。'))
         .addText(text => text.setValue(String(this.plugin.settings.mimoChunkLimit || 200)).onChange(async value => {
@@ -8384,7 +8480,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
           }));
       if (credentialSource === 'obsidian-secret') {
         if (hasObsidianSecretStorageUi(this.app)) {
-          new Setting(containerEl).setName(label('MiMo API secret', 'MiMo API 秘密'))
+          new Setting(containerEl).setName(label('MiMo API secret', 'MiMo API 秘密'), 'MiMo API secret')
             .setDesc(label('Use a regular MiMo API key, not a Token Plan key. Only the secret name is saved in data.json.',
               '使用普通 MiMo API Key，不是 Token Plan 密钥。data.json 只保存秘密名称，不保存密钥。'))
             .addComponent(element => new SecretComponent(this.app, element)
@@ -8396,7 +8492,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
           new Setting(containerEl).setName(ui.secretStorageUnavailableName).setDesc(ui.secretStorageUnavailableDesc);
         }
       } else {
-        new Setting(containerEl).setName(label('MiMo API key file', 'MiMo API 密钥文件'))
+        new Setting(containerEl).setName(label('MiMo API key file', 'MiMo API 密钥文件'), 'MiMo API key file')
           .setDesc(label('Absolute path to a one-line MiMo API key file outside the vault. Do not paste the key here.',
             '填写库外单行 MiMo API 密钥文件的绝对路径，不要在这里粘贴密钥。'))
           .addText(text => text.setValue(this.plugin.settings.mimoKeyPath || '').onChange(async value => {
@@ -8404,7 +8500,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           }));
       }
-      new Setting(containerEl).setName(label('MiMo voice', 'MiMo 音色'))
+      new Setting(containerEl).setName(label('MiMo voice', 'MiMo 音色'), 'MiMo voice')
         .setDesc(label('Eight official voices. English accents are not specified by Xiaomi. Default: Bing Tang (Chinese female).',
           '8 种官方音色。官方未明确区分英语音色的英式或美式口音。默认冰糖（中文女声）。'))
         .addDropdown(dropdown => {
@@ -8818,7 +8914,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
     sectionHeading(translateInterface(settingsLanguage, 'Playback', '播放'));
     addComfortSettings(containerEl, this.plugin, Setting);
     const quickStart = new Setting(containerEl)
-      .setName(translateInterface(settingsLanguage, 'Smart quick start', '智能快速起读'))
+      .setName(translateInterface(settingsLanguage, 'Smart quick start', '智能快速起读'), 'Smart quick start')
       .setDesc(translateInterface(settingsLanguage,
         'Rapid can start sooner when the first sentence is short. Applies to the next reading, not exports.',
         '首句较短时，极速模式可更早开始播放。下次朗读生效，不影响导出。'))
@@ -8892,7 +8988,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
 
     const bufferDetails = disclosure(containerEl, translateInterface(settingsLanguage, 'How buffering works', '分段与缓冲说明'));
     new Setting(playbackAdvanced)
-      .setName(translateInterface(settingsLanguage, 'Suggest continuous listening after long pauses', '段间等待较长时建议连续收听'))
+      .setName(translateInterface(settingsLanguage, 'Suggest continuous listening after long pauses', '段间等待较长时建议连续收听'), 'Suggest continuous listening after long pauses')
       .setDesc(translateInterface(settingsLanguage, 'A dismissible suggestion, at most once per app launch. Never switches modes automatically.', '显示可关闭的建议，每次启动最多一次，不会自动切换模式。'))
       .addToggle(toggle => toggle.setValue(this.plugin.settings.bufferingHints !== false).onChange(async value => {
         this.plugin.settings.bufferingHints = value;
@@ -8975,7 +9071,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
     new Setting(tracking)
       .setName(zhReading ? '正文朗读标记' : 'Reading text highlight')
       .setDesc(zhReading ? '逐词模式支持 Windows 系统语音、兼容的 Edge TTS、Azure 和部分 OpenRouter 模型。MiMo 可在引擎设置中开启本地对齐。无法准确定位时按句段标记，不额外合成。'
-        : 'Word modes: Windows voices, compatible Edge TTS, Azure and selected OpenRouter models. If timings or text do not match, keep sentence or passage marks. No additional synthesis.')
+        : 'Word modes: Windows voices, compatible Edge TTS, Azure and selected OpenRouter models. For MiMo, enable local alignment in engine settings. If timings or text do not match, keep sentence or passage marks. No additional synthesis.')
       .addDropdown(dropdown => dropdown.addOption('off', zhReading ? '关闭' : 'Off')
         .addOption('segment', zhReading ? '当前段' : 'Current segment')
         .addOption('sentence', zhReading ? '当前句子（如支持，否则当前段）' : 'Sentence if available, otherwise segment')
@@ -8983,7 +9079,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
         .addOption('dual', zhReading ? '句子＋当前词语' : 'Sentence + current word')
         .setValue(normalizeReadingHighlight(this.plugin.settings.readingHighlight)).onChange(async value => {
           this.plugin.settings.readingHighlight = value;
-          await this.plugin.saveSettings(); this.plugin.renderDocumentViews();
+          await this.plugin.saveSettings(); this.plugin.syncMimoAlignment?.(); this.plugin.renderDocumentViews();
         }));
     new Setting(tracking)
       .setName(zhReading ? 'HTML / 网页段落高亮' : 'HTML / web paragraph highlight')
@@ -9218,7 +9314,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
       const routeNote = id === 'engine' ? ' ' + translateInterface(settingsLanguage,
         'The OpenRouter Strict endpoint filter privacy setting is preserved.', '保留 OpenRouter 的“严格筛选端点”隐私设置。') : '';
       const confirmation = id === 'privacy' ? pageResetDescription : resetDescription + routeNote;
-      new Setting(pages[id]).setName(title).setDesc(pageResetDescription + routeNote)
+      new Setting(pages[id]).setName(title, 'Restore this page defaults').setDesc(pageResetDescription + routeNote)
         .addButton(button => button.setButtonText(title).onClick(() => {
           new SettingsConfirmModal(this.plugin, `${title}: ${translateInterface(settingsLanguage, en, zh)}`, confirmation, async () => {
             await this.plugin.resetSettingsToDefaults(id); this.display(); new Notice(ui.settingsRestoredNotice);
@@ -9226,7 +9322,7 @@ class CosyVoiceReaderSettingTab extends PluginSettingTab {
         }));
     }
     new Setting(containerEl)
-      .setName(translateInterface(settingsLanguage, 'Restore all default settings', '恢复全部默认设置'))
+      .setName(translateInterface(settingsLanguage, 'Restore all default settings', '恢复全部默认设置'), 'Restore all default settings')
       .setDesc(resetDescription)
       .addButton((button) => {
         button.setButtonText(ui.restoreDefaultsButton).setWarning().onClick(() => {

@@ -3,7 +3,11 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {EventEmitter}=require('node:events');
-const {MimoAlignWorker,alignmentInput,verifyHelper}=require('./mimo-align-worker');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {createHash}=require('node:crypto');
+const {MimoAlignWorker,alignmentInput,verifyHelper,verifyManifestEntries}=require('./mimo-align-worker');
 const {alignClip,enabled,closeAlignment}=require('./mimo-alignment');
 const {MIMO_DEFAULTS,normalizeMimoSettings}=require('./mimo-tts');
 const {createWaveHeader}=require('./audio-export');
@@ -213,4 +217,132 @@ test('only the active opted-in MiMo reading can use the helper; late results are
     else {assert.ok(!enabled(p,s));assert.equal(calls.length,0);}
     await run;assert.equal(p.painted,undefined);worker.dispose();
   }
+});
+
+test('closeAlignment resets localStarted even mid-flight so toggling modes can re-align the same clip',async t=>{
+  const {s,p,audio}=player();
+  let release;
+  const first=harness({verify:()=>new Promise(r=>{release=r;})});
+  s.mimoAligner=first.worker;
+  const inflight=alignClip(p,s,clip(),0,1,audio,7);
+  assert.equal(audio.localStarted,true);
+  assert.equal(audio.localSentences,undefined);
+  // Toggling off mid-flight clears localStarted even though localSentences was never populated.
+  closeAlignment(s,audio);
+  assert.equal(audio.localStarted,false);
+  release('trusted/CozyAlign.exe');
+  await inflight;
+  // Re-enabling on the same audio element succeeds cleanly.
+  const second=harness(); s.mimoAligner=second.worker;
+  t.after(()=>second.worker.dispose());
+  const retry=alignClip(p,s,clip(),0,1,audio,7);
+  await tick(); second.reply(); await retry;
+  assert.equal(p.painted,true);
+  assert.ok(audio.noteReaderWords?.length>0);
+});
+
+test('MimoAlignWorker separates verify/cold timeouts from warm timeout, recovers from cold timeout, and destroys stdout + unrefs on retire',async t=>{
+  const destroyed=[], unrefed=[];
+  const makeLaunch=base=>{
+    const calls=[];
+    function launch(file,args,options) {
+      const child=new EventEmitter(), input=[];
+      const stdin=new EventEmitter();
+      stdin.write=value=>input.push(value);
+      stdin.destroy=()=>destroyed.push('stdin');
+      const stdout=new EventEmitter();
+      stdout.destroy=()=>destroyed.push('stdout');
+      Object.assign(child,{stdin,stdout,kill(){child.killed=true;},unref(){unrefed.push(child);}});
+      calls.push({child,file,args,options,input});
+      return child;
+    }
+    return {calls,worker:new MimoAlignWorker('vault',{launch,verify:async()=>'trusted/CozyAlign.exe',...base})};
+  };
+  // 1. Slow verify does not consume clip alignment timeout.
+  const slowVerify=makeLaunch({
+    timeoutMs:25, verifyTimeoutMs:160, coldTimeoutMs:120,
+    verify:()=>new Promise(r=>setTimeout(()=>r('trusted/CozyAlign.exe'),45)),
+  });
+  t.after(()=>slowVerify.worker.dispose());
+  const p1=slowVerify.worker.request(clip(),'Go now.','Go now.',()=>true);
+  await new Promise(r=>setTimeout(r,65));
+  assert.equal(slowVerify.calls.length,1);
+  const buf=Buffer.alloc(8+4*4);
+  [1,2,50,250,360,800].forEach((n,i)=>buf.writeUInt32LE(n,i*4));
+  slowVerify.calls[0].child.stdout.emit('data',buf);
+  assert.ok(await p1);
+  // 2. Cold clip timeout retires child (destroying stdout & calling unref) without permanently setting failed=true.
+  const cold=makeLaunch({timeoutMs:20,verifyTimeoutMs:100,coldTimeoutMs:35});
+  t.after(()=>cold.worker.dispose());
+  const timedOut=cold.worker.request(clip(),'Go now.','Go now.',()=>true);
+  assert.equal(await timedOut,null);
+  assert.equal(cold.worker.failed,undefined);
+  assert.equal(cold.worker.closed,undefined);
+  assert.equal(cold.calls[0].child.killed,true);
+  assert.ok(destroyed.includes('stdout'));
+  assert.ok(unrefed.includes(cold.calls[0].child));
+  // Next clip recovers on a fresh worker process.
+  const recovered=cold.worker.request(clip(),'Go now.','Go now.',()=>true);
+  await tick();
+  assert.equal(cold.calls.length,2);
+  const buf2=Buffer.alloc(8+4*4);
+  [2,2,50,250,360,800].forEach((n,i)=>buf2.writeUInt32LE(n,i*4));
+  cold.calls[1].child.stdout.emit('data',buf2);
+  assert.ok(await recovered);
+  // 3. Verified corrupt/missing helper DOES permanently set failed=true.
+  const corrupt=makeLaunch({verify:async()=>{throw Error('integrity');}});
+  assert.equal(await corrupt.worker.request(clip(),'Go now.','Go now.',()=>true),null);
+  assert.equal(corrupt.worker.failed,true);
+});
+
+test('late verification cannot cancel the next alignment deadline or retire its worker', async t => {
+  let release, count=0;
+  const {worker,calls}=harness({ verify:()=>++count===1
+    ? new Promise(done=>{release=done;}) : Promise.resolve('trusted/CozyAlign.exe') });
+  t.after(()=>worker.dispose());
+  const run=()=>worker.request(clip(),'Go now.','Go now.',()=>true);
+  const first=run(), old=worker.active, second=run();
+  worker.recover(old);
+  await first;
+  await tick();
+  const deadline=worker.timer;
+  assert.ok(deadline);
+  release('trusted/CozyAlign.exe');
+  await tick();
+  worker.recover(old);
+  assert.equal(calls.length,1);
+  assert.equal(worker.timer,deadline);
+  assert.equal(worker.active.id,2);
+  worker.recover(worker.active);
+  assert.equal(await second,null);
+});
+
+test('verifyManifestEntries rejects unexpected extra files or subdirectories in en/ and zh/',async t=>{
+  const dir=await fs.promises.mkdtemp(path.join(os.tmpdir(),'cozy-mimo-verify-'));
+  t.after(()=>fs.promises.rm(dir,{recursive:true,force:true}));
+  await fs.promises.mkdir(path.join(dir,'en'));
+  await fs.promises.mkdir(path.join(dir,'zh'));
+  const sha=data=>createHash('sha256').update(data).digest('hex');
+  const content={'CozyAlign.exe':'exe','en/lexicon.txt':'en-lex','zh/lexicon.txt':'zh-lex'};
+  const files={};
+  for (const [rel,body] of Object.entries(content)) {
+    await fs.promises.writeFile(path.join(dir,rel),body);
+    files[rel]=sha(body);
+  }
+  await fs.promises.writeFile(path.join(dir,'package.json'),JSON.stringify({format:1,files}));
+  await verifyManifestEntries(dir,files);
+  // Unexpected file in en/
+  const enExtra=path.join(dir,'en','extra.txt');
+  await fs.promises.writeFile(enExtra,'rogue');
+  await assert.rejects(verifyManifestEntries(dir,files),/unexpected/);
+  await fs.promises.unlink(enExtra);
+  // Unexpected file in zh/
+  const zhExtra=path.join(dir,'zh','extra.bin');
+  await fs.promises.writeFile(zhExtra,'rogue');
+  await assert.rejects(verifyManifestEntries(dir,files),/unexpected/);
+  await fs.promises.unlink(zhExtra);
+  // Unexpected subdirectory inside en/
+  const enSub=path.join(dir,'en','nested');
+  await fs.promises.mkdir(enSub);
+  await assert.rejects(verifyManifestEntries(dir,files),/unexpected/);
 });

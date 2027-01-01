@@ -824,3 +824,41 @@ test('PDF cross-page marks refresh when later text arrives in the following page
   assert.equal(highlighter.cached.get(view), cache);
   highlighter.destroy(); dom.window.close();
 });
+
+test('PDF word highlighting recovers when sentence cues arrive after an initial untimed paint', t => {
+  const f = playbackFixture([['Read read again.', 40, 120]], 'Read read again.');
+  t.after(() => { f.highlighter.destroy(); f.dom.window.close(); });
+  const h = { index: 0, sentence: null, word: null };
+  f.plugin.settings.readingHighlight = 'dual';
+  f.plugin.getCurrentReadingHighlight = () => h;
+  f.dom.window.Range.prototype.getClientRects = function () {
+    const rect = this.startContainer.parentElement.getBoundingClientRect();
+    return [{ ...rect, left: rect.left + this.startOffset * 5, right: rect.left + this.endOffset * 5, width: (this.endOffset - this.startOffset) * 5 }];
+  };
+  // Initial paint before sentenceCues[0].time / MiMo async alignment.
+  f.highlighter.update();
+  const cache = f.highlighter.cached.get(f.view);
+  assert.equal(cache.wordRuns.length, 0);
+  assert.equal(f.page.querySelector('.cozycat-pdf-word'), null);
+  assert.equal(f.page.querySelectorAll('.note-reader-pdf-rectangle').length, 1);
+  // Sentence + word cues arrive for the same single-sentence speechRange.
+  h.sentence = { start: 0, end: 16 };
+  h.word = { start: 0, end: 4 };
+  f.highlighter.updateWord(h);
+  const word = f.page.querySelector('.cozycat-pdf-word');
+  assert.ok(word);
+  assert.ok(cache.wordRuns.length > 0);
+  const left = parseFloat(word.style.left);
+  // Subsequent word updates advance smoothly while reusing layout cache.
+  h.word = { start: 5, end: 9 };
+  f.highlighter.updateWord(h);
+  assert.equal(f.highlighter.cached.get(f.view), cache);
+  assert.ok(parseFloat(f.page.querySelector('.cozycat-pdf-word').style.left) > left);
+  // Shadowing gap clears sentence and later resumes word highlighting cleanly.
+  h.sentence = null; h.word = null;
+  f.highlighter.updateWord(h);
+  assert.equal(f.page.querySelector('.cozycat-pdf-word'), null);
+  h.sentence = { start: 0, end: 16 }; h.word = { start: 10, end: 15 };
+  f.highlighter.updateWord(h);
+  assert.ok(f.page.querySelector('.cozycat-pdf-word'));
+});

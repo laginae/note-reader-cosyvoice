@@ -54,3 +54,33 @@ test('expiry, clock rollback, entry count and byte quota evict oldest audio', ()
   const large = Array.from({length:12},(_,i)=>({key:String(i),created:now,accessed:i,size:MAX_ITEM_BYTES}));
   assert.equal(evictionKeys(large,now).length,12-MAX_BYTES/MAX_ITEM_BYTES);
 });
+
+test('DeviceAudioCache.put and restoreSegment validate sentenceCues via numericCues', async () => {
+  const { restoreSegment } = require('./segment-audio');
+  const { bufferToArrayBuffer } = require('./audio-export');
+  const sampleWave = require('./test-helpers/sample-wave.cjs');
+  const f = fixture();
+  const badSets = [
+    [{ start: 5, end: 2, time: 0, until: 1 }],
+    [{ start: 0.5, end: 5, time: 0, until: 1 }],
+    [{ start: 0, end: 5, time: 2, until: 1 }],
+    [{ start: 0, end: 5, time: 0, until: 99999 }],
+    [{ start: 0, end: 5, time: 0, until: 1 }, { start: 3, end: 8, time: 1, until: 2 }],
+  ];
+  for (const sentenceCues of badSets) {
+    await f.cache.put('bad', { ...audio(), sentenceCues }, f.cache.token());
+    assert.deepEqual((await f.cache.get('bad')).sentenceCues, []);
+  }
+  const wav = bufferToArrayBuffer(sampleWave());
+  const good = restoreSegment({
+    arrayBuffer: wav,
+    sentenceCues: [{ start: 0, end: 5, time: 0, until: 1, extra: 'dropped' }],
+    wordCues: [{ start: 0, end: 4, time: 0, until: 0.8 }],
+  }, 'wav');
+  assert.deepEqual(good.sentenceCues, [{ start: 0, end: 5, time: 0, until: 1 }]);
+  assert.deepEqual(good.wordCues, [{ start: 0, end: 4, time: 0, until: 0.8 }]);
+  for (const sentenceCues of badSets) {
+    const restored = restoreSegment({ arrayBuffer: wav, sentenceCues, wordCues: [] }, 'wav');
+    assert.deepEqual(restored.sentenceCues, []);
+  }
+});

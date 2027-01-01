@@ -116,13 +116,12 @@ class DeviceAudioCache {
   async put(key, value, generation) {
     if (!key || !this.enabled() || generation !== this.generation || !value?.arrayBuffer?.byteLength
       || value.arrayBuffer.byteLength > MAX_ITEM_BYTES) return;
+    const { numericCues } = require('@laginae/note-reader-core/speech-timing');
     // Persist only audio and numeric alignment, even if a provider adds other fields.
     const safe = { arrayBuffer: value.arrayBuffer, mimeType: ['audio/mpeg','audio/wav','audio/ogg'].includes(value.mimeType) ? value.mimeType : 'audio/mpeg',
       ...(validAudioId(value.audioId) ? { audioId: value.audioId } : {}),
-      ...(value.wordCues?.length ? {wordCues:require('@laginae/note-reader-core/speech-timing').numericCues(value.wordCues)} : {}),
-      sentenceCues: (Array.isArray(value.sentenceCues) ? value.sentenceCues : []).slice(0,4096)
-        .filter(cue => ['start','end','time','until'].every(field => Number.isFinite(cue?.[field])))
-        .map(({start,end,time,until}) => ({start,end,time,until})) };
+      ...(value.wordCues?.length ? {wordCues:numericCues(value.wordCues)} : {}),
+      sentenceCues: numericCues(value.sentenceCues) };
     try { await this.serialize(() => {
       if (this.enabled() && generation === this.generation) return this.store.put(key, safe, this.now());
     }); } catch { this.failed = true; }

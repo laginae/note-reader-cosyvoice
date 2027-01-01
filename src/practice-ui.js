@@ -1,5 +1,6 @@
 'use strict';
 const { Practice, practiceSentences } = require('@laginae/note-reader-core/practice');
+const { getByokProfile, isLocalByokProfile } = require('./byok-tts');
 
 function beginPractice(plugin, selection, Notice) {
   const options = plugin.nextPractice || {};
@@ -83,11 +84,22 @@ function showPractice(plugin, current, refresh, Modal, Setting) {
       'Recall repeats and pause when opening this dialog. Never auto-start or save selections.',
       '只记住次数与间隔，打开面板时可复用；不自动开启或保存选区。'))
       .addToggle(toggle=>toggle.setValue(remember).onChange(value=>{ remember=value; }));
-    const localFile = ['system-tts','local-cosyvoice'].includes(plugin.settings.speechEngine);
-    const note = localFile ? t('Repeats play the prepared local audio.', '重复时复用已生成的本机音频。')
-      : plugin.settings.speechEngine === 'system'
+    const engine = plugin.settings.speechEngine;
+    const byokProfile = engine === 'byok-tts' ? getByokProfile(plugin.settings) : null;
+    const localFile = ['system-tts','local-cosyvoice'].includes(engine);
+    const note = !engine || engine === 'unconfigured'
+      ? t('Choose a speech engine in settings before starting. Repeats reuse prepared audio.',
+        '请先在设置中选择语音引擎。重复播放复用已准备的音频。')
+      : localFile ? t('Repeats play the prepared local audio.', '重复时复用已生成的本机音频。')
+      : engine === 'system'
       ? t('The system voice reads each pass. This does not call an online engine in the plugin.',
         '系统语音每遍由设备重新朗读，不调用插件的在线接口。')
+      : engine === 'byok-tts' && !byokProfile
+      ? t('Select a BYOK API profile in settings before starting. Repeats reuse prepared audio.',
+        '请先在设置中选择 BYOK 接口配置。重复播放复用已准备的音频。')
+      : engine === 'byok-tts' && isLocalByokProfile(byokProfile)
+      ? t('Splitting new audio by sentence can increase requests to your local speech server. Repeats reuse the audio. Buffered parts without timestamps repeat as a whole.',
+        '逐句合成可能增加对本机语音服务的请求次数。重复播放复用音频；已缓冲且没有时间戳的音频按小段重复。')
       : t(
       'Splitting new audio by sentence can increase online requests. Repeats reuse the audio. Buffered parts without timestamps repeat as a whole.',
       '逐句合成可能增加在线请求次数。重复播放复用音频；已缓冲且没有时间戳的音频按小段重复。');

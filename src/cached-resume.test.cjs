@@ -122,3 +122,109 @@ test('Replay current sentence is available only for current audio with a reliabl
   session.seekTarget = null; p.currentAudio.noteReaderSentenceCues = [];
   assert.equal(p.getCurrentSentenceStart(), null);
 });
+
+test('untimed paid cache hits never re-bill in word mode and show one localized notice per session', async t => {
+  const { p, rows, notices } = await fixture(t);
+  rows.clear();
+  const validMp3 = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(413)]);
+  let synthCalls = 0;
+  p.synthesizeChunk = async () => {
+    synthCalls++;
+    return { audioBytes: validMp3, extension: 'mp3', byteLength: validMp3.length, sentenceCues: [] };
+  };
+
+  // Seed untimed Azure Speech cache entries in sentence mode.
+  Object.assign(p.settings, { speechEngine: 'azure-speech', azureSpeechConsent: true, readingHighlight: 'sentence', settingsLanguage: 'english' });
+  const seed = p.activeSession = p.createSpeechSession(['Alpha one.', 'Beta two.'], 'Public example', { engineLabel: 'Azure', speechEngine: 'azure-speech' });
+  await p.prepareChunk('Alpha one.', 0, seed, 0);
+  await p.prepareChunk('Beta two.', 1, seed, 0);
+  for (let i = 0; i < 100 && rows.size < 2; i++) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(synthCalls, 2);
+
+  // Switch to dual word mode: must reuse cached audio without re-billing and notify once per session.
+  p.settings.readingHighlight = 'dual';
+  const beforeNotices = notices.length;
+  const wordSession = p.activeSession = p.createSpeechSession(['Alpha one.', 'Beta two.'], 'Public example', { engineLabel: 'Azure', speechEngine: 'azure-speech' });
+  const first = await p.prepareChunk('Alpha one.', 0, wordSession, 0);
+  const second = await p.prepareChunk('Beta two.', 1, wordSession, 0);
+  assert.equal(synthCalls, 2, 'Paid engine must never silently re-bill on untimed cache hit');
+  assert.equal(first.fromDeviceCache, true);
+  assert.equal(second.fromDeviceCache, true);
+  assert.equal(notices.length, beforeNotices + 1);
+  assert.match(notices.at(-1), /Clear device audio cache/i);
+
+  // MiMo uses local alignment instead of API word timings, so it must not show the clear-cache notice.
+  p.settings.speechEngine = 'mimo-tts';
+  p.synthesizeChunk = async () => ({ audioBytes: require('./test-helpers/sample-wave.cjs')(), extension: 'wav', byteLength: 64, sentenceCues: [] });
+  const mimoSeed = p.activeSession = p.createSpeechSession(['Gamma three.'], 'Public example', { engineLabel: 'MiMo', speechEngine: 'mimo-tts' });
+  p.settings.readingHighlight = 'sentence';
+  await p.prepareChunk('Gamma three.', 0, mimoSeed, 0);
+  for (let i = 0; i < 100 && rows.size < 3; i++) await new Promise(resolve => setTimeout(resolve, 5));
+  p.settings.readingHighlight = 'dual';
+  const mimoRead = p.activeSession = p.createSpeechSession(['Gamma three.'], 'Public example', { engineLabel: 'MiMo', speechEngine: 'mimo-tts' });
+  await p.prepareChunk('Gamma three.', 0, mimoRead, 0);
+  assert.equal(notices.length, beforeNotices + 1);
+});
+
+test('Edge never resends cached text for word timing, even with a compatible interpreter', async t => {
+  const { p, rows, notices } = await fixture(t);
+  rows.clear();
+  const validMp3 = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(413)]);
+  const fakeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-edge-launcher-'));
+  t.after(() => fs.rmSync(fakeDir, { recursive: true, force: true }));
+  const pyName = process.platform === 'win32' ? 'python.exe' : 'python3';
+  const pyPath = path.join(fakeDir, pyName);
+  const launcherPath = path.join(fakeDir, process.platform === 'win32' ? 'edge-tts.exe' : 'edge-tts');
+  fs.writeFileSync(pyPath, 'stub', { mode: 0o755 });
+  fs.writeFileSync(launcherPath, `#!${pyPath}\n`, { mode: 0o755 });
+
+  let synthCalls = 0;
+  const wordCues = [{ start: 0, end: 5, time: 0.1, until: 0.5 }];
+  const sentenceCues = [{ start: 0, end: 6, time: 0.1, until: 0.5 }];
+  p.synthesizeChunk = async () => {
+    synthCalls++;
+    const timed = p.settings.readingHighlight === 'word';
+    return { audioBytes: validMp3, extension: 'mp3', byteLength: validMp3.length,
+      sentenceCues: timed ? sentenceCues : [], wordCues: timed ? wordCues : [] };
+  };
+
+  Object.assign(p.settings, { speechEngine: 'edge-tts', edgeTtsConsent: true, edgeTtsExecutable: launcherPath, readingHighlight: 'sentence' });
+  const seed = p.activeSession = p.createSpeechSession(['Hello.'], 'Public example', { engineLabel: 'Edge TTS', speechEngine: 'edge-tts' });
+  await p.prepareChunk('Hello.', 0, seed, 0);
+  for (let i = 0; i < 100 && !rows.size; i++) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(synthCalls, 1);
+
+  // Under practice.cacheOnly, even Edge TTS must not bypass the cached audio.
+  p.settings.readingHighlight = 'word';
+  const cacheOnlySession = p.activeSession = p.createSpeechSession(['Hello.'], 'Public example', { engineLabel: 'Edge TTS', speechEngine: 'edge-tts' });
+  cacheOnlySession.practice = { cacheOnly: true };
+  const kept = await p.prepareChunk('Hello.', 0, cacheOnlySession, 0);
+  assert.equal(synthCalls, 1);
+  assert.equal(kept.fromDeviceCache, true);
+
+  // Ordinary playback and prefetch must not silently send a new request either.
+  const timedSession = p.activeSession = p.createSpeechSession(['Hello.'], 'Public example', { engineLabel: 'Edge TTS', speechEngine: 'edge-tts' });
+  const before = notices.length;
+  for (const mode of ['word','dual']) {
+    p.settings.readingHighlight = mode;
+    const cached = await p.prepareChunk('Hello.',0,timedSession,0);
+    assert.equal(cached.fromDeviceCache,true);
+    assert.equal(cached.wordCues.length,0);
+  }
+  assert.equal(synthCalls,1);
+  assert.equal(notices.length,before+1);
+  // Explicitly clearing the cache permits a fresh synthesis on the next read.
+  rows.clear();
+  p.settings.readingHighlight = 'word';
+  const upgraded = await p.prepareChunk('Hello.', 0, timedSession, 0);
+  await upgraded.cacheWrite;
+  assert.equal(synthCalls, 2);
+  assert.deepEqual(upgraded.wordCues, wordCues);
+
+  // Subsequent word-mode read gets a timed cache hit without re-synthesizing.
+  const replaySession = p.activeSession = p.createSpeechSession(['Hello.'], 'Public example', { engineLabel: 'Edge TTS', speechEngine: 'edge-tts' });
+  const hit = await p.prepareChunk('Hello.', 0, replaySession, 0);
+  assert.equal(synthCalls, 2);
+  assert.equal(hit.fromDeviceCache, true);
+  assert.deepEqual(hit.wordCues, wordCues);
+});

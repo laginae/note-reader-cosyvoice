@@ -53,7 +53,7 @@ function desktopMiniAdapter(plugin) {
       return { active, completed:state.status==='complete', session, preparing: state.preparationStatus === 'loading' || ['synthesizing','queued','extracting PDF'].includes(state.phase),
         resting: !!session?.practice?.waiting, paused: !!state.isPaused, canToggle: active && !!state.canPause,
         canStop: active && !!state.canStop, canSeek: active && (!!state.canSeek || !!session?.seekTarget),
-        canRate: session?.speechEngine !== 'system-tts', canVolume: active && session?.speechEngine !== 'system-tts',
+        canRate: true, canVolume: active,
         minRate: 0.5, maxRate: 3, title: session?.sourceLabel };
     },
     togglePlayback: () => plugin.runUserAction('Pause or resume', () => plugin.pauseOrResume()),

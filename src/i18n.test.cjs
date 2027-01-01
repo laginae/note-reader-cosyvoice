@@ -91,3 +91,116 @@ test('both UTF-8 catalogs preserve every placeholder in every column', () => {
     }
   }
 });
+
+test('Reading text highlight copy mentions MiMo local alignment and untimed cache notice translates across locales', () => {
+  const highlightDesc = 'Word modes: Windows voices, compatible Edge TTS, Azure and selected OpenRouter models. For MiMo, enable local alignment in engine settings. If timings or text do not match, keep sentence or passage marks. No additional synthesis.';
+  const cacheNotice = 'Cached audio has no word timings. This clip was not sent again. Clear device audio cache only if you want to synthesize again; charges may apply.';
+  assert.ok(main.includes(highlightDesc));
+  assert.ok(main.includes(cacheNotice));
+  for (const language of languages) {
+    const localizedHighlight = translate(language, highlightDesc);
+    assert.notEqual(localizedHighlight, highlightDesc, language);
+    assert.match(localizedHighlight, /MiMo/, language);
+    const localizedCache = translate(language, cacheNotice);
+    assert.notEqual(localizedCache, cacheNotice, language);
+  }
+});
+
+test('localizedSetting populates dataset.searchName for pre-translated settings in non-EN/ZH locales', () => {
+  const pretranslated = [
+    'Local MiMo word alignment (experimental)',
+    'Installed system voice',
+    'Local speech privacy',
+    'Allow MiMo online processing',
+    'Scanned PDF and image reading',
+    'OCR helper executable',
+    'OCR model',
+    'Edge TTS voice',
+  ];
+  class Row {
+    constructor() { this.settingEl = { dataset: {} }; }
+    setName(value) { this.name = value; return this; }
+  }
+  for (const language of languages) {
+    const Local = localizedSetting(Row, language);
+    for (const english of pretranslated) {
+      const translated = translate(language, english);
+      assert.notEqual(translated, english, `${language}: ${english}`);
+      // Reverse lookup populates dataset.searchName even when caller pre-translated without passing searchName.
+      const autoRow = new Local();
+      autoRow.setName(translated);
+      assert.equal(autoRow.name, translated);
+      assert.ok(autoRow.settingEl.dataset.searchName?.includes(english), `${language}: ${english}`);
+      // Explicit searchName also works when passed alongside a pre-translated label.
+      const explicitRow = new Local();
+      explicitRow.setName(translated, english);
+      assert.equal(explicitRow.settingEl.dataset.searchName, english);
+    }
+  }
+  // Chinese also accepts explicit searchName without loading optional locale catalogs.
+  const ZhRow = localizedSetting(Row, 'chinese'), zhRow = new ZhRow();
+  zhRow.setName('MiMo 本地逐词对齐（实验性）', 'Local MiMo word alignment (experimental)');
+  assert.equal(zhRow.settingEl.dataset.searchName, 'Local MiMo word alignment (experimental)');
+});
+
+test('English settings search matches pre-translated MiMo, System TTS and OCR settings in non-EN/ZH locales', t => {
+  const { JSDOM } = require('jsdom');
+  const Module = require('node:module');
+  const { installSettingsSearch } = require('./settings-search');
+  const originalLoad = Module._load;
+  Module._load = function (name, ...args) {
+    if (name === 'obsidian') return { Notice: class {} };
+    return originalLoad.call(this, name, ...args);
+  };
+  let addOcrSettings;
+  try {
+    delete require.cache[require.resolve('./ocr-entry')];
+    ({ addOcrSettings } = require('./ocr-entry'));
+  } finally { Module._load = originalLoad; }
+
+  for (const language of ['german', 'french', 'portuguese']) {
+    const dom = new JSDOM('<nav><button>Engine</button></nav><main></main>');
+    t.after(() => dom.window.close());
+    const doc = dom.window.document, tab = doc.querySelector('nav button'), page = doc.querySelector('main');
+    page.createEl = function (tag, opts = {}) {
+      const el = doc.createElement(tag);
+      if (opts.text) el.textContent = opts.text;
+      if (opts.cls) el.className = opts.cls;
+      this.append(el);
+      el.createEl = page.createEl;
+      return el;
+    };
+    class BaseSetting {
+      constructor(parent) {
+        this.settingEl = doc.createElement('div');
+        this.settingEl.className = 'setting-item';
+        this.nameEl = doc.createElement('div');
+        this.nameEl.className = 'setting-item-name';
+        this.descEl = doc.createElement('div');
+        this.descEl.className = 'setting-item-description';
+        this.settingEl.append(this.nameEl, this.descEl);
+        parent.append(this.settingEl);
+      }
+      setName(v) { this.nameEl.textContent = v; return this; }
+      setDesc(v) { this.descEl.textContent = v; return this; }
+      addToggle(fn) { fn({ setValue() { return this; }, onChange() { return this; } }); return this; }
+      addText(fn) { fn({ setValue() { return this; }, onChange() { return this; } }); return this; }
+      addDropdown(fn) { fn({ addOption() { return this; }, setValue() { return this; }, onChange() { return this; } }); return this; }
+    }
+    const Local = localizedSetting(BaseSetting, language);
+    new Local(page).setName(translate(language, 'Local MiMo word alignment (experimental)'));
+    new Local(page).setName(translate(language, 'Installed system voice'));
+    addOcrSettings(page, { settings: { settingsLanguage: language }, manifest: { version: '3.3.1' } }, Local);
+    installSettingsSearch(tab.parentNode, language, () => [[tab, page]]);
+    const input = doc.querySelector('[role=combobox]');
+    const find = q => {
+      input.value = q;
+      input.dispatchEvent(new dom.window.Event('input'));
+      return [...doc.querySelectorAll('[role=option]')];
+    };
+    assert.ok(find('Local MiMo word alignment').length >= 1, `${language}: MiMo alignment`);
+    assert.ok(find('Installed system voice').length >= 1, `${language}: System TTS`);
+    assert.ok(find('OCR helper executable').length >= 1, `${language}: OCR helper`);
+    assert.ok(find('Scanned PDF and image reading').length >= 1, `${language}: OCR reading`);
+  }
+});

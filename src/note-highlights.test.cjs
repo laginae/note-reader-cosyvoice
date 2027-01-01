@@ -378,3 +378,132 @@ test('reading-mode browsing is heard even when the section was detached during p
   root.dispatchEvent(new win.WheelEvent('wheel', { deltaY: 10 }));
   assert.equal(f.plugin.activeSession.followPaused, false);
 });
+
+test('reading view passes knownStart to highlight repeated sentences in a single paragraph', t => {
+  const f = fixture({ text: 'Go **go**. Go go.', chunks: ['Go go. Go go.'], lineStart: 0, lineEnd: 0,
+    html: '<p>Go <strong>go</strong>. Go go.</p>', clean: s => s.replaceAll('*', '') });
+  t.after(() => { f.controller.dispose(); f.dom.window.close(); });
+  const win = f.dom.window;
+  win.CSS.highlights = new Map(); win.Highlight = class extends Set {};
+  const firstRange = name => Array.from(win.CSS.highlights.get('cozycat-' + name) || [])[0];
+  f.plugin.settings.readingHighlight = 'dual';
+  // Second repeated sentence in the same paragraph.
+  const h = { index: 0, sentence: { start: 7, end: 13 }, word: { start: 10, end: 12 } };
+  f.plugin.getCurrentReadingHighlight = () => h;
+  f.controller.update();
+  assert.equal(firstRange('sentence')?.toString(), 'Go go.');
+  assert.equal(firstRange('sentence')?.startContainer, f.element.lastChild);
+  assert.equal(firstRange('word')?.toString(), 'go');
+  assert.equal(firstRange('word')?.startContainer, f.element.lastChild);
+  assert.equal(f.element.classList.contains('note-reader-note-segment'), false);
+  // First occurrence still resolves to the emphasized first sentence.
+  h.sentence = { start: 0, end: 6 }; h.word = { start: 3, end: 5 };
+  f.controller.update();
+  assert.equal(firstRange('word')?.startContainer.parentElement.tagName, 'STRONG');
+  // Also works with presentationMap (repeated sentences with citations).
+  const raw = '参观指南[4]。参观指南[4]。', spoken = '参观指南文献4。参观指南文献4。';
+  const g = fixture({ text: raw, chunks: [spoken], lineStart: 0, lineEnd: 0, html: `<p>${raw}</p>`,
+    clean: s => s.replaceAll('[4]', '文献4') });
+  t.after(() => { g.controller.dispose(); g.dom.window.close(); });
+  g.dom.window.CSS.highlights = new Map(); g.dom.window.Highlight = class extends Set {};
+  const start = spoken.lastIndexOf('参观');
+  g.plugin.settings.readingHighlight = 'dual';
+  g.plugin.getCurrentReadingHighlight = () => ({ index: 0, sentence: { start, end: spoken.length }, word: { start: start + 2, end: start + 4 } });
+  g.controller.update();
+  const sRange = Array.from(g.dom.window.CSS.highlights.get('cozycat-sentence') || [])[0];
+  const wRange = Array.from(g.dom.window.CSS.highlights.get('cozycat-word') || [])[0];
+  assert.equal(sRange?.toString(), '参观指南[4]。');
+  assert.equal(sRange?.startOffset, raw.lastIndexOf('参观'));
+  assert.equal(wRange?.toString(), '指南');
+  assert.equal(wRange?.startOffset, raw.lastIndexOf('指南'));
+});
+
+test('preview anchors partial repeats, repairs collapsed DOM ranges and avoids other containers', t => {
+  const text = 'Go now. Go now.', part = 'Go now.';
+  const f = fixture({text, chunks:[part], lineStart:0, lineEnd:0,html:'<p>'+text+'</p>'});
+  t.after(()=>{ f.controller.dispose();f.dom.window.close(); });
+  const w=f.dom.window;
+  w.CSS.highlights=new Map(); w.Highlight=class extends Set {};
+  const layer = name => [...(w.CSS.highlights.get('cozycat-'+name)||[])][0];
+  const h={index:0,sentence:{start:0,end:7},word:{start:3,end:6}};
+  f.plugin.settings.readingHighlight='dual';
+  f.plugin.getCurrentReadingHighlight=()=>h;
+  for (const offset of [0,8]) {
+    f.plugin.activeSession.markdownSource=buildMarkdownSource(part,[part],s=>s,
+      {sourceText:text,sourceOffset:offset,filePath:'public.md'});
+    f.controller.update();
+    assert.equal(layer('word').startOffset,offset+3);
+    f.element.firstChild.data=text;
+    f.controller.updateWord(h);
+    assert.equal(String(layer('sentence')),part);
+    assert.equal(String(layer('word')),'now');
+  }
+  const other = w.document.body.appendChild(w.document.createElement('aside'));
+  other.appendChild(f.element.firstChild);
+  f.element.textContent=text;
+  f.controller.updateWord(h);
+  assert.equal(w.CSS.highlights.size,0);
+  f.controller.update();
+  assert.equal(layer('word').startContainer,f.element.firstChild);
+});
+
+test('inline Markdown comments are not part of precise editor marks',t=>{
+  const text='Go %% demo %% now.', spoken='Go now.';
+  const f=fixture({text,chunks:[spoken],lineStart:0,lineEnd:0,html:'<p>Go now.</p>'});
+  t.after(()=>{f.controller.dispose();f.dom.window.close();});
+  f.plugin.settings.readingHighlight='dual';
+  f.plugin.getCurrentReadingHighlight=()=>({index:0,sentence:{start:0,end:7},word:{start:3,end:6}});
+  f.controller.update();
+  const ranges=Array.from(f.editor.decorations);
+  assert.ok(ranges.some(r=>r.class==='note-reader-current-word' && text.slice(r.from,r.to)==='now'));
+  assert.ok(ranges.every(r=>!text.slice(r.from,r.to).includes('demo')));
+});
+
+test('sentence mode aligns blocks with numeric citations and prose pauses without painting word marks', t => {
+  const { sanitizeTextForSpeech } = require('@laginae/note-reader-core/text-cleaning');
+  const clean = value => sanitizeTextForSpeech(value, { academicCitations: true, proseBrackets: 'natural', readingProfile: 'everyday' });
+  const raw = '城市公园（东门）开放时间见指南[7]，PDF 版请在阅读区领取[2]。下周还有新的活动[3]。';
+  const spoken = clean(raw), boundary = spoken.indexOf('下周');
+  const f = fixture({ text: raw, clean, chunks: [spoken], lineStart: 0, lineEnd: 0, html: `<p>${raw}</p>` });
+  t.after(() => { f.controller.dispose(); f.dom.window.close(); });
+  const win = f.dom.window;
+  win.CSS.highlights = new Map(); win.Highlight = class extends Set {};
+  f.plugin.settings.readingHighlight = 'sentence';
+  const h = { index: 0, sentence: { start: 0, end: boundary }, word: { start: 0, end: 2 } };
+  f.plugin.getCurrentReadingHighlight = () => h;
+  f.controller.update();
+  assert.equal(f.editor.decorations.length, 1);
+  assert.equal(f.editor.decorations[0].class, 'note-reader-note-sentence');
+  assert.equal(raw.slice(f.editor.decorations[0].from, f.editor.decorations[0].to), '城市公园（东门）开放时间见指南[7]，PDF 版请在阅读区领取[2]。');
+  assert.equal(win.CSS.highlights.has('cozycat-word'), false);
+  assert.deepEqual(Array.from(win.CSS.highlights.get('cozycat-sentence') || [], String), ['城市公园（东门）开放时间见指南[7]，PDF 版请在阅读区领取[2]。']);
+  h.sentence = { start: boundary, end: spoken.length };
+  h.word = { start: boundary, end: boundary + 2 };
+  f.controller.update();
+  assert.equal(f.editor.decorations.length, 1);
+  assert.equal(f.editor.decorations[0].class, 'note-reader-note-sentence');
+  assert.equal(raw.slice(f.editor.decorations[0].from, f.editor.decorations[0].to), '下周还有新的活动[3]。');
+  assert.equal(win.CSS.highlights.has('cozycat-word'), false);
+  assert.deepEqual(Array.from(win.CSS.highlights.get('cozycat-sentence') || [], String), ['下周还有新的活动[3]。']);
+});
+
+test('appearance sets RTL note border and styles.css scales word highlights with highlight strength', t => {
+  const { applyAppearance, clearAppearance } = require('./reader-appearance');
+  const dom = new JSDOM('<main/>');
+  t.after(() => dom.window.close());
+  const doc = dom.window.document;
+  const plugin = { settings: { highlightColor: '#123456', highlightStrength: 22, noteHighlightBorder: false },
+    app: { workspace: { iterateAllLeaves: fn => fn({ view: { containerEl: doc.body } }) } } };
+  applyAppearance(plugin);
+  assert.equal(doc.documentElement.style.getPropertyValue('--note-reader-note-border-rtl'), 'none');
+  plugin.settings.noteHighlightBorder = true;
+  applyAppearance(plugin);
+  assert.match(doc.documentElement.style.getPropertyValue('--note-reader-note-border-rtl'), /inset -2px 0/);
+  clearAppearance(plugin);
+  assert.equal(doc.documentElement.style.getPropertyValue('--note-reader-note-border-rtl'), '');
+  const css = fs.readFileSync(`${__dirname}/../styles.css`, 'utf8');
+  assert.match(css, /\.note-reader-current-word\s*\{[^}]*--note-reader-highlight-strength/);
+  assert.match(css, /::highlight\(cozycat-word\)\s*\{[^}]*--note-reader-highlight-strength/);
+  assert.match(css, /\.cozycat-pdf-ink\s*\{[^}]*--note-reader-highlight-strength/);
+  assert.match(css, /\.cm-line\.note-reader-note-line:dir\(rtl\)[\s\S]*?--note-reader-note-border-rtl/);
+});

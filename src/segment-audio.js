@@ -29,8 +29,9 @@ async function storeSegment(prepared, cache, key, token, extension, current) {
 function restoreSegment(cached, extension) {
   const bytes = Buffer.from(cached.arrayBuffer);
   if (!validatedAudio(bytes, extension)) return null;
-  return { audioBytes: bytes, byteLength: bytes.length, extension, sentenceCues: cached.sentenceCues || [],
-    wordCues:require('@laginae/note-reader-core/speech-timing').numericCues(cached.wordCues),
+  const { numericCues } = require('@laginae/note-reader-core/speech-timing');
+  return { audioBytes: bytes, byteLength: bytes.length, extension, sentenceCues: numericCues(cached.sentenceCues),
+    wordCues: numericCues(cached.wordCues),
     audioId: cached.audioId, fromDeviceCache:true };
 }
 module.exports = { readSpeechInput, storeSegment, restoreSegment };

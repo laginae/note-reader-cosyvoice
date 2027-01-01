@@ -7,7 +7,7 @@ const { manualScrollIntent } = require('./follow-input');
 const { visibleReadingArea, scrollDecision, followElements } = require('./follow-viewport');
 const { readingLeaf, ownsReadingPane } = require('./reading-pane');
 const { WordPaint } = require('@laginae/note-reader-core/word-paint');
-const { wantsWords } = require('@laginae/note-reader-core/word-sync');
+const { wantsWords, sectionOffset } = require('@laginae/note-reader-core/word-sync');
 const { alignMarkdownSentence } = require('./markdown-cues');
 
 function installNoteHighlights(plugin) {
@@ -101,7 +101,7 @@ function installNoteHighlights(plugin) {
       if (cachedData?.sentence !== h.sentence || cachedSession !== plugin.activeSession) {
         this.update(); return;
       }
-      if (!cachedData?.aligned) return;
+      if (!cachedData?.aligned || !wantsWords(cachedData.mode)) return;
       const view = sourceView();
       for (const editor of editors) editor.refresh(view);
       for (const preview of wordPreviews) preview.updateWord(h.word);
@@ -129,26 +129,34 @@ function installNoteHighlights(plugin) {
     const mode = plugin.settings.readingHighlight;
     if (cachedData?.aligned && cachedSession === session && cachedSource === source &&
         cachedData.mode === mode && cachedData.sentence === highlight.sentence && cachedData.index === highlight.index) {
-      cachedData.word = highlight.word;
+      cachedData.word = wantsWords(mode) ? highlight.word : null;
       return cachedData;
     }
     const selected = markdownReadingHighlight(session, highlight, plugin.settings);
     const key = mode + JSON.stringify(selected);
     if (cachedData && cachedSource === source && cachedSession === session && cachedKey === key) {
       cachedData.sentence = highlight.sentence;
-      cachedData.word = highlight.word;
+      cachedData.word = wantsWords(mode) ? highlight.word : null;
       return cachedData;
     }
     cachedSource = source; cachedSession = session; cachedKey = key;
-    let aligned;
+    let aligned, alignedBlock, alignedStart, blockFrom;
     const chunk = source.ranges[highlight.index];
-    if (wantsWords(mode) && selected.sentence && chunk && (source.mappingValid || source.partialMapping)) {
+    if (selected.sentence && chunk && (source.mappingValid || source.partialMapping)) {
       const at = chunk.start + selected.speechRange.start;
       const block = source.blocks.find(b => (source.mappingValid || b.verified) && b.start <= at && b.end > at);
-      if (block) aligned = alignMarkdownSentence(session.chunks[highlight.index], highlight.sentence, block, block.start - chunk.start);
+      if (block) {
+        aligned = alignMarkdownSentence(session.chunks[highlight.index], highlight.sentence, block, block.start - chunk.start);
+        if (aligned) {
+          blockFrom = block.from;
+          alignedBlock = aligned.previewWord ? aligned.text : block.speech;
+          alignedStart = aligned.previewWord ? aligned.sentence.start : at - block.start;
+        }
+      }
     }
-    return cachedData = { source, mode, aligned, index:highlight.index, sentence:highlight.sentence, word:highlight.word,
-      ranges: aligned ? [{...aligned.range,sentence:true}] : currentSourceRanges(source, selected) };
+    return cachedData = { source, mode, aligned, alignedBlock, alignedStart, blockFrom, index:highlight.index, sentence:highlight.sentence,
+      word: wantsWords(mode) ? highlight.word : null,
+      ranges: aligned ? (aligned.ranges || [aligned.range]).map(r=>({...r,sentence:true})) : currentSourceRanges(source, selected) };
   }
   const extension = ViewPlugin.fromClass(class {
     constructor(view) {
@@ -166,7 +174,7 @@ function installNoteHighlights(plugin) {
       const ranges = info?.file?.path === data?.source.filePath && this.text === data?.source.text ? data.ranges : [];
       changed(data, info?.file?.path, this.text);
       const followKey = JSON.stringify([ranges.length ? plugin.activeSession.id : null, ranges]);
-      const key = followKey + ':' + (ranges.length && data.aligned ? data.mode + ':' + data.word?.start : '');
+      const key = followKey + ':' + (ranges.length && data.aligned && wantsWords(data.mode) ? data.mode + ':' + data.word?.start : '');
       const canFollow = ranges.length && following(plugin, 'markdown') && pane?.getMode?.() !== 'preview'
         && ownsReadingPane(pane, this.view.scrollDOM);
       if (!canFollow) this.followKey = null;
@@ -199,7 +207,7 @@ function installNoteHighlights(plugin) {
       changed(data, info?.file?.path, this.text);
       const ranges = matches ? data.ranges : [];
       const marks = [], lines = new Set();
-      const word = matches && data.aligned?.wordRange(data.word);
+      const word = matches && wantsWords(data.mode) && data.aligned?.wordRange(data.word);
       if (word) marks.push(Decoration.mark({ class:'note-reader-current-word' }).range(word.from,word.to));
       if (word && data.mode === 'word') {
         this.decorations = Decoration.set(marks, true); return;
@@ -289,14 +297,32 @@ function installNoteHighlights(plugin) {
         let precise = false;
         this.previewWord = null;
         if (nodes.size === 1 && data?.aligned) {
+          const node = [...nodes][0];
+          let knownStart;
+          if (data.alignedBlock) {
+            const haystack = compact(node.textContent);
+            if (haystack === data.alignedBlock) knownStart = data.alignedStart;
+            else {
+              const base = haystack.indexOf(data.alignedBlock);
+              if (base >= 0 && haystack.indexOf(data.alignedBlock, base + 1) < 0) knownStart = base + data.alignedStart;
+              else if (base >= 0 && !node.closest('li')) {
+                const pos = sectionOffset(section.text.slice(from,to),haystack,data.blockFrom-from,data.alignedBlock);
+                if (pos !== undefined) knownStart = pos + data.alignedStart;
+              }
+            }
+          }
           this.paint ||= new WordPaint();
-          precise = this.paint.bind([...nodes][0],data.aligned.text,data.aligned.sentence,data.mode);
+          precise = this.paint.bind(node,data.aligned.text,data.aligned.sentence,data.mode,knownStart);
           if (precise) {
-            this.previewWord = data.aligned.previewWord;
-            this.updateWord(data.word);
+            if (wantsWords(data.mode)) {
+              this.previewWord = data.aligned.previewWord;
+              this.updateWord(data.word);
+            } else {
+              this.paint.update(null);
+            }
           }
         } else this.paint?.clear();
-        if (precise) wordPreviews.add(this);
+        if (precise && wantsWords(data.mode)) wordPreviews.add(this);
         else wordPreviews.delete(this);
         for (const node of nodes) {
           node.classList.toggle('note-reader-note-segment', !precise);

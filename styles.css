@@ -653,11 +653,11 @@
   background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) var(--note-reader-highlight-strength, 22%), transparent);
 }
 .note-reader-current-word {
-  background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) 48%, transparent);
+  background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) clamp(12%, calc(var(--note-reader-highlight-strength, 22%) * 2.2), 85%), transparent);
   border-radius: 2px;
 }
 ::highlight(cozycat-word) {
-  background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) 48%, transparent);
+  background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) clamp(12%, calc(var(--note-reader-highlight-strength, 22%) * 2.2), 85%), transparent);
 }
 ::highlight(cozycat-sentence) {
   background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) var(--note-reader-note-highlight-strength, 10%), transparent);
@@ -670,6 +670,10 @@
 .cm-line.note-reader-note-line,
 .markdown-preview-view .note-reader-note-segment {
   box-shadow: var(--note-reader-note-border, none);
+}
+.cm-line.note-reader-note-line:dir(rtl),
+.markdown-preview-view .note-reader-note-segment:dir(rtl) {
+  box-shadow: var(--note-reader-note-border-rtl, var(--note-reader-note-border, none));
 }
 .cm-line.note-reader-note-line .note-reader-note-segment,
 .cm-line.note-reader-note-line .note-reader-note-sentence { background-color: transparent; }
@@ -814,7 +818,7 @@
   pointer-events: none;
   user-select: none;
   border-radius: 2px;
-  background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) 46%, transparent);
+  background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) clamp(12%, calc(var(--note-reader-highlight-strength, 22%) * 2.1), 82%), transparent);
 }
 .note-reader-pdf-overlay.cozycat-pdf-muted { visibility: hidden; }
 .note-reader-pdf-overlay {

@@ -2,6 +2,7 @@
 
 const { Modal, Notice, Setting, setIcon } = require('obsidian');
 const { academicOptions } = require('./academic-speech');
+const { BYOK_PROVIDERS, getByokProfile, isLocalByokProfile } = require('./byok-tts');
 const { CHAT_SCOPES, normalizeChatFolder, listChatFiles, selectChatText, loadChatSnapshot, verifyChatSnapshot } = require('./copilot-chat');
 
 const SCOPE_LABELS = {
@@ -20,7 +21,8 @@ function node(parent, tag, className = '', text = '') {
 }
 function t(plugin, zh, en) { return plugin.settings.settingsLanguage === 'chinese' ? zh : en; }
 function preparationKey(plugin) {
-  return JSON.stringify([plugin.settings.speechEngine, plugin.settings.stripMarkdown, academicOptions(plugin.settings), plugin.settings.settingsLanguage]);
+  const byok = plugin.settings.speechEngine === 'byok-tts' ? getByokProfile(plugin.settings) : null;
+  return JSON.stringify([plugin.settings.speechEngine, byok?.id || '', byok?.provider || '', plugin.settings.stripMarkdown, academicOptions(plugin.settings), plugin.settings.settingsLanguage]);
 }
 
 async function readLatestCopilotReply(plugin, options = {}) {
@@ -174,8 +176,33 @@ class CopilotChatModal extends Modal {
   }
   drawDestination() {
     const engine = this.plugin.settings.speechEngine;
+    if (!engine || engine === 'unconfigured') {
+      this.destination.textContent = `${this.text('未选择语音服务', 'No speech engine selected')} · ${this.text('请先在设置中选择语音引擎', 'Choose a speech engine in settings before reading')}`;
+      return;
+    }
+    if (engine === 'byok-tts') {
+      const profile = getByokProfile(this.plugin.settings);
+      if (!profile) {
+        this.destination.textContent = `${this.text('其他接口（BYOK）', 'Other APIs (BYOK)')} · ${this.text('尚未选择接口配置，请先在设置中选择', 'No API profile selected. Choose one in settings first')}`;
+        return;
+      }
+      if (isLocalByokProfile(profile)) {
+        this.destination.textContent = `${this.text('本机语音服务（BYOK）', 'Local speech server (BYOK)')} · ${this.text('所选文字将发送给本机语音服务，请确认该服务是否转发', 'Selected text will be sent to your local speech server; check whether it forwards text')}`;
+        return;
+      }
+      const byokLabels = {
+        'openai-realtime': this.text('BYOK · OpenAI Realtime（实验性）', 'BYOK · OpenAI Realtime (experimental)'),
+        'openai-compatible': this.text('BYOK · OpenAI 兼容接口', 'BYOK · OpenAI-compatible'),
+        elevenlabs: 'BYOK · ElevenLabs',
+        minimax: 'BYOK · MiniMax',
+      };
+      const label = byokLabels[profile.provider]
+        || (BYOK_PROVIDERS[profile.provider]?.name ? `BYOK · ${BYOK_PROVIDERS[profile.provider].name}` : this.text('其他接口（BYOK）', 'Other APIs (BYOK)'));
+      this.destination.textContent = `${label} · ${this.text('所选文字将发送给此在线语音服务', 'Selected text will be sent to this online speech service')}`;
+      return;
+    }
     const labels = { 'local-cosyvoice': 'CosyVoice', 'system-tts': this.text('系统语音', 'System speech'), 'edge-tts': 'Edge TTS', 'azure-speech': 'Azure Speech', 'openrouter-tts': 'OpenRouter TTS', 'mimo-tts': 'MiMo TTS' };
-    this.destination.textContent = `${labels[engine] || engine || ''} · ${['local-cosyvoice', 'system-tts'].includes(engine)
+    this.destination.textContent = `${labels[engine] || engine} · ${['local-cosyvoice', 'system-tts'].includes(engine)
       ? this.text('在本机合成语音', 'Speech is synthesized locally')
       : this.text('所选文字将发送给此在线语音服务', 'Selected text will be sent to this online speech service')}`;
   }

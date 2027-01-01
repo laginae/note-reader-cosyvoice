@@ -3,7 +3,10 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {EventEmitter}=require('events');
 const {azureWords}=require('./azure-words');
-const {edgeWords}=require('./edge-words');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {edgeWords,edgeInterpreter,findInterpreterCandidates}=require('./edge-words');
 const {MANUAL_RETRY}=require('./reading-wait');
 const {settingsFixture}=require('./test-helpers/settings-fixture.cjs');
 
@@ -116,4 +119,84 @@ test('shipping OpenRouter path preserves ZDR; unsupported models and exports sta
   await plugin.runOpenRouterTts({text:'Go.'},'audio.mp3',session);
   plugin.settings.openRouterModel='microsoft/mai-voice-2.1';
   await plugin.runOpenRouterTts({text:'Go.'},null,session);
+});
+
+test('edgeInterpreter matches Windows parent/same-dir case-insensitive CRLF shebangs and Unix python3.x',async t=>{
+  const root=await fs.promises.mkdtemp(path.join(os.tmpdir(),'cozy-edge-interp-'));
+  const vault=path.join(root,'vault');
+  await fs.promises.mkdir(vault);
+  t.after(()=>fs.promises.rm(root,{recursive:true,force:true}));
+  if (process.platform==='win32') {
+    // Standard Windows Python / Conda layout: python.exe in parent of Scripts\ with lowercase CRLF shebang.
+    const pyRoot=path.join(root,'Py312');
+    const scripts=path.join(pyRoot,'Scripts');
+    await fs.promises.mkdir(scripts,{recursive:true});
+    const pyExe=path.join(pyRoot,'python.exe');
+    const edgeExe=path.join(scripts,'edge-tts.exe');
+    await fs.promises.writeFile(pyExe,'');
+    await fs.promises.writeFile(edgeExe,Buffer.concat([Buffer.from([0x4d,0x5a,0xff,0x00]),Buffer.from(`#!${pyExe.toLowerCase()}\r\n`)]));
+    assert.equal(await edgeInterpreter(edgeExe,vault),await fs.promises.realpath(pyExe));
+    // Quoted path with spaces and CRLF.
+    const spacedRoot=path.join(root,'Python 312');
+    const spacedScripts=path.join(spacedRoot,'Scripts');
+    await fs.promises.mkdir(spacedScripts,{recursive:true});
+    const spacedPy=path.join(spacedRoot,'python.exe');
+    const spacedEdge=path.join(spacedScripts,'edge-tts.exe');
+    await fs.promises.writeFile(spacedPy,'');
+    await fs.promises.writeFile(spacedEdge,Buffer.from(`#!"${spacedPy.toUpperCase()}"\r\n`));
+    assert.equal(await edgeInterpreter(spacedEdge,vault),await fs.promises.realpath(spacedPy));
+    // Untrusted external target outside dir/parent is rejected.
+    const badEdge=path.join(scripts,'edge-tts.exe');
+    await fs.promises.writeFile(badEdge,Buffer.from(`#!${spacedPy}\r\n`));
+    assert.equal(await edgeInterpreter(badEdge,vault),null);
+    // Inside vault is always rejected.
+    const vaultScripts=path.join(vault,'Scripts');
+    await fs.promises.mkdir(vaultScripts,{recursive:true});
+    const vaultPy=path.join(vault,'python.exe');
+    const vaultEdge=path.join(vaultScripts,'edge-tts.exe');
+    await fs.promises.writeFile(vaultPy,'');
+    await fs.promises.writeFile(vaultEdge,Buffer.from(`#!${vaultPy}\r\n`));
+    assert.equal(await edgeInterpreter(vaultEdge,vault),null);
+  }
+  // Unix versioned python3.x support and strict rejection of env/args/other dirs.
+  const unixDeps=shebang=>({
+    platform:'linux',
+    edgeProgram:async f=>f,
+    externalProgram:async f=>f,
+    stat:async()=>({size:128}),
+    readFile:async()=>Buffer.from(shebang),
+  });
+  assert.equal(await edgeInterpreter('/opt/venv/bin/edge-tts','/vault',unixDeps('#!/opt/venv/bin/python3.12\n')),'/opt/venv/bin/python3.12');
+  assert.equal(await edgeInterpreter('/opt/venv/bin/edge-tts','/vault',unixDeps('#!/opt/venv/bin/python3.11\r\n')),'/opt/venv/bin/python3.11');
+  assert.equal(await edgeInterpreter('/opt/venv/bin/edge-tts','/vault',unixDeps('#!/opt/venv/bin/python3\n')),'/opt/venv/bin/python3');
+  assert.equal(await edgeInterpreter('/opt/venv/bin/edge-tts','/vault',unixDeps('#!/usr/bin/env python3\n')),null);
+  assert.equal(await edgeInterpreter('/opt/venv/bin/edge-tts','/vault',unixDeps('#!/opt/venv/bin/python3 -u\n')),null);
+  assert.equal(await edgeInterpreter('/opt/venv/bin/edge-tts','/vault',unixDeps('#!/other/bin/python3.12\n')),null);
+  assert.deepEqual(findInterpreterCandidates('C:\\Py\\Scripts\\edge-tts.exe',Buffer.from('#!c:\\py\\python.exe\r\n'),'win32'),['C:\\Py\\python.exe']);
+});
+
+test('edgeWords flags missing edge_tts under Python -I for graceful fallback without flagging network errors',async()=>{
+  const run=(stderr,code)=>{
+    let child;
+    const session={};
+    const plugin={settings:{edgeTtsConsent:true},isActive:()=>true};
+    const pending=edgeWords(plugin,session,'trusted-runtime',{text:'Sample'},()=>{
+      child=new EventEmitter();
+      child.stdin=Object.assign(new EventEmitter(),{end(){}});
+      child.stdout=new EventEmitter();child.stderr=new EventEmitter();
+      child.kill=()=>{};
+      return child;
+    });
+    child.stderr.emit('data',Buffer.from(stderr));
+    child.emit('close',code);
+    return {pending,session};
+  };
+  for (const [stderr,code] of [['COZY_EDGE_IMPORT_ERROR\n',78],["ModuleNotFoundError: No module named 'edge_tts'\n",1]]) {
+    const {pending,session}=run(stderr,code);
+    await assert.rejects(pending,err=>err.edgeWordsFallback===true);
+    assert.equal(session.edgeWordsUnavailable,true);
+  }
+  const net=run('HTTP 403 Forbidden\n',1);
+  await assert.rejects(net.pending,err=>!err.edgeWordsFallback && /403/.test(err.message));
+  assert.equal(net.session.edgeWordsUnavailable,undefined);
 });

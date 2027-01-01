@@ -6,10 +6,11 @@ function normalizeReadingHighlight(value) {
 
 const { sentenceRanges } = require('./semantic-chunker');
 const { speechOffsets } = require('@laginae/note-reader-core/word-sync');
+const { spokenSentences } = require('@laginae/note-reader-core/speech-timing');
 
 function buildSentenceCues(text, words, duration) {
   if (!Array.isArray(words) || !words.length || !(duration > 0)) return [];
-  const ranges = sentenceRanges(text);
+  const ranges = spokenSentences(text);
   let lastTime = -1, lastStart = -1;
   for (const word of words) {
     if (!Number.isInteger(word.start) || !Number.isInteger(word.length) || word.length <= 0
