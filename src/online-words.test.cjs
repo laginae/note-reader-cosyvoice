@@ -122,7 +122,8 @@ test('shipping OpenRouter path preserves ZDR; unsupported models and exports sta
 });
 
 test('edgeInterpreter matches Windows parent/same-dir case-insensitive CRLF shebangs and Unix python3.x',async t=>{
-  const root=await fs.promises.mkdtemp(path.join(os.tmpdir(),'cozy-edge-interp-'));
+  // Windows runners can expose TEMP via an 8.3 alias. Vary only case and line endings.
+  const root=await fs.promises.mkdtemp(path.join(await fs.promises.realpath(os.tmpdir()),'cozy-edge-interp-'));
   const vault=path.join(root,'vault');
   await fs.promises.mkdir(vault);
   t.after(()=>fs.promises.rm(root,{recursive:true,force:true}));

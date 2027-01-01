@@ -170,7 +170,7 @@ test('Edge never resends cached text for word timing, even with a compatible int
   const { p, rows, notices } = await fixture(t);
   rows.clear();
   const validMp3 = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(413)]);
-  const fakeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-edge-launcher-'));
+  const fakeDir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'cozy-edge-launcher-'));
   t.after(() => fs.rmSync(fakeDir, { recursive: true, force: true }));
   const pyName = process.platform === 'win32' ? 'python.exe' : 'python3';
   const pyPath = path.join(fakeDir, pyName);

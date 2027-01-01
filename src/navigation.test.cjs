@@ -814,8 +814,9 @@ test('Edge TTS Python -I missing edge_tts falls back cleanly to standard CLI wit
   const os = require('node:os');
   const { EventEmitter } = require('node:events');
   const { PassThrough } = require('node:stream');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-edge-fallback-'));
-  const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cozy-edge-vault-'));
+  const temp = fs.realpathSync.native(os.tmpdir());
+  const dir = fs.mkdtempSync(path.join(temp, 'cozy-edge-fallback-'));
+  const vaultDir = fs.mkdtempSync(path.join(temp, 'cozy-edge-vault-'));
   t.after(() => {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(vaultDir, { recursive: true, force: true });

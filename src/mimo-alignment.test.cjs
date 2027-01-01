@@ -318,7 +318,8 @@ test('late verification cannot cancel the next alignment deadline or retire its 
 });
 
 test('verifyManifestEntries rejects unexpected extra files or subdirectories in en/ and zh/',async t=>{
-  const dir=await fs.promises.mkdtemp(path.join(os.tmpdir(),'cozy-mimo-verify-'));
+  // Match verifyHelper: the manifest verifier receives a canonical root.
+  const dir=await fs.promises.mkdtemp(path.join(await fs.promises.realpath(os.tmpdir()),'cozy-mimo-verify-'));
   t.after(()=>fs.promises.rm(dir,{recursive:true,force:true}));
   await fs.promises.mkdir(path.join(dir,'en'));
   await fs.promises.mkdir(path.join(dir,'zh'));
