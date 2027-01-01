@@ -20,7 +20,7 @@ function markdownReadingHighlight(session, highlight, settings = {}) {
   if (typeof chunk !== 'string') return highlight;
   const parts = session.audioParts?.[highlight.index] || [chunk], part = session.currentPartIndex || 0;
   const offset = part < parts.length ? speechPartOffset(chunk, parts, part) : null;
-  const cue = settings.readingHighlight === 'sentence' && highlight.sentence;
+  const cue = ['sentence','word','dual'].includes(settings.readingHighlight) && highlight.sentence;
   const validCue = cue && Number.isInteger(cue.start) && Number.isInteger(cue.end)
     && cue.start >= 0 && cue.end > cue.start && cue.end <= chunk.length;
   const start = validCue ? cue.start : offset, end = validCue ? cue.end : offset === null ? null : offset + parts[part].length;

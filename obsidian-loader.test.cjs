@@ -351,6 +351,7 @@ assert.deepStrictEqual(moduleObject.exports.__test.createDefaultSettings(), {
   playbackVolume: 1,
   playbackSpeed: 1,
   mimoConsent: false,
+  mimoLocalAlignment: false,
   mimoChunkLimit: 200,
   mimoCredentialSource: 'obsidian-secret',
   mimoSecretName: '',
@@ -2270,6 +2271,15 @@ assert.deepStrictEqual(chunkNavigationCalls, [-1, 1]);
   assert.equal(freshPlugin.settings.speechEngine, 'mimo-tts');
   assert.equal(freshPlugin.settings.mimoConsent, true);
   assert.equal(freshPlugin.settings.mimoVoice, '冰糖');
+  assert.equal(freshPlugin.settings.mimoLocalAlignment,false);
+  const previousPlugin=Object.create(PluginClass.prototype);
+  const previousSettings={...freshPlugin.settings,readingHighlight:'dual'};
+  delete previousSettings.mimoLocalAlignment;
+  previousPlugin.loadData=async()=>previousSettings;
+  previousPlugin.saveData=async()=>assert.fail('Do not rewrite settings for an absent optional helper switch');
+  await previousPlugin.loadSettings();
+  assert.equal(previousPlugin.settings.readingHighlight,'dual');
+  assert.equal(previousPlugin.settings.mimoLocalAlignment,false);
   freshPlugin.loadData = async () => ({ openRouterModel: 'elevenlabs/eleven-v4' });
   await freshPlugin.loadSettings();
   assert.equal(freshPlugin.settings.openRouterVoice, 'sarah');

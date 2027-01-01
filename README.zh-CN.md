@@ -10,7 +10,7 @@
 
 **语言：** [English](README.md) | 简体中文 | [Deutsch](docs/i18n/README.de.md) | [Français](docs/i18n/README.fr.md) | [Русский](docs/i18n/README.ru.md) | [한국어](docs/i18n/README.ko.md) | [日本語](docs/i18n/README.ja.md) | [Español](docs/i18n/README.es.md) | [Italiano](docs/i18n/README.it.md) | [Português](docs/i18n/README.pt.md)
 
-[3.0.0](docs/releases/3.0.0.md) · 睡眠定时、长篇 PDF 按需预读和音频续导。直接更新即可保留设置。[全部更新日志](CHANGELOG.md)
+[3.3.1](docs/releases/3.3.1.md) · 改进笔记和 PDF 的朗读定位与跟读体验。直接更新即可保留设置。[全部更新日志](CHANGELOG.md)
 
 ## 只听选中的一段
 
@@ -45,7 +45,7 @@
 ## 按你的习惯听读
 
 - **按章节听。** 迷你目录可以固定在正文旁边，用来找章节、暂停和继续；也可以随时收起，不需要安装 Floating TOC。
-- **跟着原文听。** 在笔记、文本型 PDF、HTML 和网页中高亮正在朗读的内容；需要时开启自动跟随。在笔记、PDF 和本地 HTML 中，还可通过大纲定位章节。
+- **跟着原文听。** 在笔记、文本型 PDF、HTML 和网页中高亮正在朗读的内容；需要时开启自动跟随。在笔记、PDF 和本地 HTML 中，还可通过大纲定位章节。部分音色还支持[实验性逐词高亮](docs/guide.zh-CN.md#逐词高亮)，无法可靠定位时仍按句段标记。
 - **把回答听下来。** 从**已保存的 Copilot 对话**中选择最新回复、最近回复或一轮问答；不是实时自动朗读流式聊天。
 - **听论文时少一些打断。** 默认的日常朗读适合听正文。想核对公式或表格列名，切换到「阅读内容 → 学术精读」。也可简化短公式、跳过复杂公式或长表格，并处理编号引用、PDF 页眉页脚与脚注。
 - **保存音频继续听。** 核对范围与目标位置后，导出全文、选中内容或剩余文字；可用音频格式取决于引擎。

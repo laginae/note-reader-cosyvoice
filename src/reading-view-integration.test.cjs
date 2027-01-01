@@ -136,6 +136,31 @@ test('reopening an incomplete body after playback stops extracts the full docume
   assert.match(plugin.documentModel.chunks.join(''), /Second paragraph/);
 });
 
+test('word cursor follows media time, hides in a practice gap, and resets on replay or audio replacement', () => {
+  const plugin=fixture(), sentence={start:0,end:12,time:0,until:2};
+  const binding={holding:false};
+  plugin.settings.readingHighlight='dual';
+  plugin.activeSession={id:9,kind:'text',currentChunkIndex:0,practice:{binding}};
+  plugin.readerState={phase:'playing'};
+  const audio=plugin.currentAudio={noteReaderSessionId:9,noteReaderChunkIndex:0,currentTime:1.5,playbackRate:2,
+    noteReaderSentenceCues:[sentence],noteReaderWords:[{start:0,end:5,time:0,until:1},{start:6,end:11,time:1,until:2}]};
+  const current=()=>plugin.getCurrentReadingHighlight();
+  assert.equal(current().word.start,6);
+  plugin.readerState.phase='paused';
+  assert.equal(current().word.start,6);
+  binding.holding=true; binding.heldCue=sentence;
+  assert.deepEqual(current(),{index:0,sentence});
+  binding.heldCue=null; audio.currentTime=2;
+  assert.deepEqual(current(),{index:0,sentence});
+  binding.holding=false;binding.heldCue=null;audio.currentTime=0;
+  assert.equal(current().word.start,0);
+  plugin.activeSession.currentPartIndex=1;
+  assert.equal(current().sentence,null);
+  plugin.activeSession.currentPartIndex=0;
+  audio.noteReaderSessionId=8;
+  assert.equal(current().word,undefined);
+});
+
 test('only the current media timeline can mark a sentence; seeks and stale audio cannot', () => {
   const plugin = fixture();
   plugin.activeSession = { id: 9, kind: 'text', currentChunkIndex: 0 };

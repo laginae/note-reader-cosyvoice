@@ -172,7 +172,9 @@ async function requestRemoteAudio(options) {
     if (trace && attempt > 1 && !manualError) wait.timings.count('httpAutomaticRetry');
     try {
       options.verify?.();
-      const result = await this.requestRemoteAudioOnce(trace ? {...options,waitAttempt:trace} : options);
+      const request = trace ? {...options,waitAttempt:trace} : options;
+      const result = options.azureWords ? await require('./azure-words').azureWords(this, request)
+        : await this.requestRemoteAudioOnce(request);
       options.verify?.();
       return result;
     } catch (error) {
@@ -215,7 +217,8 @@ async function requestRemoteAudio(options) {
   }
 }
 
-async function requestRemoteAudioOnce({ endpoint, headers, body, outputPath, session, serviceLabel, expectedContentType, failureHint, decodeAudio, waitAttempt, loopback, verify, publicHost }) {
+async function requestRemoteAudioOnce({ endpoint, headers, body, outputPath, session, serviceLabel, expectedContentType, failureHint, decodeAudio, waitAttempt, loopback, verify, publicHost, allowPlainMp3 }) {
+  if (allowPlainMp3 && (expectedContentType!=='application/json' || outputPath)) throw Error('Invalid audio response settings.');
   verify?.();
   if (loopback) {
     const profile = getByokProfile(session.synthesisSettings || this.settings);
@@ -290,7 +293,8 @@ async function requestRemoteAudioOnce({ endpoint, headers, body, outputPath, ses
 
       const responseHeaders = response.headers || {};
       const contentType = String(responseHeaders['content-type'] || '').split(';')[0].trim().toLowerCase();
-      if (expectedContentType && contentType !== expectedContentType) {
+      const audioOnly = allowPlainMp3 && contentType === 'audio/mpeg';
+      if (expectedContentType && !audioOnly && contentType !== expectedContentType) {
         response.resume();
         finish(reject, new Error(`${serviceLabel} returned unexpected content type ${contentType || '(missing)'}.`));
         return;
@@ -347,7 +351,7 @@ async function requestRemoteAudioOnce({ endpoint, headers, body, outputPath, ses
         try {
           const responseBytes = Buffer.concat(chunks);
           verify?.();
-          const audioBytes = decodeAudio ? decodeAudio(responseBytes) : responseBytes;
+          const audioBytes = decodeAudio && !audioOnly ? decodeAudio(responseBytes) : responseBytes;
           if (outputPath) await fs.promises.writeFile(outputPath, audioBytes, { mode: 0o600 });
           finish(resolve, outputPath ? undefined : audioBytes);
         } catch (error) {

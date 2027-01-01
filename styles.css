@@ -652,6 +652,16 @@
 .note-reader-pdf-rectangle {
   background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) var(--note-reader-highlight-strength, 22%), transparent);
 }
+.note-reader-current-word {
+  background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) 48%, transparent);
+  border-radius: 2px;
+}
+::highlight(cozycat-word) {
+  background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) 48%, transparent);
+}
+::highlight(cozycat-sentence) {
+  background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) var(--note-reader-note-highlight-strength, 10%), transparent);
+}
 .note-reader-note-segment,
 .note-reader-note-sentence,
 .cm-line.note-reader-note-line {
@@ -798,6 +808,15 @@
   .note-reader-chat-choices { align-items: flex-start; flex-direction: column; }
   .note-reader-chat-choices select { width: 100%; }
 }
+.cozycat-pdf-ink {
+  position: absolute;
+  z-index: calc(var(--layer-cover, 5) - 2);
+  pointer-events: none;
+  user-select: none;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--note-reader-highlight-color, #e5b83d) 46%, transparent);
+}
+.note-reader-pdf-overlay.cozycat-pdf-muted { visibility: hidden; }
 .note-reader-pdf-overlay {
   position: absolute;
   inset: 0;

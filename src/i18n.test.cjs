@@ -17,7 +17,7 @@ test('settings dropdowns translate labels, not values, in all optional languages
     'Replay sentence or part', 'Locate reading', 'Skip practice gap', 'Exit shadowing',
     'Latest reply', 'Last two replies', 'Latest question and answer', 'Tiny: prioritize speed',
     'Small: prioritize Chinese/English prose quality', 'Sentence if available, otherwise segment',
-    'Natural comparisons', 'Explicit endpoints', 'Only read lower to upper bound',
+    'Current word', 'Sentence + current word', 'Natural comparisons', 'Explicit endpoints', 'Only read lower to upper bound',
     'Keep of: f of x', 'Omit of: f x', 'Azure public cloud', 'Azure China operated by 21Vianet',
     'OpenAI Realtime (experimental)', 'OpenAI-compatible', 'Local server (OpenAI-compatible)',
     'International', 'Mainland China', 'English male', 'English female', 'Chinese male', 'Chinese female'];

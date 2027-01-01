@@ -1,7 +1,7 @@
 {
   "id": "note-reader-cosyvoice",
   "name": "CozyCat Read Aloud",
-  "version": "3.0.0",
+  "version": "3.3.1",
   "minAppVersion": "1.5.0",
   "description": "Read aloud notes, PDFs, HTML and web pages with privacy-first controls, flexible voice options, highlighting and audio export.",
   "author": "CozyCat Contributors",

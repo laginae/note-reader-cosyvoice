@@ -7,7 +7,7 @@ const { following, pauseFollowing } = require('./reading-follow');
 const { readingLeaf } = require('./reading-pane');
 function htmlReadingTarget(session, highlight, settings) {
   const chunk = session.chunks[highlight.index];
-  const sentence = settings.readingHighlight === 'sentence' && highlight.sentence;
+  const sentence = ['sentence','word','dual'].includes(settings.readingHighlight) && highlight.sentence;
   const part = Number.isInteger(session.currentPartIndex) ? session.currentPartIndex : 0;
   const valid = sentence && Number.isInteger(sentence.start) && Number.isInteger(sentence.end)
     && sentence.start >= 0 && sentence.end > sentence.start && sentence.end <= chunk.length;

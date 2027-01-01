@@ -4,6 +4,7 @@ const { parseWaveBuffer } = require('./audio-export');
 const MIMO_MAX_CHUNK_CHARS = 200;
 const MIMO_DEFAULTS = {
   mimoConsent: false,
+  mimoLocalAlignment: false,
   mimoChunkLimit: 200,
   mimoCredentialSource: 'obsidian-secret',
   mimoSecretName: '',
@@ -24,6 +25,7 @@ const MIMO_VOICES = [
 function normalizeMimoSettings(settings) {
   settings.mimoChunkLimit = Math.max(50, Math.min(2000, Math.floor(Number(settings.mimoChunkLimit) || MIMO_MAX_CHUNK_CHARS)));
   settings.mimoConsent = settings.mimoConsent === true;
+  settings.mimoLocalAlignment = settings.mimoLocalAlignment === true;
   settings.mimoCredentialSource = settings.mimoCredentialSource === 'key-file' ? 'key-file' : 'obsidian-secret';
   settings.mimoSecretName = String(settings.mimoSecretName || '').trim();
   settings.mimoKeyPath = String(settings.mimoKeyPath || '').trim();

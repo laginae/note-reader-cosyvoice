@@ -255,6 +255,91 @@ test('PDF follow rechecks replaced text geometry and preserves horizontal zoom n
   f.highlighter.destroy(); f.dom.window.close();
 });
 
+function timedPdf(f) {
+  const h={index:0,sentence:{start:0,end:f.session.chunks[0].length},word:{start:0,end:4}};
+  f.plugin.settings.readingHighlight='dual';
+  f.plugin.getCurrentReadingHighlight=()=>h;
+  f.dom.window.Range.prototype.getClientRects=function(){
+    const rect=this.startContainer.parentElement.getBoundingClientRect();
+    return [{...rect,left:rect.left+this.startOffset*5,right:rect.left+this.endOffset*5,width:(this.endOffset-this.startOffset)*5}];
+  };
+  return h;
+}
+
+test('PDF word updates reuse geometry and preserve user selection and the sentence until a gap',t=>{
+  const f=playbackFixture([['Read read again.',40,120]],'Read read again.');
+  t.after(()=>{f.highlighter.destroy(); f.dom.window.close();});
+  const h=timedPdf(f);
+  const text=f.page.querySelector('span').firstChild;
+  f.doc.getSelection().setBaseAndExtent(text,10,text,15);
+  f.highlighter.update();
+  const word=f.page.querySelector('.cozycat-pdf-word');
+  assert.ok(word);assert.equal(f.page.querySelectorAll('.note-reader-pdf-rectangle').length,1);
+  const cache=f.highlighter.cached.get(f.view),left=parseFloat(word.style.left);
+  h.word={start:5,end:9};f.highlighter.updateWord(h);
+  assert.equal(f.highlighter.cached.get(f.view),cache);
+  assert.equal(f.page.querySelector('.cozycat-pdf-word'),word);
+  assert.ok(parseFloat(word.style.left)>left);
+  assert.equal(f.doc.getSelection().toString(),'again');
+  f.plugin.settings.readingHighlight='word';f.highlighter.update();
+  assert.ok(f.page.querySelector('.cozycat-pdf-muted'));
+  h.word=null;f.highlighter.updateWord(h);
+  assert.equal(f.page.querySelector('.cozycat-pdf-word,.cozycat-pdf-muted'),null);
+  h.word={start:0,end:4}; f.highlighter.updateWord(h);
+  assert.ok(f.page.querySelector('.cozycat-pdf-word'));
+  text.data='A changed passage.';f.highlighter.updateWord(h);
+  assert.equal(f.page.querySelector('.cozycat-pdf-word'),null);
+});
+
+test('PDF word following crosses columns within a single sentence and respects manual browsing',t=>{
+  const f=columnFollowFixture();f.size.right=300;
+  t.after(()=>{f.highlighter.destroy(); f.dom.window.close();});
+  const h=timedPdf(f);f.highlighter.update();
+  const a=f.scroller.scrollTop;assert.ok(a>0);
+  const start=f.session.chunks[0].indexOf('Right');
+  h.word={start,end:start+5};f.highlighter.updateWord(h);
+  assert.ok(f.scroller.scrollTop<a);assert.ok(f.scroller.scrollLeft>0);
+  const b=f.scroller.scrollTop;
+  f.session.followPaused=true;h.word={start:0,end:4};f.highlighter.updateWord(h);
+  assert.equal(f.scroller.scrollTop,b);
+  f.highlighter.destroy();assert.equal(f.doc.querySelector('.cozycat-pdf-ink'),null);
+});
+
+test('no word mark on ambiguous or transformed text; dual selection reverts to regular marks',t=>{
+  const f=playbackFixture([['Read.',20,60],['Read.',20,100]],'Read.');
+  t.after(()=>{f.highlighter.destroy();f.dom.window.close();});
+  timedPdf(f);f.highlighter.update();
+  assert.equal(f.page.querySelector('.cozycat-pdf-word'),null);
+  f.session.chunks=['Read. Read.'];timedPdf(f);f.highlighter.update();
+  assert.ok(f.page.querySelector('.cozycat-pdf-word'));
+  f.plugin.settings.readingHighlight='segment';f.highlighter.update();
+  assert.equal(f.page.querySelector('.cozycat-pdf-word'),null);
+});
+
+test('words on a second page use their own page and clear on switching files',t=>{
+  const f=playbackFixture([['The early',40,700]],'The early sunlight.');
+  t.after(()=>{f.highlighter.destroy();f.dom.window.close();});
+  const rows=[['sunlight.',40,110]];
+  f.session.pdfHighlightPages.set(2,sourceRows(rows));
+  const next=pdfPage(f.doc,2,rows);
+  const h=timedPdf(f);h.word={start:10,end:18};
+  f.highlighter.update();
+  assert.equal(f.page.querySelector('.cozycat-pdf-word'),null);
+  const mark=next.querySelector('.cozycat-pdf-word');
+  assert.equal(Math.round(parseFloat(mark.style.width)*6),40);
+  f.view.file={path:'other.pdf'};f.highlighter.updateWord(h);
+  assert.equal(f.doc.querySelectorAll('.cozycat-pdf-ink').length,0);
+});
+
+test('a word split by a layout hyphen maps to both lines but excludes the hyphen',t=>{
+  const f=playbackFixture([['The sun-',40,120],['light.',40,138]],'The sunlight.');
+  t.after(()=>{f.highlighter.destroy();f.dom.window.close();});
+  const h=timedPdf(f);h.word={start:4,end:12};
+  f.highlighter.update();
+  const widths=[...f.page.querySelectorAll('.cozycat-pdf-word')].map(el=>Math.round(parseFloat(el.style.width)*6));
+  assert.deepEqual(widths,[15,25]);
+});
+
 function columnFollowFixture() {
   return followFixture([['Left first.',40,100], ['Right first.',330,100],
     ['Left middle.',40,300], ['Right middle.',330,300],

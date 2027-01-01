@@ -119,6 +119,7 @@ class DeviceAudioCache {
     // Persist only audio and numeric alignment, even if a provider adds other fields.
     const safe = { arrayBuffer: value.arrayBuffer, mimeType: ['audio/mpeg','audio/wav','audio/ogg'].includes(value.mimeType) ? value.mimeType : 'audio/mpeg',
       ...(validAudioId(value.audioId) ? { audioId: value.audioId } : {}),
+      ...(value.wordCues?.length ? {wordCues:require('@laginae/note-reader-core/speech-timing').numericCues(value.wordCues)} : {}),
       sentenceCues: (Array.isArray(value.sentenceCues) ? value.sentenceCues : []).slice(0,4096)
         .filter(cue => ['start','end','time','until'].every(field => Number.isFinite(cue?.[field])))
         .map(({start,end,time,until}) => ({start,end,time,until})) };

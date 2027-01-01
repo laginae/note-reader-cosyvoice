@@ -10,7 +10,7 @@ Select a passage to hear it read aloud, or pick a chapter from the mini outline 
 
 **Language:** English | [简体中文](README.zh-CN.md) | [Deutsch](docs/i18n/README.de.md) | [Français](docs/i18n/README.fr.md) | [Русский](docs/i18n/README.ru.md) | [한국어](docs/i18n/README.ko.md) | [日本語](docs/i18n/README.ja.md) | [Español](docs/i18n/README.es.md) | [Italiano](docs/i18n/README.it.md) | [Português](docs/i18n/README.pt.md)
 
-[3.0.0](docs/releases/3.0.0.md) · Set a sleep timer, read long PDFs on demand and resume interrupted exports. Update in place to keep your settings. [Changelog](CHANGELOG.md)
+[3.3.1](docs/releases/3.3.1.md) · Improved reading position tracking in notes and PDFs. Update in place to keep your settings. [Changelog](CHANGELOG.md)
 
 ## Listen to a selection
 
@@ -45,7 +45,7 @@ New installations follow Obsidian's interface language when supported. Updates k
 ## Make it fit your reading
 
 - **Listen by chapter.** Pin the mini outline beside your text to navigate, pause and resume. It works without the main toolbar or Floating TOC.
-- **Stay with the original.** Highlight the current passage in notes, text PDFs, HTML and web pages. Turn on auto-follow when you want the view to move with reading; use the outline to jump to a section in notes, PDFs and local HTML.
+- **Stay with the original.** Highlight the current passage in notes, text PDFs, HTML and web pages. Turn on auto-follow when you want the view to move with reading; use the outline to jump to a section in notes, PDFs and local HTML. Some voices also support [experimental word highlighting](docs/guide.md#word-highlighting), with sentence or passage marks as a fallback.
 - **Listen to an answer.** Read the latest reply, recent replies or a question and answer from a **saved Copilot conversation**. This is not automatic narration of streaming chat replies.
 - **Listen to a paper.** Start with Everyday reading for the main text. Switch to **Reading content → Academic detail** for formula structure and table labels. You can also simplify formulas, skip long tables, group citations and filter PDF headers, footers and footnotes.
 - **Take the audio with you.** Export the whole document, a selection or the remaining text after reviewing the scope and destination. Supported output formats depend on the engine.

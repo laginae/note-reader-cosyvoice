@@ -57,6 +57,98 @@ function documentText(text) {
   } };
 }
 
+test('word and dual modes project the second occurrence through emphasis without changing selection or scrolling per word', () => {
+  const f=fixture({text:'Go **go**. Go go.',chunks:['Go go. Go go.'],lineStart:0,lineEnd:0,
+    html:'<p>Go <strong>go</strong>. Go go.</p>',clean:t=>t.replaceAll('*','')});
+  const {plugin,controller,editor,editorView,selection}=f;
+  const h={index:0,sentence:{start:7,end:13},word:{start:7,end:9}};
+  plugin.getCurrentReadingHighlight=()=>h;
+  plugin.settings.readingHighlight='dual';
+  plugin.settings.readingFollow=true;
+  editorView.scrollDOM={getBoundingClientRect:()=>({top:0,bottom:120})};
+  editorView.coordsAtPos=()=>({top:210,bottom:235});
+  controller.update();
+  assert.equal(f.scrolls.length,1);
+  const get=()=>editor.decorations.find(d=>d.class==='note-reader-current-word');
+  assert.deepEqual([get().from,get().to],[11,13]);
+  assert.ok(editor.decorations.some(d=>d.class==='note-reader-note-sentence'&&d.from===11));
+  const key=editor.followKey;
+  h.word={start:10,end:12}; controller.updateWord(h);
+  assert.equal(editor.followKey,key);
+  assert.equal(f.scrolls.length,1);
+  assert.deepEqual([get().from,get().to],[14,16]);
+  plugin.settings.readingHighlight='word';controller.update();
+  assert.equal(editor.decorations.length,1);assert.ok(get());
+  h.word=null;controller.update();
+  assert.equal(get(),undefined);
+  assert.equal(editor.decorations[0].class,'note-reader-note-sentence');
+  assert.equal(editorView.state.selection,selection);
+  controller.dispose();
+});
+
+test('preview paints only a verified range, including nested nodes, with per-pane cleanup', () => {
+  const f=fixture({html:'<p>Second <b>paragraph</b>.</p>'});
+  const win=f.dom.window;
+  win.CSS.highlights=new Map(); win.Highlight=class extends Set {};
+  const layer=name=>Array.from(win.CSS.highlights.get('cozycat-'+name)||[],String);
+  f.plugin.settings.readingHighlight='dual';
+  const h={index:1,sentence:{start:0,end:17},word:{start:0,end:6}};
+  f.plugin.getCurrentReadingHighlight=()=>h;
+  f.controller.update();
+  assert.deepEqual(layer('word'),['Second']);
+  assert.deepEqual(layer('sentence'),['Second paragraph.']);
+  h.word={start:7,end:16};f.controller.updateWord(h);
+  assert.deepEqual(layer('word'),['paragraph']);
+  assert.equal(f.element.classList.contains('note-reader-note-segment'),false);
+  f.setSectionText('Edited');f.controller.update();
+  assert.equal(win.CSS.highlights.size,0);
+  f.controller.dispose();
+});
+
+test('Mandarin citation labels and natural bracket pauses do not invalidate the rest of a Markdown block',t=>{
+  const {sanitizeTextForSpeech}=require('@laginae/note-reader-core/text-cleaning');
+  const clean=value=>sanitizeTextForSpeech(value,{academicCitations:true,proseBrackets:'natural',readingProfile:'everyday'});
+  const raw='城市公园（东门）开放时间见指南[7]，PDF 版请在阅读区领取[2]。下周还有新的活动[3]。';
+  const spoken=clean(raw), boundary=spoken.indexOf('下周');
+  const f=fixture({text:raw,clean,chunks:[spoken],lineStart:0,lineEnd:0,html:'<p>'+raw+'</p>'});
+  t.after(()=>{ f.controller.dispose(); f.dom.window.close(); });
+  const win=f.dom.window;
+  win.CSS.highlights=new Map();win.Highlight=class extends Set {};
+  const h={index:0,sentence:{start:0,end:boundary}};
+  f.plugin.getCurrentReadingHighlight=()=>h;
+  f.plugin.settings.readingHighlight='dual';
+  f.plugin.activeSession.audioParts={0:[spoken.slice(0,boundary),spoken.slice(boundary)]};
+  f.controller.update();
+  const check=(word,visible=true)=>{
+    const start=spoken.indexOf(word,h.sentence.start);
+    assert.ok(start>=0);
+    h.word={start,end:start+word.length};
+    f.controller.updateWord(h);
+    const mark=f.editor.decorations.find(d=>d.class==='note-reader-current-word');
+    assert.equal(!!mark,visible);
+    if (visible) assert.equal(raw.slice(mark.from,mark.to),word);
+    assert.deepEqual(Array.from(win.CSS.highlights.get('cozycat-word')||[],String),visible?[word]:[]);
+  };
+  check('东门');check('文献',false);check('阅读区');
+  f.plugin.activeSession.currentPartIndex=1;
+  h.sentence={start:boundary,end:spoken.length};check('活动');
+  h.word=null;f.controller.updateWord(h);
+  assert.ok(f.editor.decorations.some(r=>r.class==='note-reader-note-sentence'));
+  assert.equal(f.element.textContent,raw);
+});
+
+test('projected Markdown offsets distinguish repeated sentences and reject unverifiable changes',()=>{
+  const {alignMarkdownSentence}=require('./markdown-cues');
+  const raw='参观指南[4]。参观指南[4]。', text='参观指南文献4。参观指南文献4。';
+  const block={from:30,text:raw,speech:text};
+  const start=text.lastIndexOf('参观');
+  const aligned=alignMarkdownSentence(text,{start,end:text.length},block,0);
+  assert.equal(aligned.wordRange({start,end:start+2}).from,30+raw.lastIndexOf('参观'));
+  for(const bad of [raw.replace('[4]','[5]'),raw.replace('指南','介绍'),'%%注释%%'+raw,'<!-- hidden -->'+raw,'$x$'+raw]){
+    assert.equal(alignMarkdownSentence(text,{start,end:text.length},{...block,text:bad},0),null);
+  }
+});
+
 test('original editor and reading pane mark the correct block without changing selection or content', () => {
   const { element, editor, editorView, selection, controller } = fixture();
   controller.update();

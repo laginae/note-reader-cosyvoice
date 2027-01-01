@@ -28,6 +28,9 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
 var require_pt = __commonJS({
   "src/locales/pt.json"(exports2, module2) {
     module2.exports = {
+      "Local MiMo word alignment (experimental)": "Sincronização local de palavras do MiMo (experimental)",
+      "Requires CozyAlign and a word highlight mode. Aligns supported Chinese or English clips locally after playback starts. MiMo synthesis remains online. No extra speech requests.": "Requer CozyAlign e destaque por palavras. Alinhamento local de chinês ou inglês após o início da reprodução. MiMo continua online, sem solicitações extras de voz.",
+      "Local alignment unavailable. Check the helper installation. Passage highlighting remains active.": "Sincronização local indisponível. Verifique a instalação. O trecho continua destacado.",
       "Configuration incomplete. Check the authorization, required fields and API secret.": "Configuração incompleta. Verifique a permissão, os campos obrigatórios e a chave da API.",
       "Allow online processing for this configuration before testing.": "Permita o processamento online deste perfil antes do teste.",
       "Check the selected API secret and its validity.": "Verifique se a chave da API selecionada é válida.",
@@ -491,7 +494,9 @@ var require_pt = __commonJS({
       "Choose where exported audio is saved. Confirmation shows the scope and planned vault path. Web pages have no source folder; Same folder as the note saves web audio at the vault root.": "Escolha onde salvar o áudio exportado. A confirmação mostra o que será exportado e o caminho previsto no cofre. As páginas da web não têm pasta de origem. Com “Mesma pasta da nota”, o áudio dessas páginas é salvo na raiz do cofre.",
       "Show the toolbar for the active note, PDF, HTML file or web page. Use the sidebar when a toolbar is unavailable.": "Exiba a barra de ferramentas da nota, do PDF, do arquivo HTML ou da página da web em uso. Se a barra de ferramentas não estiver disponível, use a barra lateral.",
       "Off by default. Add a thin side marker for a more visible reading position in notes.": "Desativado por padrão. Uma linha fina na margem facilita localizar a posição de leitura nas notas.",
-      "Subtle marks in original notes, Focus reading and rendered PDF text layers. Editor sentence marks require verified Windows timing and exact source text. PDF marks require a reliable text match; scanned pages and uncertain formulas/layouts are left unmarked. No extra API requests.": "Realce discreto nas notas originais, na “Leitura focada” e nas camadas de texto renderizadas dos PDFs. Para realçar frases no editor, é preciso ter marcações de tempo verificadas do Windows e correspondência exata com o texto original. Nos PDFs, só são realçadas correspondências confiáveis. Páginas digitalizadas e trechos com fórmulas ou diagramação ambíguas ficam sem realce. Não há solicitações adicionais à API.",
+      "Current word": "Palavra atual",
+      "Sentence + current word": "Frase e palavra atual",
+      "Word modes: Windows voices, compatible Edge TTS, Azure and selected OpenRouter models. If timings or text do not match, keep sentence or passage marks. No additional synthesis.": "Modo por palavras: vozes do Windows, Edge TTS compatível, Azure e alguns modelos do OpenRouter. Se o tempo ou o texto não corresponder, destaca-se a frase ou o trecho sem nova síntese.",
       "Mark uniquely matched current segments using the highlight color and strength. No text changes or extra API requests. Repeated text, dynamic pages and unsupported embedded content may remain unmarked. Requires reading text highlight to be enabled.": "Realça o trecho atual com a cor e a intensidade escolhidas somente se houver uma única correspondência. Não altera o texto nem faz solicitações adicionais à API. Textos repetidos, páginas dinâmicas e conteúdo incorporado não compatível podem ficar sem realce. É preciso ativar o realce do texto lido.",
       "Off by default. On segment changes, scroll an off-screen highlight into view without moving keyboard focus.": "Desativado por padrão. Ao mudar de trecho, rola o texto até o realce se ele estiver fora da tela, sem mudar o foco do teclado.",
       "Off by default. Scroll only after a reliable match, without changing zoom. Manual browsing pauses following; use Auto-follow in playback controls to resume. Requires text highlighting.": "Desativado por padrão. A rolagem só ocorre quando há uma correspondência confiável, sem alterar o zoom. A navegação manual pausa o acompanhamento. Para retomá-lo, selecione “Acompanhamento automático” nos controles de reprodução. É preciso ativar o realce do texto.",
@@ -821,6 +826,9 @@ var require_pt = __commonJS({
 var require_common = __commonJS({
   "src/locales/common.json"(exports2, module2) {
     module2.exports = {
+      "Local MiMo word alignment (experimental)": ["Lokale MiMo-Wortsynchronisation (experimentell)", "Synchronisation locale des mots MiMo (expérimental)", "Локальная синхронизация слов MiMo (экспериментально)", "MiMo 로컬 단어 동기화(실험적)", "MiMo のローカル単語同期（試験機能）", "Sincronización local de palabras de MiMo (experimental)", "Sincronizzazione locale delle parole MiMo (sperimentale)"],
+      "Requires CozyAlign and a word highlight mode. Aligns supported Chinese or English clips locally after playback starts. MiMo synthesis remains online. No extra speech requests.": ["Erfordert CozyAlign und Wortmarkierung. Chinesische oder englische Clips werden nach dem Wiedergabestart lokal synchronisiert. MiMo bleibt online. Keine zusätzlichen Sprachanfragen.", "Nécessite CozyAlign et le surlignage des mots. Alignement local en chinois ou en anglais après le début de la lecture. MiMo reste en ligne, sans requête vocale supplémentaire.", "Нужны CozyAlign и выделение слов. Китайские и английские фрагменты синхронизируются локально после начала воспроизведения. Синтез MiMo остаётся сетевым, без дополнительных запросов.", "CozyAlign과 단어 강조 모드가 필요합니다. 재생이 시작되면 중국어 또는 영어 구간을 기기에서 동기화합니다. MiMo 합성은 온라인이며 추가 요청은 없습니다.", "CozyAlign と単語の強調が必要です。再生開始後、中国語または英語の音声を端末で同期します。MiMo の合成はオンラインのままで、追加の合成は行いません。", "Requiere CozyAlign y resaltado por palabras. Alineación local de chino o inglés al iniciar la reproducción. MiMo sigue en línea, sin solicitudes de voz adicionales.", "Richiede CozyAlign e la modalità parola. Allineamento locale di cinese o inglese dopo l’avvio. MiMo rimane online, senza richieste vocali aggiuntive."],
+      "Local alignment unavailable. Check the helper installation. Passage highlighting remains active.": ["Lokale Synchronisation nicht verfügbar. Installation prüfen. Die Abschnittsmarkierung bleibt aktiv.", "Alignement local indisponible. Vérifiez l’installation. Le passage reste surligné.", "Локальная синхронизация недоступна. Проверьте установку. Сохранено выделение отрывка.", "로컬 동기화를 사용할 수 없습니다. 설치를 확인하세요. 단락 강조를 유지합니다.", "ローカル同期を利用できません。インストールを確認してください。段落の強調を続けます。", "Sincronización local no disponible. Comprueba la instalación. Se mantiene el resaltado del pasaje.", "Sincronizzazione locale non disponibile. Controlla l’installazione. Il brano resta evidenziato."],
       "Configuration incomplete. Check the authorization, required fields and API secret.": ["Einrichtung unvollständig. Zustimmung, Pflichtfelder und API-Schlüssel prüfen.", "Configuration incomplète. Vérifiez l’autorisation, les champs requis et le secret API.", "Настройка не завершена. Проверьте разрешение, обязательные поля и ключ API.", "설정이 미완료입니다. 권한, 필수 항목, API 키를 확인하세요.", "設定が不完全です。許可、必須項目、API キーを確認してください。", "Configuración incompleta. Revisa el permiso, los campos obligatorios y la clave de API.", "Configurazione incompleta. Verifica autorizzazione, campi obbligatori e chiave API."],
       "Allow online processing for this configuration before testing.": ["Vor dem Test die Onlineverarbeitung für dieses Profil erlauben.", "Autorisez le traitement en ligne pour ce profil avant le test.", "Перед тестом разрешите обработку онлайн для этого профиля.", "테스트 전에 이 설정의 온라인 처리를 허용하세요.", "テストする前にこの設定のオンライン処理を許可してください。", "Permite el procesamiento en línea de este perfil antes de probar.", "Autorizza l’elaborazione online per questo profilo prima della prova."],
       "Check the selected API secret and its validity.": ["Ausgewählten API-Schlüssel und Gültigkeit prüfen.", "Vérifiez le secret API choisi et sa validité.", "Проверьте выбранный ключ API и его срок действия.", "선택한 API 키가 유효한지 확인하세요.", "選択した API キーが有効か確認してください。", "Comprueba que la clave de API elegida sea válida.", "Verifica la validità della chiave API selezionata."],
@@ -1284,7 +1292,9 @@ var require_common = __commonJS({
       "Choose where exported audio is saved. Confirmation shows the scope and planned vault path. Web pages have no source folder; Same folder as the note saves web audio at the vault root.": ["Wählen Sie den Speicherort für exportierte Audiodateien. Die Bestätigung zeigt den Exportumfang und den vorgesehenen Pfad im Vault. Webseiten haben keinen Quellordner. Bei „Im Ordner der Notiz“ werden Audiodateien von Webseiten daher im Stammverzeichnis des Vaults gespeichert.", "Choisissez où enregistrer les fichiers audio exportés. La confirmation indique le contenu à exporter et le chemin prévu dans le coffre. Les pages web n’ont pas de dossier source. Avec « Même dossier que la note », leur audio est enregistré à la racine du coffre.", "Выберите, куда сохранять аудио при экспорте. При подтверждении вы увидите, что будет экспортировано и по какому пути в хранилище. У веб-страниц нет исходной папки, поэтому при выборе «Папка заметки» их аудио сохраняется в корне хранилища.", "내보낸 오디오를 저장할 위치를 선택하세요. 확인 화면에 내보낼 범위와 보관함 내 저장 예정 경로가 표시됩니다. 웹 페이지에는 원본 폴더가 없으므로 ‘노트와 같은 폴더’를 선택하면 웹 페이지의 오디오가 보관함 최상위에 저장됩니다.", "書き出した音声の保存先を選びます。確認画面に書き出し範囲と保管庫内の保存予定パスが表示されます。ウェブページには元のフォルダがないため、「ノートと同じフォルダ」を選ぶとウェブページの音声は保管庫の直下に保存されます。", "Elige dónde guardar el audio exportado. La confirmación muestra qué se exportará y la ruta prevista en la bóveda. Las páginas web no tienen carpeta de origen. Con «Carpeta de la nota», su audio se guarda en la raíz de la bóveda.", "Scegli dove salvare l’audio esportato. La conferma mostra cosa verrà esportato e il percorso previsto nel vault. Le pagine web non hanno una cartella di origine. Con «Cartella della nota», il loro audio viene salvato nella radice del vault."],
       "Show the toolbar for the active note, PDF, HTML file or web page. Use the sidebar when a toolbar is unavailable.": ["Zeigt die Symbolleiste für die aktive Notiz, PDF-Datei, HTML-Datei oder Webseite an. Wenn keine Symbolleiste verfügbar ist, verwenden Sie die Seitenleiste.", "Affichez la barre d’outils de la note, du PDF, du fichier HTML ou de la page web en cours. Si elle n’est pas disponible, utilisez la barre latérale.", "Показать панель инструментов для текущей заметки, PDF-документа, HTML-файла или веб-страницы. Если панель инструментов недоступна, используйте боковую панель.", "현재 활성화된 노트, PDF, HTML 파일 또는 웹 페이지에 도구 모음을 표시합니다. 도구 모음을 사용할 수 없으면 사이드바를 사용하세요.", "現在アクティブなノート、PDF、HTML ファイル、またはウェブページのツールバーを表示します。ツールバーが使えない場合はサイドバーを使用してください。", "Muestra la barra de herramientas de la nota, el PDF, el archivo HTML o la página web en uso. Si no está disponible, usa la barra lateral.", "Mostra la barra degli strumenti per la nota, il PDF, il file HTML o la pagina web in uso. Se la barra degli strumenti non è disponibile, usa la barra laterale."],
       "Off by default. Add a thin side marker for a more visible reading position in notes.": ["Standardmäßig aus. Eine dünne Linie am Rand macht die aktuelle Leseposition in Notizen besser sichtbar.", "Désactivé par défaut. Un fin trait en marge permet de mieux repérer la position de lecture dans les notes.", "По умолчанию отключено. Тонкая линия на полях помогает заметить текущее место чтения в заметках.", "기본적으로 꺼져 있습니다. 노트 여백에 가는 선을 표시해 현재 읽는 위치를 더 쉽게 찾을 수 있습니다.", "既定ではオフです。ノートの余白に細い線を表示し、読み上げ中の位置を見つけやすくします。", "Desactivado de forma predeterminada. Una línea fina en el margen facilita localizar la posición de lectura en las notas.", "Disattivato per impostazione predefinita. Una linea sottile a margine rende più visibile la posizione di lettura nelle note."],
-      "Subtle marks in original notes, Focus reading and rendered PDF text layers. Editor sentence marks require verified Windows timing and exact source text. PDF marks require a reliable text match; scanned pages and uncertain formulas/layouts are left unmarked. No extra API requests.": ["Dezente Hervorhebungen in Originalnotizen, im Modus „Fokussiertes Lesen“ und in gerenderten PDF-Textebenen. Im Editor werden Sätze nur bei verifizierten Windows-Zeitmarken und exakter Übereinstimmung mit dem Quelltext markiert. In PDFs wird nur zuverlässig zugeordneter Text markiert. Gescannte Seiten und Stellen mit unklaren Formeln oder unklarem Layout bleiben unmarkiert. Keine zusätzlichen API-Anfragen.", "Surlignage discret dans les notes d’origine, en mode « Lecture concentrée » et sur les calques de texte affichés des PDF. Dans l’éditeur, le surlignage des phrases exige des repères temporels Windows vérifiés et une correspondance exacte avec le texte source. Dans les PDF, seules les correspondances fiables sont surlignées. Les pages numérisées et les passages dont les formules ou la mise en page sont ambiguës restent sans surlignage. Aucun appel API supplémentaire.", "Ненавязчивая подсветка в исходных заметках, в режиме «Сосредоточенное чтение» и в отображаемом текстовом слое PDF. Для подсветки предложений в редакторе нужны проверенные метки времени от Windows и точное совпадение с исходным текстом. В PDF подсвечивается только надёжно сопоставленный текст. Страницы-сканы и фрагменты с неоднозначными формулами или вёрсткой не подсвечиваются. Дополнительных запросов к API нет.", "원본 노트, ‘집중 읽기’ 화면, 렌더링된 PDF 텍스트 레이어에 은은하게 강조 표시합니다. 편집기에서 문장을 강조하려면 Windows의 타이밍 정보가 검증되고 원문이 정확히 일치해야 합니다. PDF에서는 텍스트가 확실히 일치할 때만 강조합니다. 스캔한 페이지와 수식이나 레이아웃이 불분명한 부분은 표시하지 않습니다. 추가 API 요청은 없습니다.", "元のノート、「集中読み上げ」画面、描画済みの PDF テキストレイヤーに控えめなハイライトを表示します。エディタで文ごとに強調するには、Windows のタイミング情報が検証済みで、原文と完全に一致する必要があります。PDF ではテキストの対応が確かな箇所のみを強調し、スキャンしたページや数式・レイアウトの判別が難しい箇所は除きます。追加の API リクエストはありません。", "Resaltado discreto en las notas originales, en «Lectura enfocada» y en las capas de texto renderizadas de los PDF. Para resaltar frases en el editor se necesitan marcas de tiempo de Windows verificadas y una coincidencia exacta con el texto original. En los PDF solo se resaltan coincidencias fiables. Se excluyen las páginas escaneadas y los pasajes con fórmulas o disposición del texto difíciles de identificar. No se hacen solicitudes adicionales a la API.", "Evidenziazione discreta nelle note originali, in «Lettura concentrata» e nei livelli di testo visualizzati dei PDF. Per evidenziare le frasi nell’editor servono riferimenti temporali di Windows verificati e una corrispondenza esatta con il testo originale. Nei PDF si evidenziano solo le corrispondenze affidabili. Restano escluse le pagine scansionate e le parti con formule o impaginazione ambigue. Nessuna richiesta API aggiuntiva."],
+      "Current word": ["Aktuelles Wort", "Mot actuel", "Текущее слово", "현재 단어", "現在の単語", "Palabra actual", "Parola corrente"],
+      "Sentence + current word": ["Satz + aktuelles Wort", "Phrase et mot actuel", "Предложение и текущее слово", "문장과 현재 단어", "文と現在の単語", "Frase y palabra actual", "Frase e parola corrente"],
+      "Word modes: Windows voices, compatible Edge TTS, Azure and selected OpenRouter models. If timings or text do not match, keep sentence or passage marks. No additional synthesis.": ["Wortmodus: Windows-Stimmen, kompatibles Edge TTS, Azure und ausgewählte OpenRouter-Modelle. Bei unsicherer Zuordnung bleibt die Satz- oder Abschnittsmarkierung. Keine zusätzliche Synthese.", "Suivi mot à mot : voix Windows, Edge TTS compatible, Azure et certains modèles OpenRouter. Sinon, la phrase ou le passage reste surligné, sans synthèse supplémentaire.", "По словам: голоса Windows, совместимые версии Edge TTS, Azure и некоторые модели OpenRouter. При несовпадении выделяется предложение или отрывок. Повторный синтез не нужен.", "단어 모드: Windows 음성, 호환 Edge TTS, Azure 및 일부 OpenRouter 모델. 위치가 불확실하면 추가 합성 없이 문장이나 단락을 표시합니다.", "単語モードは Windows 音声、対応する Edge TTS、Azure、一部の OpenRouter モデルで利用できます。対応が不確かな場合は再合成せず、文または段落を強調します。", "Modo por palabras: voces de Windows, Edge TTS compatible, Azure y algunos modelos de OpenRouter. Si los tiempos no coinciden, se resalta la frase o el pasaje sin repetir la síntesis.", "Modalità parola: voci Windows, Edge TTS compatibile, Azure e alcuni modelli OpenRouter. Se la sincronizzazione è incerta, si evidenzia la frase o il brano senza ripetere la sintesi."],
       "Mark uniquely matched current segments using the highlight color and strength. No text changes or extra API requests. Repeated text, dynamic pages and unsupported embedded content may remain unmarked. Requires reading text highlight to be enabled.": ["Aktuelle Abschnitte werden nur bei eindeutiger Übereinstimmung in der gewählten Farbe und Stärke hervorgehoben. Der Text bleibt unverändert. Keine zusätzlichen API-Anfragen. Wiederholte Textstellen, dynamische Seiten und nicht unterstützte eingebettete Inhalte bleiben unter Umständen unmarkiert. „Lesetext hervorheben“ muss aktiviert sein.", "Surligne le segment en cours avec la couleur et l’intensité choisies si une seule correspondance est trouvée. Aucune modification du texte ni aucun appel API supplémentaire. Les passages répétés, les pages dynamiques et les contenus intégrés non pris en charge peuvent rester sans surlignage. Nécessite l’activation de « Surlignage du texte lu ».", "Текущий фрагмент подсвечивается выбранным цветом и с заданной интенсивностью, только если найдено единственное совпадение. Текст не меняется, дополнительных запросов к API нет. Повторяющийся текст, динамические страницы и неподдерживаемые встроенные материалы могут остаться без подсветки. Необходимо включить опцию «Подсветка читаемого текста».", "현재 읽는 구간과 일치하는 곳이 하나뿐일 때 설정한 색상과 강도로 강조합니다. 텍스트를 변경하거나 API를 추가로 호출하지 않습니다. 반복되는 텍스트, 동적 페이지, 지원되지 않는 삽입 콘텐츠는 강조되지 않을 수 있습니다. ‘읽는 텍스트 강조’를 켜야 합니다.", "読み上げ中の区間に一致する箇所が 1 つだけの場合に、設定した色と濃さで強調します。テキストの変更や追加の API リクエストはありません。繰り返し現れる文章、動的なページ、未対応の埋め込みコンテンツは強調されない場合があります。「読み上げ中のテキストを強調」をオンにしてください。", "Resalta el segmento actual con el color y la intensidad elegidos solo si hay una única coincidencia. No modifica el texto ni hace solicitudes adicionales a la API. El texto repetido, las páginas dinámicas y el contenido incrustado no compatible pueden quedar sin resaltar. Requiere activar «Resaltar texto leído».", "Evidenzia il segmento corrente con il colore e l’intensità scelti solo se trova un’unica corrispondenza. Non modifica il testo né invia richieste API aggiuntive. I passaggi ripetuti, le pagine dinamiche e i contenuti incorporati non supportati potrebbero non essere evidenziati. Richiede l’attivazione di «Evidenzia testo letto»."],
       "Off by default. On segment changes, scroll an off-screen highlight into view without moving keyboard focus.": ["Standardmäßig aus. Beim Wechsel des Abschnitts wird die Hervorhebung bei Bedarf in den sichtbaren Bereich gescrollt. Der Tastaturfokus bleibt unverändert.", "Désactivé par défaut. Au changement de segment, fait défiler le texte si le surlignage est hors écran, sans déplacer le focus du clavier.", "По умолчанию отключено. При смене фрагмента текст прокручивается, если подсветка за пределами экрана. Фокус клавиатуры не меняется.", "기본적으로 꺼져 있습니다. 읽는 구간이 바뀔 때 강조 표시가 화면 밖에 있으면 키보드 포커스를 옮기지 않고 해당 위치로 스크롤합니다.", "既定ではオフです。読み上げ区間が切り替わったとき、ハイライトが画面外にあれば、キーボードフォーカスを移さずにその位置までスクロールします。", "Desactivado de forma predeterminada. Al cambiar de segmento, desplaza el texto para mostrar el resaltado si está fuera de la vista, sin mover el foco del teclado.", "Disattivato per impostazione predefinita. Al cambio di segmento, scorre fino all’evidenziazione se è fuori dall’area visibile, senza spostare il focus della tastiera."],
       "Off by default. Scroll only after a reliable match, without changing zoom. Manual browsing pauses following; use Auto-follow in playback controls to resume. Requires text highlighting.": ["Standardmäßig aus. Nur bei zuverlässiger Übereinstimmung wird gescrollt. Die Zoomstufe bleibt gleich. Manuelles Navigieren pausiert das automatische Folgen. Zum Fortsetzen in der Wiedergabesteuerung „Automatisches Folgen“ wählen. Die Texthervorhebung muss aktiviert sein.", "Désactivé par défaut. Le défilement ne se déclenche qu’en cas de correspondance fiable, sans modifier le zoom. La navigation manuelle suspend le suivi. Pour le reprendre, choisissez « Suivi automatique » dans les commandes de lecture. Le surlignage du texte doit être activé.", "По умолчанию отключено. Текст прокручивается только при надёжном совпадении, без изменения масштаба. Ручная навигация приостанавливает автопрокрутку. Чтобы возобновить её, выберите «Автопрокрутка» на панели воспроизведения. Подсветка текста должна быть включена.", "기본적으로 꺼져 있습니다. 텍스트가 확실히 일치할 때만 확대·축소 비율을 유지한 채 스크롤합니다. 직접 탐색하면 자동 스크롤이 일시 중지됩니다. 재생 컨트롤에서 ‘자동 스크롤’을 선택하면 다시 시작됩니다. 텍스트 강조가 켜져 있어야 합니다.", "既定ではオフです。テキストの一致が確かな場合のみ、表示倍率を変えずにスクロールします。手動で移動すると追従が一時停止します。再生コントロールの「自動追従」で再開できます。テキストのハイライトをオンにする必要があります。", "Desactivado de forma predeterminada. Solo se desplaza si hay una coincidencia fiable, sin cambiar el zoom. La navegación manual pausa el seguimiento. Para reanudarlo, selecciona «Seguimiento automático» en los controles de reproducción. Requiere activar el resaltado de texto.", "Disattivato per impostazione predefinita. Scorre solo in caso di corrispondenza affidabile, senza cambiare lo zoom. La navigazione manuale sospende lo scorrimento automatico. Per riprenderlo, scegli «Scorrimento automatico» nei controlli di riproduzione. L’evidenziazione del testo deve essere attiva."],
@@ -2008,6 +2018,499 @@ var require_synthesis_key = __commonJS({
   }
 });
 
+// node_modules/@laginae/note-reader-core/src/semantic-chunker.js
+var require_semantic_chunker = __commonJS({
+  "node_modules/@laginae/note-reader-core/src/semantic-chunker.js"(exports2, module2) {
+    "use strict";
+    var DEFAULT_CHUNK_LIMITS2 = [40, 80, 120, 160, 280, 320];
+    var segmenter;
+    function sentenceRanges(input) {
+      const text = String(input || "");
+      if (!text.trim()) return [];
+      const parts = typeof Intl !== "undefined" && typeof Intl.Segmenter === "function" ? (segmenter || (segmenter = new Intl.Segmenter(void 0, { granularity: "sentence" }))).segment(text) : Array.from(
+        text.matchAll(/[\s\S]+?(?:[。！？!?]+["'\u2019\u201d\u300d\u300f\uff09]*\s*|\.(?!\d)["'\u2019\u201d]*(?=\s|$)\s*|\n+|$)/g),
+        (m) => ({ index: m.index, segment: m[0] })
+      );
+      const result = [];
+      let start = 0;
+      for (const part of parts) {
+        const end = part.index + part.segment.length;
+        const last = text.slice(Math.max(start, end - 80), end).trim();
+        const next = text.slice(end, end + 64).trimStart();
+        if (next && (!last || /\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|e\.g|i\.e)\.$/i.test(last) || /\b(?:Fig|Figs|Eq|Eqs|Sec|Vol|No|Tab|Ref|Refs)\.$/i.test(last) && /^[(\[]?\d/.test(next) || /^(?:[A-Z]\.\s*){1,4}$/.test(last) && /^(?:[A-Z]\.|[A-Z][a-z]+\b)/.test(next) || /\b(?:[A-Za-z]\.){2,}$/.test(last) && /^[a-z]/.test(next))) continue;
+        if (text.slice(start, end).trim()) result.push({ start, end });
+        start = end;
+      }
+      return result;
+    }
+    function openingSentenceCut(text, threshold) {
+      for (const range of sentenceRanges(text)) {
+        const sentence = text.slice(range.start, range.end).trimEnd();
+        const end = range.start + sentence.length;
+        if (/[。！？!?.]["'\u2019\u201d\u3009-\u3011\u3015\uff09]*$/.test(sentence) && Array.from(text.slice(0, end).replace(/\s/g, "")).length >= threshold) return end;
+      }
+      return text.length;
+    }
+    function splitOpeningAudioParts(text, rapid = false) {
+      let remaining = normalizeChunkText(text);
+      const parts = [];
+      const firstEnd = rapid ? openingSentenceCut(remaining, 1) : 0;
+      const firstSentence = remaining.slice(0, firstEnd).trim();
+      const firstLength = Array.from(firstSentence.replace(/\s/g, "")).length;
+      const hasWords = /\p{L}/u.test(firstSentence) && !/^[IVXLCDM]+[.)]$/i.test(firstSentence);
+      const firstThreshold = rapid && hasWords && firstLength >= 5 && firstLength < 20 ? firstLength : 20;
+      for (const threshold of [firstThreshold, 40]) {
+        if (!remaining) break;
+        const cut = openingSentenceCut(remaining, threshold);
+        parts.push(remaining.slice(0, cut).trim());
+        remaining = remaining.slice(cut).trim();
+      }
+      if (remaining) parts.push(remaining);
+      return parts;
+    }
+    function parseChunkLimits2(value, fallback = DEFAULT_CHUNK_LIMITS2) {
+      const list = Array.isArray(value) ? value : String(value || "").split(",").map((item) => item.trim());
+      const limits = list.map((item) => Math.floor(Number(item))).filter((item) => Number.isFinite(item) && item > 0);
+      const fallbackLimits = Array.isArray(fallback) ? fallback.filter((item) => Number.isFinite(item) && item > 0) : [];
+      return limits.length ? limits : fallbackLimits.length ? fallbackLimits.slice() : DEFAULT_CHUNK_LIMITS2.slice();
+    }
+    function normalizeChunkText(text) {
+      return String(text || "").replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    }
+    function findLastBoundary(search, pattern, limit) {
+      let match;
+      let best = -1;
+      pattern.lastIndex = 0;
+      while ((match = pattern.exec(search)) !== null) {
+        const end = match.index + match[0].length;
+        if (end > 0 && end <= limit) {
+          best = end;
+        }
+        if (match[0].length === 0) {
+          pattern.lastIndex += 1;
+        }
+      }
+      return best;
+    }
+    function chooseChunkCut(text, limit) {
+      const safeLimit = Math.max(1, Math.floor(Number(limit) || 1));
+      const search = String(text || "").slice(0, safeLimit + 1);
+      const minUsefulCut = Math.max(1, Math.floor(safeLimit * 0.35));
+      const boundaries = [
+        /\n{2,}/g,
+        /\n/g,
+        /[。！？!?](?:["'\u2019\u201d\u3009-\u3011\u3015\uff09])?\s*/g,
+        /\.(?!\d)(?:["'\u2019\u201d])?\s+/g,
+        /[，,；;：:]\s*/g,
+        /\s+/g
+      ];
+      for (const pattern of boundaries) {
+        const cut = findLastBoundary(search, pattern, safeLimit);
+        if (cut >= minUsefulCut) {
+          return cut;
+        }
+      }
+      if (/[\uD800-\uDBFF]/.test(search[safeLimit - 1]) && /[\uDC00-\uDFFF]/.test(search[safeLimit]))
+        return safeLimit === 1 ? 2 : safeLimit - 1;
+      return safeLimit;
+    }
+    function splitTextForSpeechChunks2(text, maxLengths = DEFAULT_CHUNK_LIMITS2) {
+      const limits = parseChunkLimits2(maxLengths);
+      let remaining = normalizeChunkText(text);
+      const chunks = [];
+      while (remaining) {
+        const limit = limits[Math.min(chunks.length, limits.length - 1)];
+        if (remaining.length <= limit) {
+          chunks.push(remaining);
+          break;
+        }
+        const cut = chooseChunkCut(remaining, limit);
+        const chunk = remaining.slice(0, cut).trim();
+        remaining = remaining.slice(cut).trim();
+        if (chunk) {
+          chunks.push(chunk);
+        }
+      }
+      return chunks;
+    }
+    function createIncrementalSpeechChunker2(maxLengths = DEFAULT_CHUNK_LIMITS2, options = {}) {
+      const limits = parseChunkLimits2(maxLengths);
+      const detailed = options && options.detailed === true;
+      let buffer = "";
+      let chunkCount = 0;
+      let spans = [];
+      const appendSpan = (length, metadata) => {
+        if (length <= 0) {
+          return;
+        }
+        const previous = spans[spans.length - 1];
+        if (previous && previous.metadata === metadata) {
+          previous.length += length;
+        } else {
+          spans.push({ length, metadata });
+        }
+      };
+      const consumeSpans = (count) => {
+        let remaining = count;
+        while (remaining > 0 && spans.length) {
+          if (remaining >= spans[0].length) {
+            remaining -= spans[0].length;
+            spans.shift();
+          } else {
+            spans[0].length -= remaining;
+            remaining = 0;
+          }
+        }
+      };
+      const consumeBuffer = (count) => {
+        let next = buffer.slice(count);
+        const leadingWhitespace = /^\s*/.exec(next)[0].length;
+        consumeSpans(count + leadingWhitespace);
+        buffer = next.slice(leadingWhitespace);
+      };
+      const firstMetadata = () => {
+        const span = spans.find((entry) => entry.metadata !== null && typeof entry.metadata !== "undefined");
+        return span ? span.metadata : null;
+      };
+      const formatChunk = (text) => detailed ? { metadata: firstMetadata(), text } : text;
+      const takeReadyChunks = (flush) => {
+        const chunks = [];
+        while (buffer) {
+          const limit = limits[Math.min(chunkCount, limits.length - 1)];
+          if (buffer.length <= limit) {
+            if (flush) {
+              const chunk2 = buffer.trim();
+              if (chunk2) {
+                chunks.push(formatChunk(chunk2));
+                chunkCount += 1;
+              }
+              buffer = "";
+              spans = [];
+            }
+            break;
+          }
+          const cut = chooseChunkCut(buffer, limit);
+          const chunk = buffer.slice(0, cut).trim();
+          if (chunk) {
+            chunks.push(formatChunk(chunk));
+            chunkCount += 1;
+          }
+          consumeBuffer(cut);
+        }
+        return chunks;
+      };
+      return {
+        push(text, metadata = null) {
+          const normalized = normalizeChunkText(text);
+          if (normalized) {
+            if (buffer) {
+              buffer += "\n\n";
+              appendSpan(2, null);
+            }
+            buffer += normalized;
+            appendSpan(normalized.length, metadata);
+          }
+          return takeReadyChunks(false);
+        },
+        finish() {
+          return takeReadyChunks(true);
+        }
+      };
+    }
+    module2.exports = {
+      DEFAULT_CHUNK_LIMITS: DEFAULT_CHUNK_LIMITS2,
+      sentenceRanges,
+      chooseChunkCut,
+      createIncrementalSpeechChunker: createIncrementalSpeechChunker2,
+      normalizeChunkText,
+      parseChunkLimits: parseChunkLimits2,
+      splitTextForSpeechChunks: splitTextForSpeechChunks2,
+      splitOpeningAudioParts
+    };
+  }
+});
+
+// node_modules/@laginae/note-reader-core/src/word-sync.js
+var require_word_sync = __commonJS({
+  "node_modules/@laginae/note-reader-core/src/word-sync.js"(exports2, module2) {
+    "use strict";
+    var { sentenceRanges } = require_semantic_chunker();
+    var wantsWords2 = (mode) => mode === "word" || mode === "dual";
+    var compact2 = (text) => text.replace(/\s/g, "");
+    var lexical = /[\p{L}\p{N}]/u;
+    var segmenter;
+    function speechOffsets(source, spoken) {
+      const offsets = [0];
+      let i = 0;
+      for (let j = 0; j < spoken.length; j++) {
+        const char = spoken[j];
+        if (source[i] === char) i++;
+        else if (!/[.;。；\n]/.test(char)) return null;
+        offsets.push(i);
+      }
+      return i === source.length ? offsets : null;
+    }
+    function wordProjector(source, spoken) {
+      const offsets = speechOffsets(source, spoken);
+      if (!offsets) return null;
+      let tokens;
+      function tokenAt(at) {
+        if (!tokens) {
+          tokens = /* @__PURE__ */ new Map();
+          if (typeof Intl !== "undefined" && Intl.Segmenter) {
+            segmenter || (segmenter = new Intl.Segmenter("zh", { granularity: "word" }));
+            for (const t of segmenter.segment(source)) {
+              if (!t.isWordLike) continue;
+              const range = { start: t.index, end: t.index + t.segment.length };
+              for (let i = range.start; i < range.end; i++) tokens.set(i, range);
+            }
+          }
+        }
+        return tokens.get(at);
+      }
+      return (index, length) => {
+        if (!Number.isInteger(index) || index < 0 || index >= spoken.length) return null;
+        const start = offsets[index];
+        if (length == null || length === 0) {
+          const t = tokenAt(start);
+          return offsets[index + 1] > start && t?.start === start ? t : null;
+        }
+        if (!Number.isInteger(length) || length < 0 || index + length > spoken.length) return null;
+        let end = offsets[index + length];
+        while (end > start && /\s/.test(source[end - 1])) end--;
+        const part = source.slice(start, end);
+        if (!lexical.test(part) || /\s/u.test(part) || /[\uD800-\uDFFF]/u.test(part)) return null;
+        if (/^\p{Script=Han}+$/u.test(part)) {
+          const token = tokenAt(start);
+          if (token && end <= token.end) return token;
+        }
+        return { start, end };
+      };
+    }
+    function buildWordCues2(text, spoken, words, duration) {
+      if (!Array.isArray(words) || !words.length || words.length > 1024 || !Number.isFinite(duration)) return [];
+      const project = wordProjector(text, spoken);
+      if (!project) return [];
+      const cues = [];
+      let cursor = 0, time = -1;
+      for (const w of words) {
+        if (!w || !Number.isFinite(w.time) || w.time < 0 || w.time >= duration || w.time <= time || !Number.isInteger(w.start) || w.start < cursor || !Number.isInteger(w.length) || w.length <= 0 || w.start + w.length > spoken.length || lexical.test(spoken.slice(cursor, w.start))) return [];
+        cursor = w.start + w.length;
+        time = w.time;
+        const range = project(w.start, w.length);
+        if (!range) {
+          if (lexical.test(spoken.slice(w.start, cursor))) return [];
+          continue;
+        }
+        const prev = cues[cues.length - 1];
+        if (prev && prev.start === range.start && prev.end === range.end) continue;
+        if (prev && prev.end > range.start) return [];
+        if (prev) prev.until = time;
+        cues.push({ ...range, time, until: duration });
+      }
+      return lexical.test(spoken.slice(cursor)) ? [] : cues;
+    }
+    function wordIndex(cues, time) {
+      let lo = 0, hi = cues.length;
+      while (lo < hi) {
+        const mid = lo + hi >>> 1;
+        if (cues[mid].time <= time) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo - 1;
+    }
+    function boundaryTracker(source, spoken, offset = 0) {
+      const project = wordProjector(source, spoken);
+      if (!project || !Number.isInteger(offset) || offset < 0) return () => null;
+      const sentences = sentenceRanges(source);
+      let last = -1, index = 0;
+      const shift = (r) => ({ start: r.start + offset, end: r.end + offset });
+      return (event) => {
+        if (event?.name !== "word" || event.charIndex <= last) return null;
+        const word = project(event.charIndex, event.charLength);
+        if (!word) return null;
+        last = event.charIndex;
+        while (index < sentences.length && sentences[index].end <= word.start) index++;
+        const sentence = sentences[index];
+        if (!sentence || sentence.start > word.start || sentence.end < word.end) return null;
+        return { word: shift(word), sentence: shift(sentence) };
+      };
+    }
+    function literalMap(raw, expected, base = 0) {
+      if (!expected || /%%|<!--|\x60|\$|\|/.test(raw)) return null;
+      const offsets = [];
+      const formatted = compact2(raw) !== expected;
+      const prefix = formatted ? raw.match(/^\s*(?:#{1,6}|[-+*]|\d+[.)])\s+/)?.[0].length || 0 : 0;
+      for (let i = prefix; i < raw.length; i++) {
+        if (/\s/.test(raw[i]) || formatted && /[*_~=]/.test(raw[i]) && expected[offsets.length] !== raw[i]) continue;
+        if (raw[i] !== expected[offsets.length]) return null;
+        offsets.push(base + i);
+      }
+      if (offsets.length !== expected.length) return null;
+      return (start, end) => start >= 0 && end > start && end <= offsets.length ? { from: offsets[start], to: offsets[end - 1] + 1 } : null;
+    }
+    function compactSpan(text, cue) {
+      if (!Number.isInteger(cue?.start) || !Number.isInteger(cue.end) || cue.start < 0 || cue.end <= cue.start || cue.end > text.length) return null;
+      return { start: compact2(text.slice(0, cue.start)).length, end: compact2(text.slice(0, cue.end)).length };
+    }
+    var maps = /* @__PURE__ */ new WeakMap();
+    function alignSentence(text, sentence, block, relativeStart) {
+      const span = compactSpan(text, sentence);
+      if (!span || span.start < relativeStart || span.end > relativeStart + block.speech.length) return null;
+      if (!maps.has(block)) maps.set(block, literalMap(block.text, block.speech, block.from));
+      const map = maps.get(block);
+      if (!map) return null;
+      const range = map(span.start - relativeStart, span.end - relativeStart);
+      if (!range) return null;
+      return { range, sentence, text, wordRange(word) {
+        if (!word || word.start < sentence.start || word.end > sentence.end) return null;
+        const part = compactSpan(text, word);
+        return part ? map(part.start - relativeStart, part.end - relativeStart) : null;
+      } };
+    }
+    module2.exports = { wantsWords: wantsWords2, buildWordCues: buildWordCues2, wordIndex, boundaryTracker, alignSentence, compactSpan, speechOffsets };
+  }
+});
+
+// node_modules/@laginae/note-reader-core/src/speech-timing.js
+var require_speech_timing = __commonJS({
+  "node_modules/@laginae/note-reader-core/src/speech-timing.js"(exports2, module2) {
+    "use strict";
+    var { sentenceRanges } = require_semantic_chunker();
+    var { speechOffsets } = require_word_sync();
+    var characters = /* @__PURE__ */ new Set([
+      "elevenlabs/eleven-multilingual-v2",
+      "elevenlabs/eleven-flash-v2",
+      "elevenlabs/eleven-flash-v2.5",
+      "elevenlabs/eleven-turbo-v2",
+      "elevenlabs/eleven-turbo-v2.5",
+      "elevenlabs/eleven-v3",
+      "elevenlabs/eleven-v3-conversational",
+      "elevenlabs/eleven-v4",
+      "elevenlabs/eleven-v4-turbo",
+      "x-ai/grok-voice-tts-1.0",
+      "heygen/heygen-voice-1",
+      "heygen/heygen-voice-1-turbo",
+      "heygen/heygen-voice-1-turbo:free"
+    ]);
+    var words = /* @__PURE__ */ new Set([
+      "hexgrad/kokoro-82m",
+      "fish-audio/s2.1-pro",
+      "fish-audio/s2-pro",
+      "fish-audio/s3-pro",
+      "fish-audio/s3-pro:free",
+      "fish-audio/drama-3",
+      "fish-audio/s2.1-pro-free:free",
+      "minimax/speech-2.8-hd",
+      "minimax/speech-2.8-turbo",
+      "assemblyai/assemblyai-tts-1",
+      "assemblyai/assemblyai-tts-1-1",
+      "speechify/simba-3.5",
+      "bytedance-seed/seed-audio-1-0",
+      "bytedance-seed/seed-tts-3-0"
+    ]);
+    function routerGranularity2(model, text) {
+      if (characters.has(model)) return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? "character" : "word";
+      return words.has(model) ? "word" : null;
+    }
+    function readTimedEnvelope2(bytes, granularity, decode) {
+      try {
+        const parsed = JSON.parse(new TextDecoder().decode(bytes));
+        const { audio, media_type: type } = parsed;
+        if (parsed.error || parsed.url || type !== "audio/mpeg" || typeof audio !== "string" || audio.length > 13981016 || audio.length % 4 || !/^[a-zA-Z0-9+/]+={0,2}$/.test(audio)) throw Error();
+        const audioBytes = decode(audio);
+        if (!audioBytes?.length || audioBytes.length > 10485760) throw Error();
+        return { audioBytes, events: granularity === "character" ? parsed.characters : parsed.words };
+      } catch {
+        throw Error("OpenRouter: invalid inline speech response. / OpenRouter 未返回有效的内嵌音频。");
+      }
+    }
+    var lexical = /[\p{L}\p{N}\p{M}]/u;
+    var segmenter;
+    function tokens(text) {
+      if (typeof Intl !== "undefined" && Intl.Segmenter) {
+        segmenter || (segmenter = new Intl.Segmenter("zh", { granularity: "word" }));
+        return Array.from(segmenter.segment(text), (s) => s.isWordLike ? { start: s.index, end: s.index + s.segment.length } : null).filter(Boolean);
+      }
+      return Array.from(text.matchAll(/[\p{L}\p{N}\p{M}]+/gu), (m) => ({ start: m.index, end: m.index + m[0].length }));
+    }
+    function timedSpeech2(source, spoken, events, duration) {
+      if (!Array.isArray(events) || !events.length || events.length > 4096 || !Number.isFinite(duration) || duration <= 0 || spoken.length > 16384) return null;
+      const offsets = speechOffsets(source, spoken);
+      if (!offsets) return null;
+      const units = tokens(source);
+      const cues = [];
+      let cursor = 0, index = 0, last = -1;
+      for (const e of events) {
+        if (!e || typeof e.text !== "string" || e.text.length > 2048 || !Number.isFinite(e.start) || !Number.isFinite(e.end) || e.start < last || e.start < 0 || e.end < e.start || e.end > duration + 0.15) return null;
+        last = e.start;
+        let start, end;
+        for (const ch of e.text) {
+          if (!lexical.test(ch)) continue;
+          while (cursor < spoken.length) {
+            const actual2 = String.fromCodePoint(spoken.codePointAt(cursor));
+            if (lexical.test(actual2)) break;
+            cursor += actual2.length;
+          }
+          if (cursor >= spoken.length) return null;
+          const actual = String.fromCodePoint(spoken.codePointAt(cursor));
+          if (actual.toLowerCase() !== ch.toLowerCase()) return null;
+          start ?? (start = offsets[cursor]);
+          cursor += actual.length;
+          end = offsets[cursor];
+        }
+        if (start == null) continue;
+        if (e.start >= duration || e.end <= e.start) return null;
+        while (units[index]?.end <= start) index++;
+        const first = units[index];
+        if (!first || first.start > start) return null;
+        while (units[index]?.end < end) index++;
+        const final = units[index];
+        if (!final || final.start >= end || /\s/u.test(source.slice(start, end)) || end - start > 12 && /\p{Script=Han}/u.test(source.slice(start, end))) return null;
+        const prev = cues[cues.length - 1];
+        if (prev && prev.end > first.start) {
+          prev.end = final.end;
+          prev.until = Math.min(duration, Math.max(prev.until, e.end));
+        } else {
+          if (prev) {
+            if (e.start <= prev.time) return null;
+            prev.until = Math.min(prev.until, e.start);
+          }
+          cues.push({ start: first.start, end: final.end, time: e.start, until: Math.min(duration, e.end) });
+        }
+      }
+      if (!cues.length || lexical.test(spoken.slice(cursor))) return null;
+      const sentences = [];
+      let at = 0;
+      for (const r of sentenceRanges(source)) {
+        const first = cues[at];
+        if (!first || first.start < r.start || first.start >= r.end) return null;
+        if (sentences.length) sentences[sentences.length - 1].until = first.time;
+        sentences.push({ ...r, time: first.time, until: duration });
+        while (at < cues.length && cues[at].start < r.end) {
+          if (cues[at].end > r.end) return null;
+          at++;
+        }
+      }
+      if (at !== cues.length) return null;
+      return { wordCues: cues, sentenceCues: sentences };
+    }
+    function numericCues(value) {
+      if (!Array.isArray(value) || value.length > 4096) return [];
+      const out = [];
+      let position = 0, previous = 0;
+      for (const c of value) {
+        if (!Number.isSafeInteger(c?.start) || !Number.isSafeInteger(c.end) || c.start < position || c.end <= c.start || !Number.isFinite(c.time) || !Number.isFinite(c.until) || c.time < previous || c.until <= c.time || c.until > 86400) return [];
+        out.push({ start: c.start, end: c.end, time: c.time, until: c.until });
+        position = c.end;
+        previous = c.until;
+      }
+      return out;
+    }
+    module2.exports = { routerGranularity: routerGranularity2, readTimedEnvelope: readTimedEnvelope2, timedSpeech: timedSpeech2, numericCues };
+  }
+});
+
 // src/device-audio-cache.js
 var require_device_audio_cache = __commonJS({
   "src/device-audio-cache.js"(exports2, module2) {
@@ -2210,6 +2713,7 @@ var require_device_audio_cache = __commonJS({
           arrayBuffer: value.arrayBuffer,
           mimeType: ["audio/mpeg", "audio/wav", "audio/ogg"].includes(value.mimeType) ? value.mimeType : "audio/mpeg",
           ...validAudioId2(value.audioId) ? { audioId: value.audioId } : {},
+          ...value.wordCues?.length ? { wordCues: require_speech_timing().numericCues(value.wordCues) } : {},
           sentenceCues: (Array.isArray(value.sentenceCues) ? value.sentenceCues : []).slice(0, 4096).filter((cue) => ["start", "end", "time", "until"].every((field) => Number.isFinite(cue?.[field]))).map(({ start, end, time, until }) => ({ start, end, time, until }))
         };
         try {
@@ -2594,6 +3098,7 @@ var require_settings_reset = __commonJS({
         "mimoConsent",
         "mimoVoice",
         "mimoChunkLimit",
+        "mimoLocalAlignment",
         "openRouterContext"
       ],
       playback: [
@@ -9051,6 +9556,10 @@ var require_audio_export = __commonJS({
       }
       return { data: buffer.subarray(start, offset), count, format, frames };
     }
+    function mp3Seconds(bytes) {
+      const { count, format } = scanMp3Frames(bytes, false);
+      return count * (format.versionBits === 3 ? 1152 : 576) / format.sampleRate;
+    }
     function extractMp3Frames(value) {
       const { data, format, frames } = scanMp3Frames(value, true);
       return { bytes: data.length, format, frames };
@@ -9101,6 +9610,7 @@ var require_audio_export = __commonJS({
       buildExportAudioFileName: buildExportAudioFileName2,
       createWaveHeader,
       extractMp3Frames,
+      mp3Seconds,
       mergeAudioFiles: mergeAudioFiles2,
       mergeMp3Files,
       mergeWaveFiles,
@@ -9709,6 +10219,4005 @@ var require_reader_message2 = __commonJS({
   }
 });
 
+// node_modules/ws/lib/constants.js
+var require_constants = __commonJS({
+  "node_modules/ws/lib/constants.js"(exports2, module2) {
+    "use strict";
+    var BINARY_TYPES = ["nodebuffer", "arraybuffer", "fragments"];
+    var hasBlob = typeof Blob !== "undefined";
+    if (hasBlob) BINARY_TYPES.push("blob");
+    module2.exports = {
+      BINARY_TYPES,
+      CLOSE_TIMEOUT: 3e4,
+      EMPTY_BUFFER: Buffer.alloc(0),
+      GUID: "258EAFA5-E914-47DA-95CA-C5AB0DC85B11",
+      hasBlob,
+      kForOnEventAttribute: Symbol("kIsForOnEventAttribute"),
+      kListener: Symbol("kListener"),
+      kStatusCode: Symbol("status-code"),
+      kWebSocket: Symbol("websocket"),
+      NOOP: () => {
+      }
+    };
+  }
+});
+
+// node_modules/ws/lib/buffer-util.js
+var require_buffer_util = __commonJS({
+  "node_modules/ws/lib/buffer-util.js"(exports2, module2) {
+    "use strict";
+    var { websocketMask, websocketUnmask } = require("http");
+    var {
+      types: { isAnyArrayBuffer }
+    } = require("util");
+    var { EMPTY_BUFFER } = require_constants();
+    var FastBuffer = Buffer[Symbol.species];
+    function concat(list, totalLength) {
+      if (list.length === 0) return EMPTY_BUFFER;
+      if (list.length === 1) return list[0];
+      const target = Buffer.allocUnsafe(totalLength);
+      let offset = 0;
+      for (let i = 0; i < list.length; i++) {
+        const buf = list[i];
+        target.set(buf, offset);
+        offset += buf.length;
+      }
+      if (offset < totalLength) {
+        return new FastBuffer(target.buffer, target.byteOffset, offset);
+      }
+      return target;
+    }
+    function concatSlow(list, totalLength) {
+      if (list.length === 0) return EMPTY_BUFFER;
+      if (list.length === 1) {
+        const buf = list[0];
+        if (buf.length === buf.buffer.byteLength) return buf;
+        const target2 = Buffer.allocUnsafeSlow(buf.length);
+        target2.set(buf);
+        return target2;
+      }
+      const target = Buffer.allocUnsafeSlow(totalLength);
+      let offset = 0;
+      for (let i = 0; i < list.length; i++) {
+        const buf = list[i];
+        target.set(buf, offset);
+        offset += buf.length;
+      }
+      if (offset < totalLength) {
+        return new FastBuffer(target.buffer, target.byteOffset, offset);
+      }
+      return target;
+    }
+    function _mask(source, mask, output, offset, length) {
+      for (let i = 0; i < length; i++) {
+        output[offset + i] = source[i] ^ mask[i & 3];
+      }
+    }
+    function _unmask(buffer, mask) {
+      for (let i = 0; i < buffer.length; i++) {
+        buffer[i] ^= mask[i & 3];
+      }
+    }
+    function toArrayBuffer(buf) {
+      if (buf.length === buf.buffer.byteLength) {
+        return buf.buffer;
+      }
+      return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
+    }
+    function toBuffer(data) {
+      toBuffer.readOnly = true;
+      if (Buffer.isBuffer(data)) return data;
+      let buf;
+      if (isAnyArrayBuffer(data)) {
+        buf = new FastBuffer(data);
+      } else if (ArrayBuffer.isView(data)) {
+        buf = new FastBuffer(data.buffer, data.byteOffset, data.byteLength);
+      } else {
+        buf = Buffer.from(data);
+        toBuffer.readOnly = false;
+      }
+      return buf;
+    }
+    module2.exports = {
+      concat,
+      concatSlow,
+      mask: _mask,
+      toArrayBuffer,
+      toBuffer,
+      unmask: _unmask
+    };
+    if (websocketMask) {
+      module2.exports.mask = function(source, mask, output, offset, length) {
+        if (length < 24) _mask(source, mask, output, offset, length);
+        else websocketMask(source, mask, output, offset, length);
+      };
+      module2.exports.unmask = function(buffer, mask) {
+        if (buffer.length < 24) _unmask(buffer, mask);
+        else websocketUnmask(buffer, mask);
+      };
+    } else if (false) {
+      try {
+        const bufferUtil = null;
+        module2.exports.mask = function(source, mask, output, offset, length) {
+          if (length < 48) _mask(source, mask, output, offset, length);
+          else bufferUtil.mask(source, mask, output, offset, length);
+        };
+        module2.exports.unmask = function(buffer, mask) {
+          if (buffer.length < 32) _unmask(buffer, mask);
+          else bufferUtil.unmask(buffer, mask);
+        };
+      } catch (e) {
+      }
+    }
+  }
+});
+
+// node_modules/ws/lib/limiter.js
+var require_limiter = __commonJS({
+  "node_modules/ws/lib/limiter.js"(exports2, module2) {
+    "use strict";
+    var kDone = Symbol("kDone");
+    var kRun = Symbol("kRun");
+    var Limiter = class {
+      /**
+       * Creates a new `Limiter`.
+       *
+       * @param {Number} [concurrency=Infinity] The maximum number of jobs allowed
+       *     to run concurrently
+       */
+      constructor(concurrency) {
+        this[kDone] = () => {
+          this.pending--;
+          this[kRun]();
+        };
+        this.concurrency = concurrency || Infinity;
+        this.jobs = [];
+        this.pending = 0;
+      }
+      /**
+       * Adds a job to the queue.
+       *
+       * @param {Function} job The job to run
+       * @public
+       */
+      add(job) {
+        this.jobs.push(job);
+        this[kRun]();
+      }
+      /**
+       * Removes a job from the queue and runs it if possible.
+       *
+       * @private
+       */
+      [kRun]() {
+        if (this.pending === this.concurrency) return;
+        if (this.jobs.length) {
+          const job = this.jobs.shift();
+          this.pending++;
+          job(this[kDone]);
+        }
+      }
+    };
+    module2.exports = Limiter;
+  }
+});
+
+// node_modules/ws/lib/permessage-deflate.js
+var require_permessage_deflate = __commonJS({
+  "node_modules/ws/lib/permessage-deflate.js"(exports2, module2) {
+    "use strict";
+    var zlib = require("zlib");
+    var bufferUtil = require_buffer_util();
+    var Limiter = require_limiter();
+    var { kStatusCode, NOOP } = require_constants();
+    var FastBuffer = Buffer[Symbol.species];
+    var TRAILER = Buffer.from([0, 0, 255, 255]);
+    var kPerMessageDeflate = Symbol("permessage-deflate");
+    var kTotalLength = Symbol("total-length");
+    var kCallback = Symbol("callback");
+    var kBuffers = Symbol("buffers");
+    var windowBitsRegex = /^(?:[89]|1[0-5])$/;
+    var zlibLimiter;
+    var PerMessageDeflate = class {
+      /**
+       * Creates a PerMessageDeflate instance.
+       *
+       * @param {Object} [options] Configuration options
+       * @param {(Boolean|Number)} [options.clientMaxWindowBits] Advertise support
+       *     for, or request, a custom client window size
+       * @param {Boolean} [options.clientNoContextTakeover=false] Advertise/
+       *     acknowledge disabling of client context takeover
+       * @param {Number} [options.concurrencyLimit=10] The number of concurrent
+       *     calls to zlib
+       * @param {Boolean} [options.isServer=false] Create the instance in either
+       *     server or client mode
+       * @param {Number} [options.maxPayload=0] The maximum allowed message length
+       * @param {(Boolean|Number)} [options.serverMaxWindowBits] Request/confirm the
+       *     use of a custom server window size
+       * @param {Boolean} [options.serverNoContextTakeover=false] Request/accept
+       *     disabling of server context takeover
+       * @param {Number} [options.threshold=1024] Size (in bytes) below which
+       *     messages should not be compressed if context takeover is disabled
+       * @param {Object} [options.zlibDeflateOptions] Options to pass to zlib on
+       *     deflate
+       * @param {Object} [options.zlibInflateOptions] Options to pass to zlib on
+       *     inflate
+       */
+      constructor(options) {
+        this._options = options || {};
+        this._threshold = this._options.threshold !== void 0 ? this._options.threshold : 1024;
+        this._maxPayload = this._options.maxPayload | 0;
+        this._isServer = !!this._options.isServer;
+        this._deflate = null;
+        this._inflate = null;
+        this.params = null;
+        if (!zlibLimiter) {
+          const concurrency = this._options.concurrencyLimit !== void 0 ? this._options.concurrencyLimit : 10;
+          zlibLimiter = new Limiter(concurrency);
+        }
+      }
+      /**
+       * @type {String}
+       */
+      static get extensionName() {
+        return "permessage-deflate";
+      }
+      /**
+       * Create an extension negotiation offer.
+       *
+       * @return {Object} Extension parameters
+       * @public
+       */
+      offer() {
+        const params = {};
+        if (this._options.serverNoContextTakeover) {
+          params.server_no_context_takeover = true;
+        }
+        if (this._options.clientNoContextTakeover) {
+          params.client_no_context_takeover = true;
+        }
+        if (this._options.serverMaxWindowBits) {
+          params.server_max_window_bits = this._options.serverMaxWindowBits;
+        }
+        if (this._options.clientMaxWindowBits) {
+          params.client_max_window_bits = this._options.clientMaxWindowBits;
+        } else if (this._options.clientMaxWindowBits == null) {
+          params.client_max_window_bits = true;
+        }
+        return params;
+      }
+      /**
+       * Accept an extension negotiation offer/response.
+       *
+       * @param {Array} configurations The extension negotiation offers/response
+       * @return {Object} Accepted configuration
+       * @public
+       */
+      accept(configurations) {
+        configurations = this.normalizeParams(configurations);
+        this.params = this._isServer ? this.acceptAsServer(configurations) : this.acceptAsClient(configurations);
+        return this.params;
+      }
+      /**
+       * Releases all resources used by the extension.
+       *
+       * @public
+       */
+      cleanup() {
+        if (this._inflate) {
+          this._inflate.close();
+          this._inflate = null;
+        }
+        if (this._deflate) {
+          const callback = this._deflate[kCallback];
+          this._deflate.close();
+          this._deflate = null;
+          if (callback) {
+            callback(
+              new Error(
+                "The deflate stream was closed while data was being processed"
+              )
+            );
+          }
+        }
+      }
+      /**
+       *  Accept an extension negotiation offer.
+       *
+       * @param {Array} offers The extension negotiation offers
+       * @return {Object} Accepted configuration
+       * @private
+       */
+      acceptAsServer(offers) {
+        const opts = this._options;
+        const accepted = offers.find((params) => {
+          if (opts.serverNoContextTakeover === false && params.server_no_context_takeover || params.server_max_window_bits && (opts.serverMaxWindowBits === false || typeof opts.serverMaxWindowBits === "number" && opts.serverMaxWindowBits > params.server_max_window_bits) || typeof opts.clientMaxWindowBits === "number" && (typeof params.client_max_window_bits === "number" ? opts.clientMaxWindowBits > params.client_max_window_bits : !params.client_max_window_bits)) {
+            return false;
+          }
+          return true;
+        });
+        if (!accepted) {
+          throw new Error("None of the extension offers can be accepted");
+        }
+        if (opts.serverNoContextTakeover) {
+          accepted.server_no_context_takeover = true;
+        }
+        if (opts.clientNoContextTakeover) {
+          accepted.client_no_context_takeover = true;
+        }
+        if (typeof opts.serverMaxWindowBits === "number") {
+          accepted.server_max_window_bits = opts.serverMaxWindowBits;
+        }
+        if (typeof opts.clientMaxWindowBits === "number") {
+          accepted.client_max_window_bits = opts.clientMaxWindowBits;
+        } else if (accepted.client_max_window_bits === true || opts.clientMaxWindowBits === false) {
+          delete accepted.client_max_window_bits;
+        }
+        return accepted;
+      }
+      /**
+       * Accept the extension negotiation response.
+       *
+       * @param {Array} response The extension negotiation response
+       * @return {Object} Accepted configuration
+       * @private
+       */
+      acceptAsClient(response) {
+        if (response.length > 1) {
+          throw new Error("Multiple extension negotiation responses");
+        }
+        const params = response[0];
+        if (!params.client_no_context_takeover) {
+          if (this._options.clientNoContextTakeover) {
+            params.client_no_context_takeover = true;
+          }
+        } else if (this._options.clientNoContextTakeover === false) {
+          throw new Error('Unexpected parameter "client_no_context_takeover"');
+        }
+        if (this._options.serverNoContextTakeover && !params.server_no_context_takeover) {
+          throw new Error('Missing parameter "server_no_context_takeover"');
+        }
+        if (!params.client_max_window_bits) {
+          if (typeof this._options.clientMaxWindowBits === "number") {
+            params.client_max_window_bits = this._options.clientMaxWindowBits;
+          }
+        } else if (this._options.clientMaxWindowBits === false || typeof this._options.clientMaxWindowBits === "number" && params.client_max_window_bits > this._options.clientMaxWindowBits) {
+          throw new Error(
+            'Unexpected or invalid parameter "client_max_window_bits"'
+          );
+        }
+        if (typeof this._options.serverMaxWindowBits === "number" && (!params.server_max_window_bits || params.server_max_window_bits > this._options.serverMaxWindowBits)) {
+          throw new Error('Missing or invalid parameter "server_max_window_bits"');
+        }
+        return params;
+      }
+      /**
+       * Normalize parameters.
+       *
+       * @param {Array} configurations The extension negotiation offers/response
+       * @return {Array} The offers/response with normalized parameters
+       * @private
+       */
+      normalizeParams(configurations) {
+        configurations.forEach((params) => {
+          Object.keys(params).forEach((key) => {
+            let value = params[key];
+            if (value.length > 1) {
+              throw new Error(`Parameter "${key}" must have only a single value`);
+            }
+            value = value[0];
+            if (key === "client_max_window_bits") {
+              if (value !== true) {
+                if (!windowBitsRegex.test(value)) {
+                  throw new TypeError(
+                    `Invalid value for parameter "${key}": ${value}`
+                  );
+                }
+                value = +value;
+              } else if (!this._isServer) {
+                throw new TypeError(
+                  `Invalid value for parameter "${key}": ${value}`
+                );
+              }
+            } else if (key === "server_max_window_bits") {
+              if (!windowBitsRegex.test(value)) {
+                throw new TypeError(
+                  `Invalid value for parameter "${key}": ${value}`
+                );
+              }
+              value = +value;
+            } else if (key === "client_no_context_takeover" || key === "server_no_context_takeover") {
+              if (value !== true) {
+                throw new TypeError(
+                  `Invalid value for parameter "${key}": ${value}`
+                );
+              }
+            } else {
+              throw new Error(`Unknown parameter "${key}"`);
+            }
+            params[key] = value;
+          });
+        });
+        return configurations;
+      }
+      /**
+       * Decompress data. Concurrency limited.
+       *
+       * @param {Buffer} data Compressed data
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @public
+       */
+      decompress(data, fin, callback) {
+        zlibLimiter.add((done) => {
+          this._decompress(data, fin, (err, result) => {
+            done();
+            callback(err, result);
+          });
+        });
+      }
+      /**
+       * Compress data. Concurrency limited.
+       *
+       * @param {(Buffer|String)} data Data to compress
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @public
+       */
+      compress(data, fin, callback) {
+        zlibLimiter.add((done) => {
+          this._compress(data, fin, (err, result) => {
+            done();
+            callback(err, result);
+          });
+        });
+      }
+      /**
+       * Decompress data.
+       *
+       * @param {Buffer} data Compressed data
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @private
+       */
+      _decompress(data, fin, callback) {
+        const endpoint = this._isServer ? "client" : "server";
+        if (!this._inflate) {
+          const key = `${endpoint}_max_window_bits`;
+          const windowBits = typeof this.params[key] !== "number" ? zlib.Z_DEFAULT_WINDOWBITS : this.params[key];
+          this._inflate = zlib.createInflateRaw({
+            ...this._options.zlibInflateOptions,
+            windowBits
+          });
+          this._inflate[kPerMessageDeflate] = this;
+          this._inflate[kTotalLength] = 0;
+          this._inflate[kBuffers] = [];
+          this._inflate.on("error", inflateOnError);
+          this._inflate.on("data", inflateOnData);
+        }
+        this._inflate[kCallback] = callback;
+        this._inflate.write(data);
+        if (fin) this._inflate.write(TRAILER);
+        this._inflate.flush(() => {
+          if (!this._inflate) {
+            return;
+          }
+          const concat = fin ? bufferUtil.concat : bufferUtil.concatSlow;
+          const data2 = concat(this._inflate[kBuffers], this._inflate[kTotalLength]);
+          if (this._inflate._readableState.endEmitted) {
+            this._inflate.close();
+            this._inflate = null;
+          } else {
+            this._inflate[kTotalLength] = 0;
+            this._inflate[kBuffers] = [];
+            if (fin && this.params[`${endpoint}_no_context_takeover`]) {
+              this._inflate.reset();
+            }
+          }
+          callback(null, data2);
+        });
+      }
+      /**
+       * Compress data.
+       *
+       * @param {(Buffer|String)} data Data to compress
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @private
+       */
+      _compress(data, fin, callback) {
+        const endpoint = this._isServer ? "server" : "client";
+        if (!this._deflate) {
+          const key = `${endpoint}_max_window_bits`;
+          const windowBits = typeof this.params[key] !== "number" ? zlib.Z_DEFAULT_WINDOWBITS : this.params[key];
+          this._deflate = zlib.createDeflateRaw({
+            ...this._options.zlibDeflateOptions,
+            windowBits
+          });
+          this._deflate[kTotalLength] = 0;
+          this._deflate[kBuffers] = [];
+          this._deflate.on("data", deflateOnData);
+        }
+        this._deflate[kCallback] = callback;
+        this._deflate.write(data);
+        this._deflate.flush(zlib.Z_SYNC_FLUSH, () => {
+          if (!this._deflate) {
+            return;
+          }
+          let data2 = bufferUtil.concat(
+            this._deflate[kBuffers],
+            this._deflate[kTotalLength]
+          );
+          if (fin) {
+            data2 = new FastBuffer(data2.buffer, data2.byteOffset, data2.length - 4);
+          }
+          this._deflate[kCallback] = null;
+          this._deflate[kTotalLength] = 0;
+          this._deflate[kBuffers] = [];
+          if (fin && this.params[`${endpoint}_no_context_takeover`]) {
+            this._deflate.reset();
+          }
+          callback(null, data2);
+        });
+      }
+    };
+    module2.exports = PerMessageDeflate;
+    function deflateOnData(chunk) {
+      this[kBuffers].push(chunk);
+      this[kTotalLength] += chunk.length;
+    }
+    function inflateOnData(chunk) {
+      this[kTotalLength] += chunk.length;
+      if (this[kPerMessageDeflate]._maxPayload < 1 || this[kTotalLength] <= this[kPerMessageDeflate]._maxPayload) {
+        this[kBuffers].push(chunk);
+        return;
+      }
+      this.removeListener("data", inflateOnData);
+      this.removeListener("error", inflateOnError);
+      this.on("error", NOOP);
+      this.close();
+      this[kPerMessageDeflate]._inflate = null;
+      const err = new RangeError("Max payload size exceeded");
+      err.code = "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH";
+      err[kStatusCode] = 1009;
+      this[kCallback](err);
+    }
+    function inflateOnError(err) {
+      this[kPerMessageDeflate]._inflate = null;
+      err[kStatusCode] = 1007;
+      this[kCallback](err);
+    }
+  }
+});
+
+// node_modules/ws/lib/validation.js
+var require_validation = __commonJS({
+  "node_modules/ws/lib/validation.js"(exports2, module2) {
+    "use strict";
+    var { isUtf8 } = require("buffer");
+    var { hasBlob } = require_constants();
+    var tokenChars = [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      // 0 - 15
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      // 16 - 31
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      1,
+      1,
+      0,
+      // 32 - 47
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      // 48 - 63
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      // 64 - 79
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      1,
+      1,
+      // 80 - 95
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      // 96 - 111
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0
+      // 112 - 127
+    ];
+    function isValidStatusCode(code) {
+      return code >= 1e3 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006 || code >= 3e3 && code <= 4999;
+    }
+    function _isValidUTF8(buf) {
+      const len = buf.length;
+      let i = 0;
+      while (i < len) {
+        if ((buf[i] & 128) === 0) {
+          i++;
+        } else if ((buf[i] & 224) === 192) {
+          if (i + 1 === len || (buf[i + 1] & 192) !== 128 || (buf[i] & 254) === 192) {
+            return false;
+          }
+          i += 2;
+        } else if ((buf[i] & 240) === 224) {
+          if (i + 2 >= len || (buf[i + 1] & 192) !== 128 || (buf[i + 2] & 192) !== 128 || buf[i] === 224 && (buf[i + 1] & 224) === 128 || // Overlong
+          buf[i] === 237 && (buf[i + 1] & 224) === 160) {
+            return false;
+          }
+          i += 3;
+        } else if ((buf[i] & 248) === 240) {
+          if (i + 3 >= len || (buf[i + 1] & 192) !== 128 || (buf[i + 2] & 192) !== 128 || (buf[i + 3] & 192) !== 128 || buf[i] === 240 && (buf[i + 1] & 240) === 128 || // Overlong
+          buf[i] === 244 && buf[i + 1] > 143 || buf[i] > 244) {
+            return false;
+          }
+          i += 4;
+        } else {
+          return false;
+        }
+      }
+      return true;
+    }
+    function isBlob(value) {
+      return hasBlob && typeof value === "object" && typeof value.arrayBuffer === "function" && typeof value.type === "string" && typeof value.stream === "function" && (value[Symbol.toStringTag] === "Blob" || value[Symbol.toStringTag] === "File");
+    }
+    module2.exports = {
+      isBlob,
+      isValidStatusCode,
+      isValidUTF8: _isValidUTF8,
+      tokenChars
+    };
+    if (isUtf8) {
+      module2.exports.isValidUTF8 = function(buf) {
+        return buf.length < 24 ? _isValidUTF8(buf) : isUtf8(buf);
+      };
+    } else if (false) {
+      try {
+        const isValidUTF8 = null;
+        module2.exports.isValidUTF8 = function(buf) {
+          return buf.length < 32 ? _isValidUTF8(buf) : isValidUTF8(buf);
+        };
+      } catch (e) {
+      }
+    }
+  }
+});
+
+// node_modules/ws/lib/receiver.js
+var require_receiver = __commonJS({
+  "node_modules/ws/lib/receiver.js"(exports2, module2) {
+    "use strict";
+    var { Writable } = require("stream");
+    var PerMessageDeflate = require_permessage_deflate();
+    var {
+      BINARY_TYPES,
+      EMPTY_BUFFER,
+      kStatusCode,
+      kWebSocket
+    } = require_constants();
+    var { concat, toArrayBuffer, unmask } = require_buffer_util();
+    var { isValidStatusCode, isValidUTF8 } = require_validation();
+    var FastBuffer = Buffer[Symbol.species];
+    var GET_INFO = 0;
+    var GET_PAYLOAD_LENGTH_16 = 1;
+    var GET_PAYLOAD_LENGTH_64 = 2;
+    var GET_MASK = 3;
+    var GET_DATA = 4;
+    var INFLATING = 5;
+    var DEFER_EVENT = 6;
+    var Receiver = class extends Writable {
+      /**
+       * Creates a Receiver instance.
+       *
+       * @param {Object} [options] Options object
+       * @param {Boolean} [options.allowSynchronousEvents=true] Specifies whether
+       *     any of the `'message'`, `'ping'`, and `'pong'` events can be emitted
+       *     multiple times in the same tick
+       * @param {String} [options.binaryType=nodebuffer] The type for binary data
+       * @param {Object} [options.extensions] An object containing the negotiated
+       *     extensions
+       * @param {Boolean} [options.isServer=false] Specifies whether to operate in
+       *     client or server mode
+       * @param {Number} [options.maxBufferedChunks=0] The maximum number of
+       *     buffered data chunks
+       * @param {Number} [options.maxFragments=0] The maximum number of message
+       *     fragments
+       * @param {Number} [options.maxPayload=0] The maximum allowed message length
+       * @param {Boolean} [options.skipUTF8Validation=false] Specifies whether or
+       *     not to skip UTF-8 validation for text and close messages
+       */
+      constructor(options = {}) {
+        super();
+        this._allowSynchronousEvents = options.allowSynchronousEvents !== void 0 ? options.allowSynchronousEvents : true;
+        this._binaryType = options.binaryType || BINARY_TYPES[0];
+        this._extensions = options.extensions || {};
+        this._isServer = !!options.isServer;
+        this._maxBufferedChunks = options.maxBufferedChunks | 0;
+        this._maxFragments = options.maxFragments | 0;
+        this._maxPayload = options.maxPayload | 0;
+        this._skipUTF8Validation = !!options.skipUTF8Validation;
+        this[kWebSocket] = void 0;
+        this._bufferedBytes = 0;
+        this._buffers = [];
+        this._headIndex = 0;
+        this._compressed = false;
+        this._payloadLength = 0;
+        this._mask = void 0;
+        this._fragmented = 0;
+        this._masked = false;
+        this._fin = false;
+        this._opcode = 0;
+        this._totalPayloadLength = 0;
+        this._messageLength = 0;
+        this._numFragments = 0;
+        this._fragments = [];
+        this._errored = false;
+        this._loop = false;
+        this._state = GET_INFO;
+      }
+      /**
+       * Implements `Writable.prototype._write()`.
+       *
+       * @param {Buffer} chunk The chunk of data to write
+       * @param {String} encoding The character encoding of `chunk`
+       * @param {Function} cb Callback
+       * @private
+       */
+      _write(chunk, encoding, cb) {
+        if (this._errored || this._opcode === 8 && this._state === GET_INFO) {
+          cb();
+          return;
+        }
+        if (this._maxBufferedChunks > 0 && this._buffers.length >= this._maxBufferedChunks) {
+          cb(
+            this.createError(
+              RangeError,
+              "Too many buffered chunks",
+              false,
+              1008,
+              "WS_ERR_TOO_MANY_BUFFERED_PARTS"
+            )
+          );
+          return;
+        }
+        this._bufferedBytes += chunk.length;
+        this._buffers.push(chunk);
+        this.startLoop(cb);
+      }
+      /**
+       * Consumes `n` bytes from the buffered data.
+       *
+       * @param {Number} n The number of bytes to consume
+       * @return {Buffer} The consumed bytes
+       * @private
+       */
+      consume(n) {
+        this._bufferedBytes -= n;
+        const head = this._buffers[this._headIndex];
+        if (n === head.length) {
+          this._headIndex++;
+          if (!this._fin && !this._compressed && this._state === GET_DATA && head.length !== head.buffer.byteLength) {
+            const dst2 = Buffer.allocUnsafeSlow(n);
+            dst2.set(head);
+            return dst2;
+          }
+          return head;
+        }
+        if (n < head.length) {
+          this._buffers[this._headIndex] = new FastBuffer(
+            head.buffer,
+            head.byteOffset + n,
+            head.length - n
+          );
+          if (!this._fin && !this._compressed && this._state === GET_DATA) {
+            const dst2 = Buffer.allocUnsafeSlow(n);
+            dst2.set(new Uint8Array(head.buffer, head.byteOffset, n));
+            return dst2;
+          }
+          return new FastBuffer(head.buffer, head.byteOffset, n);
+        }
+        let dst;
+        if (!this._fin && !this._compressed && this._state === GET_DATA) {
+          dst = Buffer.allocUnsafeSlow(n);
+        } else {
+          dst = Buffer.allocUnsafe(n);
+        }
+        do {
+          const buf = this._buffers[this._headIndex];
+          const offset = dst.length - n;
+          if (n >= buf.length) {
+            dst.set(buf, offset);
+            this._headIndex++;
+          } else {
+            dst.set(new Uint8Array(buf.buffer, buf.byteOffset, n), offset);
+            this._buffers[this._headIndex] = new FastBuffer(
+              buf.buffer,
+              buf.byteOffset + n,
+              buf.length - n
+            );
+          }
+          n -= buf.length;
+        } while (n > 0);
+        return dst;
+      }
+      /**
+       * Flushes already consumed buffers.
+       *
+       * @private
+       */
+      flushConsumedBuffers() {
+        if (this._headIndex === 0) return;
+        this._buffers.splice(0, this._headIndex);
+        this._headIndex = 0;
+      }
+      /**
+       * Starts the parsing loop.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      startLoop(cb) {
+        this._loop = true;
+        do {
+          switch (this._state) {
+            case GET_INFO:
+              this.getInfo(cb);
+              break;
+            case GET_PAYLOAD_LENGTH_16:
+              this.getPayloadLength16(cb);
+              break;
+            case GET_PAYLOAD_LENGTH_64:
+              this.getPayloadLength64(cb);
+              break;
+            case GET_MASK:
+              this.getMask();
+              break;
+            case GET_DATA:
+              this.getData(cb);
+              break;
+            case INFLATING:
+            case DEFER_EVENT:
+              this.flushConsumedBuffers();
+              this._loop = false;
+              return;
+          }
+        } while (this._loop);
+        this.flushConsumedBuffers();
+        if (!this._errored) cb();
+      }
+      /**
+       * Reads the first two bytes of a frame.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getInfo(cb) {
+        if (this._bufferedBytes < 2) {
+          this._loop = false;
+          return;
+        }
+        let buf = this._buffers[this._headIndex];
+        if (buf.length > 2) {
+          this._bufferedBytes -= 2;
+          this._buffers[this._headIndex] = new FastBuffer(
+            buf.buffer,
+            buf.byteOffset + 2,
+            buf.length - 2
+          );
+        } else {
+          buf = this.consume(2);
+        }
+        if ((buf[0] & 48) !== 0) {
+          const error = this.createError(
+            RangeError,
+            "RSV2 and RSV3 must be clear",
+            true,
+            1002,
+            "WS_ERR_UNEXPECTED_RSV_2_3"
+          );
+          cb(error);
+          return;
+        }
+        const compressed = (buf[0] & 64) === 64;
+        if (compressed && !this._extensions[PerMessageDeflate.extensionName]) {
+          const error = this.createError(
+            RangeError,
+            "RSV1 must be clear",
+            true,
+            1002,
+            "WS_ERR_UNEXPECTED_RSV_1"
+          );
+          cb(error);
+          return;
+        }
+        this._fin = (buf[0] & 128) === 128;
+        this._opcode = buf[0] & 15;
+        this._payloadLength = buf[1] & 127;
+        if (this._opcode === 0) {
+          if (compressed) {
+            const error = this.createError(
+              RangeError,
+              "RSV1 must be clear",
+              true,
+              1002,
+              "WS_ERR_UNEXPECTED_RSV_1"
+            );
+            cb(error);
+            return;
+          }
+          if (!this._fragmented) {
+            const error = this.createError(
+              RangeError,
+              "invalid opcode 0",
+              true,
+              1002,
+              "WS_ERR_INVALID_OPCODE"
+            );
+            cb(error);
+            return;
+          }
+          this._opcode = this._fragmented;
+        } else if (this._opcode === 1 || this._opcode === 2) {
+          if (this._fragmented) {
+            const error = this.createError(
+              RangeError,
+              `invalid opcode ${this._opcode}`,
+              true,
+              1002,
+              "WS_ERR_INVALID_OPCODE"
+            );
+            cb(error);
+            return;
+          }
+          this._compressed = compressed;
+        } else if (this._opcode > 7 && this._opcode < 11) {
+          if (!this._fin) {
+            const error = this.createError(
+              RangeError,
+              "FIN must be set",
+              true,
+              1002,
+              "WS_ERR_EXPECTED_FIN"
+            );
+            cb(error);
+            return;
+          }
+          if (compressed) {
+            const error = this.createError(
+              RangeError,
+              "RSV1 must be clear",
+              true,
+              1002,
+              "WS_ERR_UNEXPECTED_RSV_1"
+            );
+            cb(error);
+            return;
+          }
+          if (this._payloadLength > 125 || this._opcode === 8 && this._payloadLength === 1) {
+            const error = this.createError(
+              RangeError,
+              `invalid payload length ${this._payloadLength}`,
+              true,
+              1002,
+              "WS_ERR_INVALID_CONTROL_PAYLOAD_LENGTH"
+            );
+            cb(error);
+            return;
+          }
+        } else {
+          const error = this.createError(
+            RangeError,
+            `invalid opcode ${this._opcode}`,
+            true,
+            1002,
+            "WS_ERR_INVALID_OPCODE"
+          );
+          cb(error);
+          return;
+        }
+        if (!this._fin && !this._fragmented) this._fragmented = this._opcode;
+        this._masked = (buf[1] & 128) === 128;
+        if (this._isServer) {
+          if (!this._masked) {
+            const error = this.createError(
+              RangeError,
+              "MASK must be set",
+              true,
+              1002,
+              "WS_ERR_EXPECTED_MASK"
+            );
+            cb(error);
+            return;
+          }
+        } else if (this._masked) {
+          const error = this.createError(
+            RangeError,
+            "MASK must be clear",
+            true,
+            1002,
+            "WS_ERR_UNEXPECTED_MASK"
+          );
+          cb(error);
+          return;
+        }
+        if (this._payloadLength === 126) this._state = GET_PAYLOAD_LENGTH_16;
+        else if (this._payloadLength === 127) this._state = GET_PAYLOAD_LENGTH_64;
+        else this.haveLength(cb);
+      }
+      /**
+       * Gets extended payload length (7+16).
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getPayloadLength16(cb) {
+        if (this._bufferedBytes < 2) {
+          this._loop = false;
+          return;
+        }
+        this._payloadLength = this.consume(2).readUInt16BE(0);
+        this.haveLength(cb);
+      }
+      /**
+       * Gets extended payload length (7+64).
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getPayloadLength64(cb) {
+        if (this._bufferedBytes < 8) {
+          this._loop = false;
+          return;
+        }
+        const buf = this.consume(8);
+        const num = buf.readUInt32BE(0);
+        if (num > Math.pow(2, 53 - 32) - 1) {
+          const error = this.createError(
+            RangeError,
+            "Unsupported WebSocket frame: payload length > 2^53 - 1",
+            false,
+            1009,
+            "WS_ERR_UNSUPPORTED_DATA_PAYLOAD_LENGTH"
+          );
+          cb(error);
+          return;
+        }
+        this._payloadLength = num * Math.pow(2, 32) + buf.readUInt32BE(4);
+        this.haveLength(cb);
+      }
+      /**
+       * Payload length has been read.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      haveLength(cb) {
+        if (this._payloadLength && this._opcode < 8) {
+          this._totalPayloadLength += this._payloadLength;
+          if (this._totalPayloadLength > this._maxPayload && this._maxPayload > 0) {
+            const error = this.createError(
+              RangeError,
+              "Max payload size exceeded",
+              false,
+              1009,
+              "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH"
+            );
+            cb(error);
+            return;
+          }
+        }
+        if (this._masked) this._state = GET_MASK;
+        else this._state = GET_DATA;
+      }
+      /**
+       * Reads mask bytes.
+       *
+       * @private
+       */
+      getMask() {
+        if (this._bufferedBytes < 4) {
+          this._loop = false;
+          return;
+        }
+        this._mask = this.consume(4);
+        this._state = GET_DATA;
+      }
+      /**
+       * Reads data bytes.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getData(cb) {
+        let data = EMPTY_BUFFER;
+        if (this._payloadLength) {
+          if (this._bufferedBytes < this._payloadLength) {
+            this._loop = false;
+            return;
+          }
+          data = this.consume(this._payloadLength);
+          if (this._masked && (this._mask[0] | this._mask[1] | this._mask[2] | this._mask[3]) !== 0) {
+            unmask(data, this._mask);
+          }
+        }
+        this._mask = void 0;
+        if (this._opcode > 7) {
+          this.controlMessage(data, cb);
+          return;
+        }
+        if (this._maxFragments > 0 && ++this._numFragments > this._maxFragments) {
+          const error = this.createError(
+            RangeError,
+            "Too many message fragments",
+            false,
+            1008,
+            "WS_ERR_TOO_MANY_BUFFERED_PARTS"
+          );
+          cb(error);
+          return;
+        }
+        if (this._compressed) {
+          this._state = INFLATING;
+          this.decompress(data, cb);
+          return;
+        }
+        if (data.length) {
+          this._messageLength = this._totalPayloadLength;
+          this._fragments.push(data);
+        }
+        this.dataMessage(cb);
+      }
+      /**
+       * Decompresses data.
+       *
+       * @param {Buffer} data Compressed data
+       * @param {Function} cb Callback
+       * @private
+       */
+      decompress(data, cb) {
+        const perMessageDeflate = this._extensions[PerMessageDeflate.extensionName];
+        perMessageDeflate.decompress(data, this._fin, (err, buf) => {
+          if (err) return cb(err);
+          if (buf.length) {
+            this._messageLength += buf.length;
+            if (this._messageLength > this._maxPayload && this._maxPayload > 0) {
+              const error = this.createError(
+                RangeError,
+                "Max payload size exceeded",
+                false,
+                1009,
+                "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH"
+              );
+              cb(error);
+              return;
+            }
+            this._fragments.push(buf);
+          }
+          this.dataMessage(cb);
+          if (this._state === GET_INFO) this.startLoop(cb);
+        });
+      }
+      /**
+       * Handles a data message.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      dataMessage(cb) {
+        if (!this._fin) {
+          this._state = GET_INFO;
+          return;
+        }
+        const messageLength = this._messageLength;
+        const fragments = this._fragments;
+        this._totalPayloadLength = 0;
+        this._messageLength = 0;
+        this._fragmented = 0;
+        this._numFragments = 0;
+        this._fragments = [];
+        if (this._opcode === 2) {
+          let data;
+          if (this._binaryType === "nodebuffer") {
+            data = concat(fragments, messageLength);
+          } else if (this._binaryType === "arraybuffer") {
+            data = toArrayBuffer(concat(fragments, messageLength));
+          } else if (this._binaryType === "blob") {
+            data = new Blob(fragments);
+          } else {
+            data = fragments;
+          }
+          if (this._allowSynchronousEvents) {
+            this.emit("message", data, true);
+            this._state = GET_INFO;
+          } else {
+            this._state = DEFER_EVENT;
+            setImmediate(() => {
+              this.emit("message", data, true);
+              this._state = GET_INFO;
+              this.startLoop(cb);
+            });
+          }
+        } else {
+          const buf = concat(fragments, messageLength);
+          if (!this._skipUTF8Validation && !isValidUTF8(buf)) {
+            const error = this.createError(
+              Error,
+              "invalid UTF-8 sequence",
+              true,
+              1007,
+              "WS_ERR_INVALID_UTF8"
+            );
+            cb(error);
+            return;
+          }
+          if (this._state === INFLATING || this._allowSynchronousEvents) {
+            this.emit("message", buf, false);
+            this._state = GET_INFO;
+          } else {
+            this._state = DEFER_EVENT;
+            setImmediate(() => {
+              this.emit("message", buf, false);
+              this._state = GET_INFO;
+              this.startLoop(cb);
+            });
+          }
+        }
+      }
+      /**
+       * Handles a control message.
+       *
+       * @param {Buffer} data Data to handle
+       * @return {(Error|RangeError|undefined)} A possible error
+       * @private
+       */
+      controlMessage(data, cb) {
+        if (this._opcode === 8) {
+          if (data.length === 0) {
+            this._loop = false;
+            this.emit("conclude", 1005, EMPTY_BUFFER);
+            this.end();
+          } else {
+            const code = data.readUInt16BE(0);
+            if (!isValidStatusCode(code)) {
+              const error = this.createError(
+                RangeError,
+                `invalid status code ${code}`,
+                true,
+                1002,
+                "WS_ERR_INVALID_CLOSE_CODE"
+              );
+              cb(error);
+              return;
+            }
+            const buf = new FastBuffer(
+              data.buffer,
+              data.byteOffset + 2,
+              data.length - 2
+            );
+            if (!this._skipUTF8Validation && !isValidUTF8(buf)) {
+              const error = this.createError(
+                Error,
+                "invalid UTF-8 sequence",
+                true,
+                1007,
+                "WS_ERR_INVALID_UTF8"
+              );
+              cb(error);
+              return;
+            }
+            this._loop = false;
+            this.emit("conclude", code, buf);
+            this.end();
+          }
+          this._state = GET_INFO;
+          return;
+        }
+        if (this._allowSynchronousEvents) {
+          this.emit(this._opcode === 9 ? "ping" : "pong", data);
+          this._state = GET_INFO;
+        } else {
+          this._state = DEFER_EVENT;
+          setImmediate(() => {
+            this.emit(this._opcode === 9 ? "ping" : "pong", data);
+            this._state = GET_INFO;
+            this.startLoop(cb);
+          });
+        }
+      }
+      /**
+       * Builds an error object.
+       *
+       * @param {function(new:Error|RangeError)} ErrorCtor The error constructor
+       * @param {String} message The error message
+       * @param {Boolean} prefix Specifies whether or not to add a default prefix to
+       *     `message`
+       * @param {Number} statusCode The status code
+       * @param {String} errorCode The exposed error code
+       * @return {(Error|RangeError)} The error
+       * @private
+       */
+      createError(ErrorCtor, message, prefix, statusCode, errorCode) {
+        this._loop = false;
+        this._errored = true;
+        const err = new ErrorCtor(
+          prefix ? `Invalid WebSocket frame: ${message}` : message
+        );
+        Error.captureStackTrace(err, this.createError);
+        err.code = errorCode;
+        err[kStatusCode] = statusCode;
+        return err;
+      }
+    };
+    module2.exports = Receiver;
+  }
+});
+
+// node_modules/ws/lib/sender.js
+var require_sender = __commonJS({
+  "node_modules/ws/lib/sender.js"(exports2, module2) {
+    "use strict";
+    var { Duplex } = require("stream");
+    var { randomFillSync } = require("crypto");
+    var {
+      types: { isUint8Array }
+    } = require("util");
+    var PerMessageDeflate = require_permessage_deflate();
+    var { EMPTY_BUFFER, kWebSocket, NOOP } = require_constants();
+    var { isBlob, isValidStatusCode } = require_validation();
+    var { mask: applyMask, toBuffer } = require_buffer_util();
+    var kByteLength = Symbol("kByteLength");
+    var maskBuffer = Buffer.alloc(4);
+    var RANDOM_POOL_SIZE = 8 * 1024;
+    var randomPool;
+    var randomPoolPointer = RANDOM_POOL_SIZE;
+    var DEFAULT = 0;
+    var DEFLATING = 1;
+    var GET_BLOB_DATA = 2;
+    var Sender = class _Sender {
+      /**
+       * Creates a Sender instance.
+       *
+       * @param {Duplex} socket The connection socket
+       * @param {Object} [extensions] An object containing the negotiated extensions
+       * @param {Function} [generateMask] The function used to generate the masking
+       *     key
+       */
+      constructor(socket, extensions, generateMask) {
+        this._extensions = extensions || {};
+        if (generateMask) {
+          this._generateMask = generateMask;
+          this._maskBuffer = Buffer.alloc(4);
+        }
+        this._socket = socket;
+        this._firstFragment = true;
+        this._compress = false;
+        this._bufferedBytes = 0;
+        this._queue = [];
+        this._state = DEFAULT;
+        this.onerror = NOOP;
+        this[kWebSocket] = void 0;
+      }
+      /**
+       * Frames a piece of data according to the HyBi WebSocket protocol.
+       *
+       * @param {(Buffer|String)} data The data to frame
+       * @param {Object} options Options object
+       * @param {Boolean} [options.fin=false] Specifies whether or not to set the
+       *     FIN bit
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Buffer} [options.maskBuffer] The buffer used to store the masking
+       *     key
+       * @param {Number} options.opcode The opcode
+       * @param {Boolean} [options.readOnly=false] Specifies whether `data` can be
+       *     modified
+       * @param {Boolean} [options.rsv1=false] Specifies whether or not to set the
+       *     RSV1 bit
+       * @return {(Buffer|String)[]} The framed data
+       * @public
+       */
+      static frame(data, options) {
+        let mask;
+        let merge = false;
+        let offset = 2;
+        let skipMasking = false;
+        if (options.mask) {
+          mask = options.maskBuffer || maskBuffer;
+          if (options.generateMask) {
+            options.generateMask(mask);
+          } else {
+            if (randomPoolPointer === RANDOM_POOL_SIZE) {
+              if (randomPool === void 0) {
+                randomPool = Buffer.alloc(RANDOM_POOL_SIZE);
+              }
+              randomFillSync(randomPool, 0, RANDOM_POOL_SIZE);
+              randomPoolPointer = 0;
+            }
+            mask[0] = randomPool[randomPoolPointer++];
+            mask[1] = randomPool[randomPoolPointer++];
+            mask[2] = randomPool[randomPoolPointer++];
+            mask[3] = randomPool[randomPoolPointer++];
+          }
+          skipMasking = (mask[0] | mask[1] | mask[2] | mask[3]) === 0;
+          offset = 6;
+        }
+        let dataLength;
+        if (typeof data === "string") {
+          if ((!options.mask || skipMasking) && options[kByteLength] !== void 0) {
+            dataLength = options[kByteLength];
+          } else {
+            data = Buffer.from(data);
+            dataLength = data.length;
+          }
+        } else {
+          dataLength = data.length;
+          merge = options.mask && options.readOnly && !skipMasking;
+        }
+        let payloadLength = dataLength;
+        if (dataLength >= 65536) {
+          offset += 8;
+          payloadLength = 127;
+        } else if (dataLength > 125) {
+          offset += 2;
+          payloadLength = 126;
+        }
+        const target = Buffer.allocUnsafe(merge ? dataLength + offset : offset);
+        target[0] = options.fin ? options.opcode | 128 : options.opcode;
+        if (options.rsv1) target[0] |= 64;
+        target[1] = payloadLength;
+        if (payloadLength === 126) {
+          target.writeUInt16BE(dataLength, 2);
+        } else if (payloadLength === 127) {
+          target[2] = target[3] = 0;
+          target.writeUIntBE(dataLength, 4, 6);
+        }
+        if (!options.mask) {
+          return dataLength ? [target, data] : [target];
+        }
+        target[1] |= 128;
+        target[offset - 4] = mask[0];
+        target[offset - 3] = mask[1];
+        target[offset - 2] = mask[2];
+        target[offset - 1] = mask[3];
+        if (!dataLength) return [target];
+        if (skipMasking) return [target, data];
+        if (merge) {
+          applyMask(data, mask, target, offset, dataLength);
+          return [target];
+        }
+        applyMask(data, mask, data, 0, dataLength);
+        return [target, data];
+      }
+      /**
+       * Sends a close message to the other peer.
+       *
+       * @param {Number} [code] The status code component of the body
+       * @param {(String|Buffer)} [data] The message component of the body
+       * @param {Boolean} [mask=false] Specifies whether or not to mask the message
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      close(code, data, mask, cb) {
+        let buf;
+        if (code === void 0) {
+          buf = EMPTY_BUFFER;
+        } else if (typeof code !== "number" || !isValidStatusCode(code)) {
+          throw new TypeError("First argument must be a valid error code number");
+        } else if (data === void 0 || !data.length) {
+          buf = Buffer.allocUnsafe(2);
+          buf.writeUInt16BE(code, 0);
+        } else {
+          const length = Buffer.byteLength(data);
+          if (length > 123) {
+            throw new RangeError("The message must not be greater than 123 bytes");
+          }
+          buf = Buffer.allocUnsafe(2 + length);
+          buf.writeUInt16BE(code, 0);
+          if (typeof data === "string") {
+            buf.write(data, 2);
+          } else if (isUint8Array(data)) {
+            buf.set(data, 2);
+          } else {
+            throw new TypeError("Second argument must be a string or a Uint8Array");
+          }
+        }
+        const options = {
+          [kByteLength]: buf.length,
+          fin: true,
+          generateMask: this._generateMask,
+          mask,
+          maskBuffer: this._maskBuffer,
+          opcode: 8,
+          readOnly: false,
+          rsv1: false
+        };
+        if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, buf, false, options, cb]);
+        } else {
+          this.sendFrame(_Sender.frame(buf, options), cb);
+        }
+      }
+      /**
+       * Sends a ping message to the other peer.
+       *
+       * @param {*} data The message to send
+       * @param {Boolean} [mask=false] Specifies whether or not to mask `data`
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      ping(data, mask, cb) {
+        let byteLength;
+        let readOnly;
+        if (typeof data === "string") {
+          byteLength = Buffer.byteLength(data);
+          readOnly = false;
+        } else if (isBlob(data)) {
+          byteLength = data.size;
+          readOnly = false;
+        } else {
+          data = toBuffer(data);
+          byteLength = data.length;
+          readOnly = toBuffer.readOnly;
+        }
+        if (byteLength > 125) {
+          throw new RangeError("The data size must not be greater than 125 bytes");
+        }
+        const options = {
+          [kByteLength]: byteLength,
+          fin: true,
+          generateMask: this._generateMask,
+          mask,
+          maskBuffer: this._maskBuffer,
+          opcode: 9,
+          readOnly,
+          rsv1: false
+        };
+        if (isBlob(data)) {
+          if (this._state !== DEFAULT) {
+            this.enqueue([this.getBlobData, data, false, options, cb]);
+          } else {
+            this.getBlobData(data, false, options, cb);
+          }
+        } else if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, data, false, options, cb]);
+        } else {
+          this.sendFrame(_Sender.frame(data, options), cb);
+        }
+      }
+      /**
+       * Sends a pong message to the other peer.
+       *
+       * @param {*} data The message to send
+       * @param {Boolean} [mask=false] Specifies whether or not to mask `data`
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      pong(data, mask, cb) {
+        let byteLength;
+        let readOnly;
+        if (typeof data === "string") {
+          byteLength = Buffer.byteLength(data);
+          readOnly = false;
+        } else if (isBlob(data)) {
+          byteLength = data.size;
+          readOnly = false;
+        } else {
+          data = toBuffer(data);
+          byteLength = data.length;
+          readOnly = toBuffer.readOnly;
+        }
+        if (byteLength > 125) {
+          throw new RangeError("The data size must not be greater than 125 bytes");
+        }
+        const options = {
+          [kByteLength]: byteLength,
+          fin: true,
+          generateMask: this._generateMask,
+          mask,
+          maskBuffer: this._maskBuffer,
+          opcode: 10,
+          readOnly,
+          rsv1: false
+        };
+        if (isBlob(data)) {
+          if (this._state !== DEFAULT) {
+            this.enqueue([this.getBlobData, data, false, options, cb]);
+          } else {
+            this.getBlobData(data, false, options, cb);
+          }
+        } else if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, data, false, options, cb]);
+        } else {
+          this.sendFrame(_Sender.frame(data, options), cb);
+        }
+      }
+      /**
+       * Sends a data message to the other peer.
+       *
+       * @param {*} data The message to send
+       * @param {Object} options Options object
+       * @param {Boolean} [options.binary=false] Specifies whether `data` is binary
+       *     or text
+       * @param {Boolean} [options.compress=false] Specifies whether or not to
+       *     compress `data`
+       * @param {Boolean} [options.fin=false] Specifies whether the fragment is the
+       *     last one
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      send(data, options, cb) {
+        const perMessageDeflate = this._extensions[PerMessageDeflate.extensionName];
+        let opcode = options.binary ? 2 : 1;
+        let rsv1 = options.compress;
+        let byteLength;
+        let readOnly;
+        if (typeof data === "string") {
+          byteLength = Buffer.byteLength(data);
+          readOnly = false;
+        } else if (isBlob(data)) {
+          byteLength = data.size;
+          readOnly = false;
+        } else {
+          data = toBuffer(data);
+          byteLength = data.length;
+          readOnly = toBuffer.readOnly;
+        }
+        if (this._firstFragment) {
+          this._firstFragment = false;
+          if (rsv1 && perMessageDeflate && perMessageDeflate.params[perMessageDeflate._isServer ? "server_no_context_takeover" : "client_no_context_takeover"]) {
+            rsv1 = byteLength >= perMessageDeflate._threshold;
+          }
+          this._compress = rsv1;
+        } else {
+          rsv1 = false;
+          opcode = 0;
+        }
+        if (options.fin) this._firstFragment = true;
+        const opts = {
+          [kByteLength]: byteLength,
+          fin: options.fin,
+          generateMask: this._generateMask,
+          mask: options.mask,
+          maskBuffer: this._maskBuffer,
+          opcode,
+          readOnly,
+          rsv1
+        };
+        if (isBlob(data)) {
+          if (this._state !== DEFAULT) {
+            this.enqueue([this.getBlobData, data, this._compress, opts, cb]);
+          } else {
+            this.getBlobData(data, this._compress, opts, cb);
+          }
+        } else if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, data, this._compress, opts, cb]);
+        } else {
+          this.dispatch(data, this._compress, opts, cb);
+        }
+      }
+      /**
+       * Gets the contents of a blob as binary data.
+       *
+       * @param {Blob} blob The blob
+       * @param {Boolean} [compress=false] Specifies whether or not to compress
+       *     the data
+       * @param {Object} options Options object
+       * @param {Boolean} [options.fin=false] Specifies whether or not to set the
+       *     FIN bit
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Buffer} [options.maskBuffer] The buffer used to store the masking
+       *     key
+       * @param {Number} options.opcode The opcode
+       * @param {Boolean} [options.readOnly=false] Specifies whether `data` can be
+       *     modified
+       * @param {Boolean} [options.rsv1=false] Specifies whether or not to set the
+       *     RSV1 bit
+       * @param {Function} [cb] Callback
+       * @private
+       */
+      getBlobData(blob, compress, options, cb) {
+        this._bufferedBytes += options[kByteLength];
+        this._state = GET_BLOB_DATA;
+        blob.arrayBuffer().then((arrayBuffer) => {
+          if (this._socket.destroyed) {
+            const err = new Error(
+              "The socket was closed while the blob was being read"
+            );
+            process.nextTick(callCallbacks, this, err, cb);
+            return;
+          }
+          this._bufferedBytes -= options[kByteLength];
+          const data = toBuffer(arrayBuffer);
+          if (!compress) {
+            this._state = DEFAULT;
+            this.sendFrame(_Sender.frame(data, options), cb);
+            this.dequeue();
+          } else {
+            this.dispatch(data, compress, options, cb);
+          }
+        }).catch((err) => {
+          process.nextTick(onError, this, err, cb);
+        });
+      }
+      /**
+       * Dispatches a message.
+       *
+       * @param {(Buffer|String)} data The message to send
+       * @param {Boolean} [compress=false] Specifies whether or not to compress
+       *     `data`
+       * @param {Object} options Options object
+       * @param {Boolean} [options.fin=false] Specifies whether or not to set the
+       *     FIN bit
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Buffer} [options.maskBuffer] The buffer used to store the masking
+       *     key
+       * @param {Number} options.opcode The opcode
+       * @param {Boolean} [options.readOnly=false] Specifies whether `data` can be
+       *     modified
+       * @param {Boolean} [options.rsv1=false] Specifies whether or not to set the
+       *     RSV1 bit
+       * @param {Function} [cb] Callback
+       * @private
+       */
+      dispatch(data, compress, options, cb) {
+        if (!compress) {
+          this.sendFrame(_Sender.frame(data, options), cb);
+          return;
+        }
+        const perMessageDeflate = this._extensions[PerMessageDeflate.extensionName];
+        this._bufferedBytes += options[kByteLength];
+        this._state = DEFLATING;
+        perMessageDeflate.compress(data, options.fin, (_, buf) => {
+          if (this._socket.destroyed) {
+            const err = new Error(
+              "The socket was closed while data was being compressed"
+            );
+            callCallbacks(this, err, cb);
+            return;
+          }
+          this._bufferedBytes -= options[kByteLength];
+          this._state = DEFAULT;
+          options.readOnly = false;
+          this.sendFrame(_Sender.frame(buf, options), cb);
+          this.dequeue();
+        });
+      }
+      /**
+       * Executes queued send operations.
+       *
+       * @private
+       */
+      dequeue() {
+        while (this._state === DEFAULT && this._queue.length) {
+          const params = this._queue.shift();
+          this._bufferedBytes -= params[3][kByteLength];
+          Reflect.apply(params[0], this, params.slice(1));
+        }
+      }
+      /**
+       * Enqueues a send operation.
+       *
+       * @param {Array} params Send operation parameters.
+       * @private
+       */
+      enqueue(params) {
+        this._bufferedBytes += params[3][kByteLength];
+        this._queue.push(params);
+      }
+      /**
+       * Sends a frame.
+       *
+       * @param {(Buffer | String)[]} list The frame to send
+       * @param {Function} [cb] Callback
+       * @private
+       */
+      sendFrame(list, cb) {
+        if (list.length === 2) {
+          this._socket.cork();
+          this._socket.write(list[0]);
+          this._socket.write(list[1], cb);
+          this._socket.uncork();
+        } else {
+          this._socket.write(list[0], cb);
+        }
+      }
+    };
+    module2.exports = Sender;
+    function callCallbacks(sender, err, cb) {
+      if (typeof cb === "function") cb(err);
+      for (let i = 0; i < sender._queue.length; i++) {
+        const params = sender._queue[i];
+        const callback = params[params.length - 1];
+        if (typeof callback === "function") callback(err);
+      }
+    }
+    function onError(sender, err, cb) {
+      callCallbacks(sender, err, cb);
+      sender.onerror(err);
+    }
+  }
+});
+
+// node_modules/ws/lib/event-target.js
+var require_event_target = __commonJS({
+  "node_modules/ws/lib/event-target.js"(exports2, module2) {
+    "use strict";
+    var { kForOnEventAttribute, kListener } = require_constants();
+    var kCode = Symbol("kCode");
+    var kData = Symbol("kData");
+    var kError = Symbol("kError");
+    var kMessage = Symbol("kMessage");
+    var kReason = Symbol("kReason");
+    var kTarget = Symbol("kTarget");
+    var kType = Symbol("kType");
+    var kWasClean = Symbol("kWasClean");
+    var Event = class {
+      /**
+       * Create a new `Event`.
+       *
+       * @param {String} type The name of the event
+       * @throws {TypeError} If the `type` argument is not specified
+       */
+      constructor(type) {
+        this[kTarget] = null;
+        this[kType] = type;
+      }
+      /**
+       * @type {*}
+       */
+      get target() {
+        return this[kTarget];
+      }
+      /**
+       * @type {String}
+       */
+      get type() {
+        return this[kType];
+      }
+    };
+    Object.defineProperty(Event.prototype, "target", { enumerable: true });
+    Object.defineProperty(Event.prototype, "type", { enumerable: true });
+    var CloseEvent = class extends Event {
+      /**
+       * Create a new `CloseEvent`.
+       *
+       * @param {String} type The name of the event
+       * @param {Object} [options] A dictionary object that allows for setting
+       *     attributes via object members of the same name
+       * @param {Number} [options.code=0] The status code explaining why the
+       *     connection was closed
+       * @param {String} [options.reason=''] A human-readable string explaining why
+       *     the connection was closed
+       * @param {Boolean} [options.wasClean=false] Indicates whether or not the
+       *     connection was cleanly closed
+       */
+      constructor(type, options = {}) {
+        super(type);
+        this[kCode] = options.code === void 0 ? 0 : options.code;
+        this[kReason] = options.reason === void 0 ? "" : options.reason;
+        this[kWasClean] = options.wasClean === void 0 ? false : options.wasClean;
+      }
+      /**
+       * @type {Number}
+       */
+      get code() {
+        return this[kCode];
+      }
+      /**
+       * @type {String}
+       */
+      get reason() {
+        return this[kReason];
+      }
+      /**
+       * @type {Boolean}
+       */
+      get wasClean() {
+        return this[kWasClean];
+      }
+    };
+    Object.defineProperty(CloseEvent.prototype, "code", { enumerable: true });
+    Object.defineProperty(CloseEvent.prototype, "reason", { enumerable: true });
+    Object.defineProperty(CloseEvent.prototype, "wasClean", { enumerable: true });
+    var ErrorEvent = class extends Event {
+      /**
+       * Create a new `ErrorEvent`.
+       *
+       * @param {String} type The name of the event
+       * @param {Object} [options] A dictionary object that allows for setting
+       *     attributes via object members of the same name
+       * @param {*} [options.error=null] The error that generated this event
+       * @param {String} [options.message=''] The error message
+       */
+      constructor(type, options = {}) {
+        super(type);
+        this[kError] = options.error === void 0 ? null : options.error;
+        this[kMessage] = options.message === void 0 ? "" : options.message;
+      }
+      /**
+       * @type {*}
+       */
+      get error() {
+        return this[kError];
+      }
+      /**
+       * @type {String}
+       */
+      get message() {
+        return this[kMessage];
+      }
+    };
+    Object.defineProperty(ErrorEvent.prototype, "error", { enumerable: true });
+    Object.defineProperty(ErrorEvent.prototype, "message", { enumerable: true });
+    var MessageEvent = class extends Event {
+      /**
+       * Create a new `MessageEvent`.
+       *
+       * @param {String} type The name of the event
+       * @param {Object} [options] A dictionary object that allows for setting
+       *     attributes via object members of the same name
+       * @param {*} [options.data=null] The message content
+       */
+      constructor(type, options = {}) {
+        super(type);
+        this[kData] = options.data === void 0 ? null : options.data;
+      }
+      /**
+       * @type {*}
+       */
+      get data() {
+        return this[kData];
+      }
+    };
+    Object.defineProperty(MessageEvent.prototype, "data", { enumerable: true });
+    var EventTarget = {
+      /**
+       * Register an event listener.
+       *
+       * @param {String} type A string representing the event type to listen for
+       * @param {(Function|Object)} handler The listener to add
+       * @param {Object} [options] An options object specifies characteristics about
+       *     the event listener
+       * @param {Boolean} [options.once=false] A `Boolean` indicating that the
+       *     listener should be invoked at most once after being added. If `true`,
+       *     the listener would be automatically removed when invoked.
+       * @public
+       */
+      addEventListener(type, handler, options = {}) {
+        for (const listener of this.listeners(type)) {
+          if (!options[kForOnEventAttribute] && listener[kListener] === handler && !listener[kForOnEventAttribute]) {
+            return;
+          }
+        }
+        let wrapper;
+        if (type === "message") {
+          wrapper = function onMessage(data, isBinary) {
+            const event = new MessageEvent("message", {
+              data: isBinary ? data : data.toString()
+            });
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else if (type === "close") {
+          wrapper = function onClose(code, message) {
+            const event = new CloseEvent("close", {
+              code,
+              reason: message.toString(),
+              wasClean: this._closeFrameReceived && this._closeFrameSent
+            });
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else if (type === "error") {
+          wrapper = function onError(error) {
+            const event = new ErrorEvent("error", {
+              error,
+              message: error.message
+            });
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else if (type === "open") {
+          wrapper = function onOpen() {
+            const event = new Event("open");
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else {
+          return;
+        }
+        wrapper[kForOnEventAttribute] = !!options[kForOnEventAttribute];
+        wrapper[kListener] = handler;
+        if (options.once) {
+          this.once(type, wrapper);
+        } else {
+          this.on(type, wrapper);
+        }
+      },
+      /**
+       * Remove an event listener.
+       *
+       * @param {String} type A string representing the event type to remove
+       * @param {(Function|Object)} handler The listener to remove
+       * @public
+       */
+      removeEventListener(type, handler) {
+        for (const listener of this.listeners(type)) {
+          if (listener[kListener] === handler && !listener[kForOnEventAttribute]) {
+            this.removeListener(type, listener);
+            break;
+          }
+        }
+      }
+    };
+    module2.exports = {
+      CloseEvent,
+      ErrorEvent,
+      Event,
+      EventTarget,
+      MessageEvent
+    };
+    function callListener(listener, thisArg, event) {
+      if (typeof listener === "object" && listener.handleEvent) {
+        listener.handleEvent.call(listener, event);
+      } else {
+        listener.call(thisArg, event);
+      }
+    }
+  }
+});
+
+// node_modules/ws/lib/extension.js
+var require_extension = __commonJS({
+  "node_modules/ws/lib/extension.js"(exports2, module2) {
+    "use strict";
+    var { tokenChars } = require_validation();
+    function push(dest, name, elem) {
+      if (dest[name] === void 0) dest[name] = [elem];
+      else dest[name].push(elem);
+    }
+    function parse(header) {
+      const offers = /* @__PURE__ */ Object.create(null);
+      let params = /* @__PURE__ */ Object.create(null);
+      let mustUnescape = false;
+      let isEscaping = false;
+      let inQuotes = false;
+      let extensionName;
+      let paramName;
+      let start = -1;
+      let code = -1;
+      let end = -1;
+      let i = 0;
+      for (; i < header.length; i++) {
+        code = header.charCodeAt(i);
+        if (extensionName === void 0) {
+          if (end === -1 && tokenChars[code] === 1) {
+            if (start === -1) start = i;
+          } else if (i !== 0 && (code === 32 || code === 9)) {
+            if (end === -1 && start !== -1) end = i;
+          } else if (code === 59 || code === 44) {
+            if (start === -1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (end === -1) end = i;
+            const name = header.slice(start, end);
+            if (code === 44) {
+              push(offers, name, params);
+              params = /* @__PURE__ */ Object.create(null);
+            } else {
+              extensionName = name;
+            }
+            start = end = -1;
+          } else {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+        } else if (paramName === void 0) {
+          if (end === -1 && tokenChars[code] === 1) {
+            if (start === -1) start = i;
+          } else if (code === 32 || code === 9) {
+            if (end === -1 && start !== -1) end = i;
+          } else if (code === 59 || code === 44) {
+            if (start === -1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (end === -1) end = i;
+            push(params, header.slice(start, end), true);
+            if (code === 44) {
+              push(offers, extensionName, params);
+              params = /* @__PURE__ */ Object.create(null);
+              extensionName = void 0;
+            }
+            start = end = -1;
+          } else if (code === 61 && start !== -1 && end === -1) {
+            paramName = header.slice(start, i);
+            start = end = -1;
+          } else {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+        } else {
+          if (isEscaping) {
+            if (tokenChars[code] !== 1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (start === -1) start = i;
+            else if (!mustUnescape) mustUnescape = true;
+            isEscaping = false;
+          } else if (inQuotes) {
+            if (tokenChars[code] === 1) {
+              if (start === -1) start = i;
+            } else if (code === 34 && start !== -1) {
+              inQuotes = false;
+              end = i;
+            } else if (code === 92) {
+              isEscaping = true;
+            } else {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+          } else if (code === 34 && header.charCodeAt(i - 1) === 61) {
+            inQuotes = true;
+          } else if (end === -1 && tokenChars[code] === 1) {
+            if (start === -1) start = i;
+          } else if (start !== -1 && (code === 32 || code === 9)) {
+            if (end === -1) end = i;
+          } else if (code === 59 || code === 44) {
+            if (start === -1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (end === -1) end = i;
+            let value = header.slice(start, end);
+            if (mustUnescape) {
+              value = value.replace(/\\/g, "");
+              mustUnescape = false;
+            }
+            push(params, paramName, value);
+            if (code === 44) {
+              push(offers, extensionName, params);
+              params = /* @__PURE__ */ Object.create(null);
+              extensionName = void 0;
+            }
+            paramName = void 0;
+            start = end = -1;
+          } else {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+        }
+      }
+      if (start === -1 || inQuotes || code === 32 || code === 9) {
+        throw new SyntaxError("Unexpected end of input");
+      }
+      if (end === -1) end = i;
+      const token = header.slice(start, end);
+      if (extensionName === void 0) {
+        push(offers, token, params);
+      } else {
+        if (paramName === void 0) {
+          push(params, token, true);
+        } else if (mustUnescape) {
+          push(params, paramName, token.replace(/\\/g, ""));
+        } else {
+          push(params, paramName, token);
+        }
+        push(offers, extensionName, params);
+      }
+      return offers;
+    }
+    function format(extensions) {
+      return Object.keys(extensions).map((extension) => {
+        let configurations = extensions[extension];
+        if (!Array.isArray(configurations)) configurations = [configurations];
+        return configurations.map((params) => {
+          return [extension].concat(
+            Object.keys(params).map((k) => {
+              let values = params[k];
+              if (!Array.isArray(values)) values = [values];
+              return values.map((v) => v === true ? k : `${k}=${v}`).join("; ");
+            })
+          ).join("; ");
+        }).join(", ");
+      }).join(", ");
+    }
+    module2.exports = { format, parse };
+  }
+});
+
+// node_modules/ws/lib/websocket.js
+var require_websocket = __commonJS({
+  "node_modules/ws/lib/websocket.js"(exports2, module2) {
+    "use strict";
+    var EventEmitter = require("events");
+    var https = require("https");
+    var http = require("http");
+    var net = require("net");
+    var querystring = require("querystring");
+    var tls = require("tls");
+    var { randomBytes, createHash } = require("crypto");
+    var { Duplex, Readable } = require("stream");
+    var { URL: URL2 } = require("url");
+    var PerMessageDeflate = require_permessage_deflate();
+    var Receiver = require_receiver();
+    var Sender = require_sender();
+    var { isBlob } = require_validation();
+    var {
+      BINARY_TYPES,
+      CLOSE_TIMEOUT,
+      EMPTY_BUFFER,
+      GUID,
+      kForOnEventAttribute,
+      kListener,
+      kStatusCode,
+      kWebSocket,
+      NOOP
+    } = require_constants();
+    var {
+      EventTarget: { addEventListener, removeEventListener }
+    } = require_event_target();
+    var { format, parse } = require_extension();
+    var { toBuffer } = require_buffer_util();
+    var kAborted = Symbol("kAborted");
+    var protocolVersions = [8, 13];
+    var readyStates = ["CONNECTING", "OPEN", "CLOSING", "CLOSED"];
+    var subprotocolRegex = /^[!#$%&'*+\-.0-9A-Z^_`|a-z~]+$/;
+    var WebSocket = class _WebSocket extends EventEmitter {
+      /**
+       * Create a new `WebSocket`.
+       *
+       * @param {(String|URL)} address The URL to which to connect
+       * @param {(String|String[])} [protocols] The subprotocols
+       * @param {Object} [options] Connection options
+       */
+      constructor(address, protocols, options) {
+        super();
+        this._binaryType = BINARY_TYPES[0];
+        this._closeCode = 1006;
+        this._closeFrameReceived = false;
+        this._closeFrameSent = false;
+        this._closeMessage = EMPTY_BUFFER;
+        this._closeTimer = null;
+        this._errorEmitted = false;
+        this._extensions = {};
+        this._paused = false;
+        this._protocol = "";
+        this._readyState = _WebSocket.CONNECTING;
+        this._receiver = null;
+        this._sender = null;
+        this._socket = null;
+        if (address !== null) {
+          this._bufferedAmount = 0;
+          this._isServer = false;
+          this._redirects = 0;
+          if (protocols === void 0) {
+            if (!options || options.protocols === void 0) {
+              protocols = [];
+            } else if (Array.isArray(options.protocols)) {
+              protocols = options.protocols;
+            } else {
+              protocols = [options.protocols];
+            }
+          } else if (!Array.isArray(protocols)) {
+            if (typeof protocols === "object" && protocols !== null) {
+              options = protocols;
+              if (options.protocols === void 0) {
+                protocols = [];
+              } else if (Array.isArray(options.protocols)) {
+                protocols = options.protocols;
+              } else {
+                protocols = [options.protocols];
+              }
+            } else {
+              protocols = [protocols];
+            }
+          }
+          options = initAsClient(this, address, protocols, options);
+        } else {
+          this._isServer = true;
+        }
+        if (options.autoPong) {
+          this._autoPong = true;
+          this._autoPongComplete = () => autoPongComplete(this);
+          this._pendingAutoPongs = 0;
+          this._maxPendingAutoPongs = options.maxPendingAutoPongs | 0;
+        }
+        this._closeTimeout = options.closeTimeout;
+      }
+      /**
+       * For historical reasons, the custom "nodebuffer" type is used by the default
+       * instead of "blob".
+       *
+       * @type {String}
+       */
+      get binaryType() {
+        return this._binaryType;
+      }
+      set binaryType(type) {
+        if (!BINARY_TYPES.includes(type)) return;
+        this._binaryType = type;
+        if (this._receiver) this._receiver._binaryType = type;
+      }
+      /**
+       * @type {Number}
+       */
+      get bufferedAmount() {
+        if (!this._socket) return this._bufferedAmount;
+        return this._socket._writableState.length + this._sender._bufferedBytes;
+      }
+      /**
+       * @type {String}
+       */
+      get extensions() {
+        return Object.keys(this._extensions).join();
+      }
+      /**
+       * @type {Boolean}
+       */
+      get isPaused() {
+        return this._paused;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onclose() {
+        return null;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onerror() {
+        return null;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onopen() {
+        return null;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onmessage() {
+        return null;
+      }
+      /**
+       * @type {String}
+       */
+      get protocol() {
+        return this._protocol;
+      }
+      /**
+       * @type {Number}
+       */
+      get readyState() {
+        return this._readyState;
+      }
+      /**
+       * @type {String}
+       */
+      get url() {
+        return this._url;
+      }
+      /**
+       * Set up the socket and the internal resources.
+       *
+       * @param {Duplex} socket The network socket between the server and client
+       * @param {Buffer} head The first packet of the upgraded stream
+       * @param {Object} options Options object
+       * @param {Boolean} [options.allowSynchronousEvents=false] Specifies whether
+       *     any of the `'message'`, `'ping'`, and `'pong'` events can be emitted
+       *     multiple times in the same tick
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Number} [options.maxBufferedChunks=0] The maximum number of
+       *     buffered data chunks
+       * @param {Number} [options.maxFragments=0] The maximum number of message
+       *     fragments
+       * @param {Number} [options.maxPayload=0] The maximum allowed message size
+       * @param {Boolean} [options.skipUTF8Validation=false] Specifies whether or
+       *     not to skip UTF-8 validation for text and close messages
+       * @private
+       */
+      setSocket(socket, head, options) {
+        const receiver = new Receiver({
+          allowSynchronousEvents: options.allowSynchronousEvents,
+          binaryType: this.binaryType,
+          extensions: this._extensions,
+          isServer: this._isServer,
+          maxBufferedChunks: options.maxBufferedChunks,
+          maxFragments: options.maxFragments,
+          maxPayload: options.maxPayload,
+          skipUTF8Validation: options.skipUTF8Validation
+        });
+        const sender = new Sender(socket, this._extensions, options.generateMask);
+        this._receiver = receiver;
+        this._sender = sender;
+        this._socket = socket;
+        receiver[kWebSocket] = this;
+        sender[kWebSocket] = this;
+        socket[kWebSocket] = this;
+        receiver.on("conclude", receiverOnConclude);
+        receiver.on("drain", receiverOnDrain);
+        receiver.on("error", receiverOnError);
+        receiver.on("message", receiverOnMessage);
+        receiver.on("ping", receiverOnPing);
+        receiver.on("pong", receiverOnPong);
+        sender.onerror = senderOnError;
+        if (socket.setTimeout) socket.setTimeout(0);
+        if (socket.setNoDelay) socket.setNoDelay();
+        if (head.length > 0) socket.unshift(head);
+        socket.on("close", socketOnClose);
+        socket.on("data", socketOnData);
+        socket.on("end", socketOnEnd);
+        socket.on("error", socketOnError);
+        this._readyState = _WebSocket.OPEN;
+        this.emit("open");
+      }
+      /**
+       * Emit the `'close'` event.
+       *
+       * @private
+       */
+      emitClose() {
+        if (!this._socket) {
+          this._readyState = _WebSocket.CLOSED;
+          this.emit("close", this._closeCode, this._closeMessage);
+          return;
+        }
+        if (this._extensions[PerMessageDeflate.extensionName]) {
+          this._extensions[PerMessageDeflate.extensionName].cleanup();
+        }
+        this._receiver.removeAllListeners();
+        this._readyState = _WebSocket.CLOSED;
+        this.emit("close", this._closeCode, this._closeMessage);
+      }
+      /**
+       * Start a closing handshake.
+       *
+       *          +----------+   +-----------+   +----------+
+       *     - - -|ws.close()|-->|close frame|-->|ws.close()|- - -
+       *    |     +----------+   +-----------+   +----------+     |
+       *          +----------+   +-----------+         |
+       * CLOSING  |ws.close()|<--|close frame|<--+-----+       CLOSING
+       *          +----------+   +-----------+   |
+       *    |           |                        |   +---+        |
+       *                +------------------------+-->|fin| - - - -
+       *    |         +---+                      |   +---+
+       *     - - - - -|fin|<---------------------+
+       *              +---+
+       *
+       * @param {Number} [code] Status code explaining why the connection is closing
+       * @param {(String|Buffer)} [data] The reason why the connection is
+       *     closing
+       * @public
+       */
+      close(code, data) {
+        if (this.readyState === _WebSocket.CLOSED) return;
+        if (this.readyState === _WebSocket.CONNECTING) {
+          const msg = "WebSocket was closed before the connection was established";
+          abortHandshake(this, this._req, msg);
+          return;
+        }
+        if (this.readyState === _WebSocket.CLOSING) {
+          if (this._closeFrameSent && (this._closeFrameReceived || this._receiver._writableState.errorEmitted)) {
+            this._socket.end();
+          }
+          return;
+        }
+        this._sender.close(code, data, !this._isServer, (err) => {
+          if (err) return;
+          this._closeFrameSent = true;
+          if (this._closeFrameReceived || this._receiver._writableState.errorEmitted) {
+            this._socket.end();
+          }
+        });
+        this._readyState = _WebSocket.CLOSING;
+        setCloseTimer(this);
+      }
+      /**
+       * Pause the socket.
+       *
+       * @public
+       */
+      pause() {
+        if (this.readyState === _WebSocket.CONNECTING || this.readyState === _WebSocket.CLOSED) {
+          return;
+        }
+        this._paused = true;
+        this._socket.pause();
+      }
+      /**
+       * Send a ping.
+       *
+       * @param {*} [data] The data to send
+       * @param {Boolean} [mask] Indicates whether or not to mask `data`
+       * @param {Function} [cb] Callback which is executed when the ping is sent
+       * @public
+       */
+      ping(data, mask, cb) {
+        if (this.readyState === _WebSocket.CONNECTING) {
+          throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");
+        }
+        if (typeof data === "function") {
+          cb = data;
+          data = mask = void 0;
+        } else if (typeof mask === "function") {
+          cb = mask;
+          mask = void 0;
+        }
+        if (typeof data === "number") data = data.toString();
+        if (this.readyState !== _WebSocket.OPEN) {
+          sendAfterClose(this, data, cb);
+          return;
+        }
+        if (mask === void 0) mask = !this._isServer;
+        this._sender.ping(data || EMPTY_BUFFER, mask, cb);
+      }
+      /**
+       * Send a pong.
+       *
+       * @param {*} [data] The data to send
+       * @param {Boolean} [mask] Indicates whether or not to mask `data`
+       * @param {Function} [cb] Callback which is executed when the pong is sent
+       * @public
+       */
+      pong(data, mask, cb) {
+        if (this.readyState === _WebSocket.CONNECTING) {
+          throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");
+        }
+        if (typeof data === "function") {
+          cb = data;
+          data = mask = void 0;
+        } else if (typeof mask === "function") {
+          cb = mask;
+          mask = void 0;
+        }
+        if (typeof data === "number") data = data.toString();
+        if (this.readyState !== _WebSocket.OPEN) {
+          sendAfterClose(this, data, cb);
+          return;
+        }
+        if (mask === void 0) mask = !this._isServer;
+        this._sender.pong(data || EMPTY_BUFFER, mask, cb);
+      }
+      /**
+       * Resume the socket.
+       *
+       * @public
+       */
+      resume() {
+        if (this.readyState === _WebSocket.CONNECTING || this.readyState === _WebSocket.CLOSED) {
+          return;
+        }
+        this._paused = false;
+        if (!this._receiver._writableState.needDrain) this._socket.resume();
+      }
+      /**
+       * Send a data message.
+       *
+       * @param {*} data The message to send
+       * @param {Object} [options] Options object
+       * @param {Boolean} [options.binary] Specifies whether `data` is binary or
+       *     text
+       * @param {Boolean} [options.compress] Specifies whether or not to compress
+       *     `data`
+       * @param {Boolean} [options.fin=true] Specifies whether the fragment is the
+       *     last one
+       * @param {Boolean} [options.mask] Specifies whether or not to mask `data`
+       * @param {Function} [cb] Callback which is executed when data is written out
+       * @public
+       */
+      send(data, options, cb) {
+        if (this.readyState === _WebSocket.CONNECTING) {
+          throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");
+        }
+        if (typeof options === "function") {
+          cb = options;
+          options = {};
+        }
+        if (typeof data === "number") data = data.toString();
+        if (this.readyState !== _WebSocket.OPEN) {
+          sendAfterClose(this, data, cb);
+          return;
+        }
+        const opts = {
+          binary: typeof data !== "string",
+          mask: !this._isServer,
+          compress: true,
+          fin: true,
+          ...options
+        };
+        if (!this._extensions[PerMessageDeflate.extensionName]) {
+          opts.compress = false;
+        }
+        this._sender.send(data || EMPTY_BUFFER, opts, cb);
+      }
+      /**
+       * Forcibly close the connection.
+       *
+       * @public
+       */
+      terminate() {
+        if (this.readyState === _WebSocket.CLOSED) return;
+        if (this.readyState === _WebSocket.CONNECTING) {
+          const msg = "WebSocket was closed before the connection was established";
+          abortHandshake(this, this._req, msg);
+          return;
+        }
+        if (this._socket) {
+          this._readyState = _WebSocket.CLOSING;
+          this._socket.destroy();
+        }
+      }
+    };
+    Object.defineProperty(WebSocket, "CONNECTING", {
+      enumerable: true,
+      value: readyStates.indexOf("CONNECTING")
+    });
+    Object.defineProperty(WebSocket.prototype, "CONNECTING", {
+      enumerable: true,
+      value: readyStates.indexOf("CONNECTING")
+    });
+    Object.defineProperty(WebSocket, "OPEN", {
+      enumerable: true,
+      value: readyStates.indexOf("OPEN")
+    });
+    Object.defineProperty(WebSocket.prototype, "OPEN", {
+      enumerable: true,
+      value: readyStates.indexOf("OPEN")
+    });
+    Object.defineProperty(WebSocket, "CLOSING", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSING")
+    });
+    Object.defineProperty(WebSocket.prototype, "CLOSING", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSING")
+    });
+    Object.defineProperty(WebSocket, "CLOSED", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSED")
+    });
+    Object.defineProperty(WebSocket.prototype, "CLOSED", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSED")
+    });
+    [
+      "binaryType",
+      "bufferedAmount",
+      "extensions",
+      "isPaused",
+      "protocol",
+      "readyState",
+      "url"
+    ].forEach((property) => {
+      Object.defineProperty(WebSocket.prototype, property, { enumerable: true });
+    });
+    ["open", "error", "close", "message"].forEach((method) => {
+      Object.defineProperty(WebSocket.prototype, `on${method}`, {
+        enumerable: true,
+        get() {
+          for (const listener of this.listeners(method)) {
+            if (listener[kForOnEventAttribute]) return listener[kListener];
+          }
+          return null;
+        },
+        set(handler) {
+          for (const listener of this.listeners(method)) {
+            if (listener[kForOnEventAttribute]) {
+              this.removeListener(method, listener);
+              break;
+            }
+          }
+          if (typeof handler !== "function") return;
+          this.addEventListener(method, handler, {
+            [kForOnEventAttribute]: true
+          });
+        }
+      });
+    });
+    WebSocket.prototype.addEventListener = addEventListener;
+    WebSocket.prototype.removeEventListener = removeEventListener;
+    module2.exports = WebSocket;
+    function initAsClient(websocket, address, protocols, options) {
+      const opts = {
+        allowSynchronousEvents: true,
+        autoPong: true,
+        closeTimeout: CLOSE_TIMEOUT,
+        protocolVersion: protocolVersions[1],
+        maxBufferedChunks: 256 * 1024,
+        maxFragments: 16 * 1024,
+        maxPayload: 100 * 1024 * 1024,
+        maxPendingAutoPongs: 60,
+        skipUTF8Validation: false,
+        perMessageDeflate: true,
+        followRedirects: false,
+        maxRedirects: 10,
+        ...options,
+        socketPath: void 0,
+        hostname: void 0,
+        protocol: void 0,
+        protocols: void 0,
+        timeout: void 0,
+        method: "GET",
+        host: void 0,
+        path: void 0,
+        port: void 0
+      };
+      if (!protocolVersions.includes(opts.protocolVersion)) {
+        throw new RangeError(
+          `Unsupported protocol version: ${opts.protocolVersion} (supported versions: ${protocolVersions.join(", ")})`
+        );
+      }
+      let parsedUrl;
+      if (address instanceof URL2) {
+        parsedUrl = address;
+      } else {
+        try {
+          parsedUrl = new URL2(address);
+        } catch {
+          throw new SyntaxError(`Invalid URL: ${address}`);
+        }
+      }
+      if (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") {
+        parsedUrl = new URL2(parsedUrl);
+        parsedUrl.protocol = parsedUrl.protocol === "http:" ? "ws:" : "wss:";
+      }
+      websocket._url = parsedUrl.href;
+      const isSecure = parsedUrl.protocol === "wss:";
+      const isIpcUrl = parsedUrl.protocol === "ws+unix:";
+      let invalidUrlMessage;
+      if (parsedUrl.protocol !== "ws:" && !isSecure && !isIpcUrl) {
+        invalidUrlMessage = `The URL's protocol must be one of "ws:", "wss:", "http:", "https:", or "ws+unix:"`;
+      } else if (isIpcUrl && !parsedUrl.pathname) {
+        invalidUrlMessage = "The URL's pathname is empty";
+      } else if (parsedUrl.hash) {
+        invalidUrlMessage = "The URL contains a fragment identifier";
+      }
+      if (invalidUrlMessage) {
+        const err = new SyntaxError(invalidUrlMessage);
+        if (websocket._redirects === 0) {
+          throw err;
+        } else {
+          emitErrorAndClose(websocket, err);
+          return;
+        }
+      }
+      const defaultPort = isSecure ? 443 : 80;
+      const key = randomBytes(16).toString("base64");
+      const request = isSecure ? https.request : http.request;
+      const protocolSet = /* @__PURE__ */ new Set();
+      let perMessageDeflate;
+      opts.createConnection = opts.createConnection || (isSecure ? tlsConnect : netConnect);
+      opts.defaultPort = opts.defaultPort || defaultPort;
+      opts.port = parsedUrl.port || defaultPort;
+      opts.host = parsedUrl.hostname.startsWith("[") ? parsedUrl.hostname.slice(1, -1) : parsedUrl.hostname;
+      opts.headers = {
+        ...opts.headers,
+        "Sec-WebSocket-Version": opts.protocolVersion,
+        "Sec-WebSocket-Key": key,
+        Connection: "Upgrade",
+        Upgrade: "websocket"
+      };
+      opts.path = parsedUrl.pathname + parsedUrl.search;
+      opts.timeout = opts.handshakeTimeout;
+      if (opts.perMessageDeflate) {
+        perMessageDeflate = new PerMessageDeflate({
+          ...opts.perMessageDeflate,
+          isServer: false,
+          maxPayload: opts.maxPayload
+        });
+        opts.headers["Sec-WebSocket-Extensions"] = format({
+          [PerMessageDeflate.extensionName]: perMessageDeflate.offer()
+        });
+      }
+      if (protocols.length) {
+        for (const protocol of protocols) {
+          if (typeof protocol !== "string" || !subprotocolRegex.test(protocol) || protocolSet.has(protocol)) {
+            throw new SyntaxError(
+              "An invalid or duplicated subprotocol was specified"
+            );
+          }
+          protocolSet.add(protocol);
+        }
+        opts.headers["Sec-WebSocket-Protocol"] = protocols.join(",");
+      }
+      if (opts.origin) {
+        if (opts.protocolVersion < 13) {
+          opts.headers["Sec-WebSocket-Origin"] = opts.origin;
+        } else {
+          opts.headers.Origin = opts.origin;
+        }
+      }
+      if (parsedUrl.username || parsedUrl.password) {
+        const username = querystring.unescape(parsedUrl.username);
+        const password = querystring.unescape(parsedUrl.password);
+        opts.auth = `${username}:${password}`;
+      }
+      if (isIpcUrl) {
+        const i = opts.path.indexOf(":");
+        if (i === -1) {
+          opts.socketPath = opts.path;
+          opts.path = "";
+        } else {
+          opts.socketPath = opts.path.slice(0, i);
+          opts.path = opts.path.slice(i + 1);
+        }
+      }
+      let req;
+      if (opts.followRedirects) {
+        if (websocket._redirects === 0) {
+          websocket._originalIpc = isIpcUrl;
+          websocket._originalSecure = isSecure;
+          websocket._originalHostOrSocketPath = isIpcUrl ? opts.socketPath : parsedUrl.host;
+          const headers = options && options.headers;
+          options = { ...options, headers: {} };
+          if (headers) {
+            for (const [key2, value] of Object.entries(headers)) {
+              options.headers[key2.toLowerCase()] = value;
+            }
+          }
+        } else if (websocket.listenerCount("redirect") === 0) {
+          const isSameHost = isIpcUrl ? websocket._originalIpc ? opts.socketPath === websocket._originalHostOrSocketPath : false : websocket._originalIpc ? false : parsedUrl.host === websocket._originalHostOrSocketPath;
+          if (!isSameHost || websocket._originalSecure && !isSecure) {
+            delete opts.headers.authorization;
+            delete opts.headers.cookie;
+            if (!isSameHost) delete opts.headers.host;
+            opts.auth = void 0;
+          }
+        }
+        if (opts.auth && !options.headers.authorization) {
+          options.headers.authorization = "Basic " + Buffer.from(opts.auth).toString("base64");
+        }
+        try {
+          req = websocket._req = request(opts);
+        } catch (err) {
+          if (websocket._redirects === 0) throw err;
+          emitErrorAndClose(websocket, err);
+          return;
+        }
+        if (websocket._redirects) {
+          websocket.emit("redirect", websocket.url, req);
+        }
+      } else {
+        req = websocket._req = request(opts);
+      }
+      if (opts.timeout) {
+        req.on("timeout", () => {
+          abortHandshake(websocket, req, "Opening handshake has timed out");
+        });
+      }
+      req.on("error", (err) => {
+        if (req === null || req[kAborted]) return;
+        req = websocket._req = null;
+        emitErrorAndClose(websocket, err);
+      });
+      req.on("information", (info) => {
+        if (req[kAborted]) return;
+        abortHandshake(
+          websocket,
+          req,
+          `Unexpected server response: ${info.statusCode}`
+        );
+      });
+      req.on("response", (res) => {
+        if (req[kAborted]) return;
+        const location = res.headers.location;
+        const statusCode = res.statusCode;
+        if (location && opts.followRedirects && statusCode >= 300 && statusCode < 400) {
+          if (++websocket._redirects > opts.maxRedirects) {
+            abortHandshake(websocket, req, "Maximum redirects exceeded");
+            return;
+          }
+          req.abort();
+          let addr;
+          try {
+            addr = new URL2(location, address);
+          } catch (e) {
+            const err = new SyntaxError(`Invalid URL: ${location}`);
+            emitErrorAndClose(websocket, err);
+            return;
+          }
+          initAsClient(websocket, addr, protocols, options);
+        } else if (!websocket.emit("unexpected-response", req, res)) {
+          abortHandshake(
+            websocket,
+            req,
+            `Unexpected server response: ${res.statusCode}`
+          );
+        }
+      });
+      req.on("upgrade", (res, socket, head) => {
+        if (req[kAborted]) return;
+        websocket.emit("upgrade", res);
+        if (websocket.readyState !== WebSocket.CONNECTING) return;
+        req = websocket._req = null;
+        const upgrade = res.headers.upgrade;
+        if (upgrade === void 0 || upgrade.toLowerCase() !== "websocket") {
+          abortHandshake(websocket, socket, "Invalid Upgrade header");
+          return;
+        }
+        const digest = createHash("sha1").update(key + GUID).digest("base64");
+        if (res.headers["sec-websocket-accept"] !== digest) {
+          abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
+          return;
+        }
+        const serverProt = res.headers["sec-websocket-protocol"];
+        let protError;
+        if (serverProt !== void 0) {
+          if (!protocolSet.size) {
+            protError = "Server sent a subprotocol but none was requested";
+          } else if (!protocolSet.has(serverProt)) {
+            protError = "Server sent an invalid subprotocol";
+          }
+        } else if (protocolSet.size) {
+          protError = "Server sent no subprotocol";
+        }
+        if (protError) {
+          abortHandshake(websocket, socket, protError);
+          return;
+        }
+        if (serverProt) websocket._protocol = serverProt;
+        const secWebSocketExtensions = res.headers["sec-websocket-extensions"];
+        if (secWebSocketExtensions !== void 0) {
+          if (!perMessageDeflate) {
+            const message = "Server sent a Sec-WebSocket-Extensions header but no extension was requested";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          let extensions;
+          try {
+            extensions = parse(secWebSocketExtensions);
+          } catch (err) {
+            const message = "Invalid Sec-WebSocket-Extensions header";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          const extensionNames = Object.keys(extensions);
+          if (extensionNames.length !== 1 || extensionNames[0] !== PerMessageDeflate.extensionName) {
+            const message = "Server indicated an extension that was not requested";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          try {
+            perMessageDeflate.accept(extensions[PerMessageDeflate.extensionName]);
+          } catch (err) {
+            const message = "Invalid Sec-WebSocket-Extensions header";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          websocket._extensions[PerMessageDeflate.extensionName] = perMessageDeflate;
+        }
+        websocket.setSocket(socket, head, {
+          allowSynchronousEvents: opts.allowSynchronousEvents,
+          generateMask: opts.generateMask,
+          maxBufferedChunks: opts.maxBufferedChunks,
+          maxFragments: opts.maxFragments,
+          maxPayload: opts.maxPayload,
+          skipUTF8Validation: opts.skipUTF8Validation
+        });
+      });
+      if (opts.finishRequest) {
+        opts.finishRequest(req, websocket);
+      } else {
+        req.end();
+      }
+      return opts;
+    }
+    function emitErrorAndClose(websocket, err) {
+      websocket._readyState = WebSocket.CLOSING;
+      websocket._errorEmitted = true;
+      websocket.emit("error", err);
+      websocket.emitClose();
+    }
+    function netConnect(options) {
+      options.path = options.socketPath;
+      return net.connect(options);
+    }
+    function tlsConnect(options) {
+      options.path = void 0;
+      if (!options.servername && options.servername !== "") {
+        options.servername = net.isIP(options.host) ? "" : options.host;
+      }
+      return tls.connect(options);
+    }
+    function abortHandshake(websocket, stream, message) {
+      websocket._readyState = WebSocket.CLOSING;
+      const err = new Error(message);
+      Error.captureStackTrace(err, abortHandshake);
+      if (stream.setHeader) {
+        stream[kAborted] = true;
+        stream.abort();
+        if (stream.socket && !stream.socket.destroyed) {
+          stream.socket.destroy();
+        }
+        process.nextTick(emitErrorAndClose, websocket, err);
+      } else {
+        stream.destroy(err);
+        stream.once("error", websocket.emit.bind(websocket, "error"));
+        stream.once("close", websocket.emitClose.bind(websocket));
+      }
+    }
+    function sendAfterClose(websocket, data, cb) {
+      if (data) {
+        const length = isBlob(data) ? data.size : toBuffer(data).length;
+        if (websocket._socket) websocket._sender._bufferedBytes += length;
+        else websocket._bufferedAmount += length;
+      }
+      if (cb) {
+        const err = new Error(
+          `WebSocket is not open: readyState ${websocket.readyState} (${readyStates[websocket.readyState]})`
+        );
+        process.nextTick(cb, err);
+      }
+    }
+    function receiverOnConclude(code, reason) {
+      const websocket = this[kWebSocket];
+      websocket._closeFrameReceived = true;
+      websocket._closeCode = code;
+      if (reason.length === 0) {
+        websocket._closeMessage = EMPTY_BUFFER;
+      } else {
+        websocket._closeMessage = Buffer.allocUnsafeSlow(reason.length);
+        websocket._closeMessage.set(reason);
+      }
+      if (websocket._socket[kWebSocket] === void 0) return;
+      websocket._socket.removeListener("data", socketOnData);
+      process.nextTick(resume, websocket._socket);
+      if (code === 1005) websocket.close();
+      else websocket.close(code, reason);
+    }
+    function receiverOnDrain() {
+      const websocket = this[kWebSocket];
+      if (!websocket.isPaused) websocket._socket.resume();
+    }
+    function receiverOnError(err) {
+      const websocket = this[kWebSocket];
+      if (websocket._socket[kWebSocket] !== void 0) {
+        websocket._socket.removeListener("data", socketOnData);
+        process.nextTick(resume, websocket._socket);
+        websocket.close(err[kStatusCode]);
+      }
+      if (!websocket._errorEmitted) {
+        websocket._errorEmitted = true;
+        websocket.emit("error", err);
+      }
+    }
+    function receiverOnFinish() {
+      this[kWebSocket].emitClose();
+    }
+    function receiverOnMessage(data, isBinary) {
+      this[kWebSocket].emit("message", data, isBinary);
+    }
+    function receiverOnPing(data) {
+      const websocket = this[kWebSocket];
+      if (websocket._autoPong && websocket.readyState === WebSocket.OPEN) {
+        if (websocket._maxPendingAutoPongs > 0 && websocket._pendingAutoPongs >= websocket._maxPendingAutoPongs) {
+          websocket.terminate();
+        } else {
+          websocket._pendingAutoPongs++;
+          websocket.pong(data, !this._isServer, websocket._autoPongComplete);
+        }
+      }
+      websocket.emit("ping", data);
+    }
+    function autoPongComplete(websocket) {
+      websocket._pendingAutoPongs--;
+    }
+    function receiverOnPong(data) {
+      this[kWebSocket].emit("pong", data);
+    }
+    function resume(stream) {
+      stream.resume();
+    }
+    function senderOnError(err) {
+      const websocket = this[kWebSocket];
+      if (websocket.readyState === WebSocket.CLOSED) return;
+      if (websocket.readyState === WebSocket.OPEN) {
+        websocket._readyState = WebSocket.CLOSING;
+        setCloseTimer(websocket);
+      }
+      this._socket.end();
+      if (!websocket._errorEmitted) {
+        websocket._errorEmitted = true;
+        websocket.emit("error", err);
+      }
+    }
+    function setCloseTimer(websocket) {
+      websocket._closeTimer = setTimeout(
+        websocket._socket.destroy.bind(websocket._socket),
+        websocket._closeTimeout
+      );
+    }
+    function socketOnClose() {
+      const websocket = this[kWebSocket];
+      this.removeListener("close", socketOnClose);
+      this.removeListener("data", socketOnData);
+      this.removeListener("end", socketOnEnd);
+      websocket._readyState = WebSocket.CLOSING;
+      if (!this._readableState.endEmitted && !websocket._closeFrameReceived && !websocket._receiver._writableState.errorEmitted && this._readableState.length !== 0) {
+        const chunk = this.read(this._readableState.length);
+        websocket._receiver.write(chunk);
+      }
+      websocket._receiver.end();
+      this[kWebSocket] = void 0;
+      clearTimeout(websocket._closeTimer);
+      if (websocket._receiver._writableState.finished || websocket._receiver._writableState.errorEmitted) {
+        websocket.emitClose();
+      } else {
+        websocket._receiver.on("error", receiverOnFinish);
+        websocket._receiver.on("finish", receiverOnFinish);
+      }
+    }
+    function socketOnData(chunk) {
+      if (!this[kWebSocket]._receiver.write(chunk)) {
+        this.pause();
+      }
+    }
+    function socketOnEnd() {
+      const websocket = this[kWebSocket];
+      websocket._readyState = WebSocket.CLOSING;
+      websocket._receiver.end();
+      this.end();
+    }
+    function socketOnError() {
+      const websocket = this[kWebSocket];
+      this.removeListener("error", socketOnError);
+      this.on("error", NOOP);
+      if (websocket) {
+        websocket._readyState = WebSocket.CLOSING;
+        this.destroy();
+      }
+    }
+  }
+});
+
+// node_modules/ws/lib/stream.js
+var require_stream = __commonJS({
+  "node_modules/ws/lib/stream.js"(exports2, module2) {
+    "use strict";
+    var WebSocket = require_websocket();
+    var { Duplex } = require("stream");
+    function emitClose(stream) {
+      stream.emit("close");
+    }
+    function duplexOnEnd() {
+      if (!this.destroyed && this._writableState.finished) {
+        this.destroy();
+      }
+    }
+    function duplexOnError(err) {
+      this.removeListener("error", duplexOnError);
+      this.destroy();
+      if (this.listenerCount("error") === 0) {
+        this.emit("error", err);
+      }
+    }
+    function createWebSocketStream(ws, options) {
+      let terminateOnDestroy = true;
+      const duplex = new Duplex({
+        ...options,
+        autoDestroy: false,
+        emitClose: false,
+        objectMode: false,
+        writableObjectMode: false
+      });
+      ws.on("message", function message(msg, isBinary) {
+        const data = !isBinary && duplex._readableState.objectMode ? msg.toString() : msg;
+        if (!duplex.push(data)) ws.pause();
+      });
+      ws.once("error", function error(err) {
+        if (duplex.destroyed) return;
+        terminateOnDestroy = false;
+        duplex.destroy(err);
+      });
+      ws.once("close", function close() {
+        if (duplex.destroyed) return;
+        duplex.push(null);
+      });
+      duplex._destroy = function(err, callback) {
+        if (ws.readyState === ws.CLOSED) {
+          callback(err);
+          process.nextTick(emitClose, duplex);
+          return;
+        }
+        let called = false;
+        ws.once("error", function error(err2) {
+          called = true;
+          callback(err2);
+        });
+        ws.once("close", function close() {
+          if (!called) callback(err);
+          process.nextTick(emitClose, duplex);
+        });
+        if (terminateOnDestroy) ws.terminate();
+      };
+      duplex._final = function(callback) {
+        if (ws.readyState === ws.CONNECTING) {
+          ws.once("open", function open() {
+            duplex._final(callback);
+          });
+          return;
+        }
+        if (ws._socket === null) return;
+        if (ws._socket._writableState.finished) {
+          callback();
+          if (duplex._readableState.endEmitted) duplex.destroy();
+        } else {
+          ws._socket.once("finish", function finish() {
+            callback();
+          });
+          ws.close();
+        }
+      };
+      duplex._read = function() {
+        if (ws.isPaused) ws.resume();
+      };
+      duplex._write = function(chunk, encoding, callback) {
+        if (ws.readyState === ws.CONNECTING) {
+          ws.once("open", function open() {
+            duplex._write(chunk, encoding, callback);
+          });
+          return;
+        }
+        ws.send(chunk, callback);
+      };
+      duplex.on("end", duplexOnEnd);
+      duplex.on("error", duplexOnError);
+      return duplex;
+    }
+    module2.exports = createWebSocketStream;
+  }
+});
+
+// node_modules/ws/lib/subprotocol.js
+var require_subprotocol = __commonJS({
+  "node_modules/ws/lib/subprotocol.js"(exports2, module2) {
+    "use strict";
+    var { tokenChars } = require_validation();
+    function parse(header) {
+      const protocols = /* @__PURE__ */ new Set();
+      let start = -1;
+      let end = -1;
+      let i = 0;
+      for (i; i < header.length; i++) {
+        const code = header.charCodeAt(i);
+        if (end === -1 && tokenChars[code] === 1) {
+          if (start === -1) start = i;
+        } else if (i !== 0 && (code === 32 || code === 9)) {
+          if (end === -1 && start !== -1) end = i;
+        } else if (code === 44) {
+          if (start === -1) {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+          if (end === -1) end = i;
+          const protocol2 = header.slice(start, end);
+          if (protocols.has(protocol2)) {
+            throw new SyntaxError(`The "${protocol2}" subprotocol is duplicated`);
+          }
+          protocols.add(protocol2);
+          start = end = -1;
+        } else {
+          throw new SyntaxError(`Unexpected character at index ${i}`);
+        }
+      }
+      if (start === -1 || end !== -1) {
+        throw new SyntaxError("Unexpected end of input");
+      }
+      const protocol = header.slice(start, i);
+      if (protocols.has(protocol)) {
+        throw new SyntaxError(`The "${protocol}" subprotocol is duplicated`);
+      }
+      protocols.add(protocol);
+      return protocols;
+    }
+    module2.exports = { parse };
+  }
+});
+
+// node_modules/ws/lib/websocket-server.js
+var require_websocket_server = __commonJS({
+  "node_modules/ws/lib/websocket-server.js"(exports2, module2) {
+    "use strict";
+    var EventEmitter = require("events");
+    var http = require("http");
+    var { Duplex } = require("stream");
+    var { createHash } = require("crypto");
+    var extension = require_extension();
+    var PerMessageDeflate = require_permessage_deflate();
+    var subprotocol = require_subprotocol();
+    var WebSocket = require_websocket();
+    var { CLOSE_TIMEOUT, GUID, kWebSocket } = require_constants();
+    var keyRegex = /^[+/0-9A-Za-z]{22}==$/;
+    var RUNNING = 0;
+    var CLOSING = 1;
+    var CLOSED = 2;
+    var WebSocketServer = class extends EventEmitter {
+      /**
+       * Create a `WebSocketServer` instance.
+       *
+       * @param {Object} options Configuration options
+       * @param {Boolean} [options.allowSynchronousEvents=true] Specifies whether
+       *     any of the `'message'`, `'ping'`, and `'pong'` events can be emitted
+       *     multiple times in the same tick
+       * @param {Boolean} [options.autoPong=true] Specifies whether or not to
+       *     automatically send a pong in response to a ping
+       * @param {Number} [options.backlog=511] The maximum length of the queue of
+       *     pending connections
+       * @param {Boolean} [options.clientTracking=true] Specifies whether or not to
+       *     track clients
+       * @param {Number} [options.closeTimeout=30000] Duration in milliseconds to
+       *     wait for the closing handshake to finish after `websocket.close()` is
+       *     called
+       * @param {Function} [options.handleProtocols] A hook to handle protocols
+       * @param {String} [options.host] The hostname where to bind the server
+       * @param {Number} [options.maxBufferedChunks=262144] The maximum number of
+       *     buffered data chunks
+       * @param {Number} [options.maxFragments=16384] The maximum number of message
+       *     fragments
+       * @param {Number} [options.maxPayload=104857600] The maximum allowed message
+       *     size
+       * @param {Number} [options.maxPendingAutoPongs=60] The maximum number of
+       *     pending automatic pongs
+       * @param {Boolean} [options.noServer=false] Enable no server mode
+       * @param {String} [options.path] Accept only connections matching this path
+       * @param {(Boolean|Object)} [options.perMessageDeflate=false] Enable/disable
+       *     permessage-deflate
+       * @param {Number} [options.port] The port where to bind the server
+       * @param {(http.Server|https.Server)} [options.server] A pre-created HTTP/S
+       *     server to use
+       * @param {Boolean} [options.skipUTF8Validation=false] Specifies whether or
+       *     not to skip UTF-8 validation for text and close messages
+       * @param {Function} [options.verifyClient] A hook to reject connections
+       * @param {Function} [options.WebSocket=WebSocket] Specifies the `WebSocket`
+       *     class to use. It must be the `WebSocket` class or class that extends it
+       * @param {Function} [callback] A listener for the `listening` event
+       */
+      constructor(options, callback) {
+        super();
+        options = {
+          allowSynchronousEvents: true,
+          autoPong: true,
+          maxBufferedChunks: 256 * 1024,
+          maxFragments: 16 * 1024,
+          maxPayload: 100 * 1024 * 1024,
+          maxPendingAutoPongs: 60,
+          skipUTF8Validation: false,
+          perMessageDeflate: false,
+          handleProtocols: null,
+          clientTracking: true,
+          closeTimeout: CLOSE_TIMEOUT,
+          verifyClient: null,
+          noServer: false,
+          backlog: null,
+          // use default (511 as implemented in net.js)
+          server: null,
+          host: null,
+          path: null,
+          port: null,
+          WebSocket,
+          ...options
+        };
+        if (options.port == null && !options.server && !options.noServer || options.port != null && (options.server || options.noServer) || options.server && options.noServer) {
+          throw new TypeError(
+            'One and only one of the "port", "server", or "noServer" options must be specified'
+          );
+        }
+        if (options.port != null) {
+          this._server = http.createServer((req, res) => {
+            const body = http.STATUS_CODES[426];
+            res.writeHead(426, {
+              Connection: "Upgrade",
+              "Content-Length": body.length,
+              "Content-Type": "text/plain",
+              Upgrade: "websocket"
+            });
+            res.end(body);
+          });
+          this._server.listen(
+            options.port,
+            options.host,
+            options.backlog,
+            callback
+          );
+        } else if (options.server) {
+          this._server = options.server;
+        }
+        if (this._server) {
+          const emitConnection = this.emit.bind(this, "connection");
+          this._removeListeners = addListeners(this._server, {
+            listening: this.emit.bind(this, "listening"),
+            error: this.emit.bind(this, "error"),
+            upgrade: (req, socket, head) => {
+              this.handleUpgrade(req, socket, head, emitConnection);
+            }
+          });
+        }
+        if (options.perMessageDeflate === true) options.perMessageDeflate = {};
+        if (options.clientTracking) {
+          this.clients = /* @__PURE__ */ new Set();
+          this._shouldEmitClose = false;
+        }
+        this.options = options;
+        this._state = RUNNING;
+      }
+      /**
+       * Returns the bound address, the address family name, and port of the server
+       * as reported by the operating system if listening on an IP socket.
+       * If the server is listening on a pipe or UNIX domain socket, the name is
+       * returned as a string.
+       *
+       * @return {(Object|String|null)} The address of the server
+       * @public
+       */
+      address() {
+        if (this.options.noServer) {
+          throw new Error('The server is operating in "noServer" mode');
+        }
+        if (!this._server) return null;
+        return this._server.address();
+      }
+      /**
+       * Stop the server from accepting new connections and emit the `'close'` event
+       * when all existing connections are closed.
+       *
+       * @param {Function} [cb] A one-time listener for the `'close'` event
+       * @public
+       */
+      close(cb) {
+        if (this._state === CLOSED) {
+          if (cb) {
+            this.once("close", () => {
+              cb(new Error("The server is not running"));
+            });
+          }
+          process.nextTick(emitClose, this);
+          return;
+        }
+        if (cb) this.once("close", cb);
+        if (this._state === CLOSING) return;
+        this._state = CLOSING;
+        if (this.options.noServer || this.options.server) {
+          if (this._server) {
+            this._removeListeners();
+            this._removeListeners = this._server = null;
+          }
+          if (this.clients) {
+            if (!this.clients.size) {
+              process.nextTick(emitClose, this);
+            } else {
+              this._shouldEmitClose = true;
+            }
+          } else {
+            process.nextTick(emitClose, this);
+          }
+        } else {
+          const server = this._server;
+          this._removeListeners();
+          this._removeListeners = this._server = null;
+          server.close(() => {
+            emitClose(this);
+          });
+        }
+      }
+      /**
+       * See if a given request should be handled by this server instance.
+       *
+       * @param {http.IncomingMessage} req Request object to inspect
+       * @return {Boolean} `true` if the request is valid, else `false`
+       * @public
+       */
+      shouldHandle(req) {
+        if (this.options.path) {
+          const index = req.url.indexOf("?");
+          const pathname = index !== -1 ? req.url.slice(0, index) : req.url;
+          if (pathname !== this.options.path) return false;
+        }
+        return true;
+      }
+      /**
+       * Handle a HTTP Upgrade request.
+       *
+       * @param {http.IncomingMessage} req The request object
+       * @param {Duplex} socket The network socket between the server and client
+       * @param {Buffer} head The first packet of the upgraded stream
+       * @param {Function} cb Callback
+       * @public
+       */
+      handleUpgrade(req, socket, head, cb) {
+        socket.on("error", socketOnError);
+        const key = req.headers["sec-websocket-key"];
+        const upgrade = req.headers.upgrade;
+        const version = req.headers["sec-websocket-version"];
+        if (req.method !== "GET") {
+          const message = "Invalid HTTP method";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 405, message, {
+            Allow: "GET"
+          });
+          return;
+        }
+        if (upgrade === void 0 || upgrade.toLowerCase() !== "websocket") {
+          const message = "Invalid Upgrade header";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+          return;
+        }
+        if (key === void 0 || !keyRegex.test(key)) {
+          const message = "Missing or invalid Sec-WebSocket-Key header";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+          return;
+        }
+        if (version !== "13" && version !== "8") {
+          const message = "Missing or invalid Sec-WebSocket-Version header";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 400, message, {
+            "Sec-WebSocket-Version": "13, 8"
+          });
+          return;
+        }
+        if (!this.shouldHandle(req)) {
+          abortHandshake(socket, 400);
+          return;
+        }
+        const secWebSocketProtocol = req.headers["sec-websocket-protocol"];
+        let protocols = /* @__PURE__ */ new Set();
+        if (secWebSocketProtocol !== void 0) {
+          try {
+            protocols = subprotocol.parse(secWebSocketProtocol);
+          } catch (err) {
+            const message = "Invalid Sec-WebSocket-Protocol header";
+            abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+            return;
+          }
+        }
+        const secWebSocketExtensions = req.headers["sec-websocket-extensions"];
+        const extensions = {};
+        if (this.options.perMessageDeflate && secWebSocketExtensions !== void 0) {
+          const perMessageDeflate = new PerMessageDeflate({
+            ...this.options.perMessageDeflate,
+            isServer: true,
+            maxPayload: this.options.maxPayload
+          });
+          try {
+            const offers = extension.parse(secWebSocketExtensions);
+            if (offers[PerMessageDeflate.extensionName]) {
+              perMessageDeflate.accept(offers[PerMessageDeflate.extensionName]);
+              extensions[PerMessageDeflate.extensionName] = perMessageDeflate;
+            }
+          } catch (err) {
+            const message = "Invalid or unacceptable Sec-WebSocket-Extensions header";
+            abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+            return;
+          }
+        }
+        if (this.options.verifyClient) {
+          const info = {
+            origin: req.headers[`${version === "8" ? "sec-websocket-origin" : "origin"}`],
+            secure: !!(req.socket.authorized || req.socket.encrypted),
+            req
+          };
+          if (this.options.verifyClient.length === 2) {
+            this.options.verifyClient(info, (verified, code, message, headers) => {
+              if (!verified) {
+                return abortHandshake(socket, code || 401, message, headers);
+              }
+              this.completeUpgrade(
+                extensions,
+                key,
+                protocols,
+                req,
+                socket,
+                head,
+                cb
+              );
+            });
+            return;
+          }
+          if (!this.options.verifyClient(info)) return abortHandshake(socket, 401);
+        }
+        this.completeUpgrade(extensions, key, protocols, req, socket, head, cb);
+      }
+      /**
+       * Upgrade the connection to WebSocket.
+       *
+       * @param {Object} extensions The accepted extensions
+       * @param {String} key The value of the `Sec-WebSocket-Key` header
+       * @param {Set} protocols The subprotocols
+       * @param {http.IncomingMessage} req The request object
+       * @param {Duplex} socket The network socket between the server and client
+       * @param {Buffer} head The first packet of the upgraded stream
+       * @param {Function} cb Callback
+       * @throws {Error} If called more than once with the same socket
+       * @private
+       */
+      completeUpgrade(extensions, key, protocols, req, socket, head, cb) {
+        if (!socket.readable || !socket.writable) return socket.destroy();
+        if (socket[kWebSocket]) {
+          throw new Error(
+            "server.handleUpgrade() was called more than once with the same socket, possibly due to a misconfiguration"
+          );
+        }
+        if (this._state > RUNNING) return abortHandshake(socket, 503);
+        const digest = createHash("sha1").update(key + GUID).digest("base64");
+        const headers = [
+          "HTTP/1.1 101 Switching Protocols",
+          "Upgrade: websocket",
+          "Connection: Upgrade",
+          `Sec-WebSocket-Accept: ${digest}`
+        ];
+        const ws = new this.options.WebSocket(null, void 0, this.options);
+        if (protocols.size) {
+          const protocol = this.options.handleProtocols ? this.options.handleProtocols(protocols, req) : protocols.values().next().value;
+          if (protocol) {
+            headers.push(`Sec-WebSocket-Protocol: ${protocol}`);
+            ws._protocol = protocol;
+          }
+        }
+        if (extensions[PerMessageDeflate.extensionName]) {
+          const params = extensions[PerMessageDeflate.extensionName].params;
+          const value = extension.format({
+            [PerMessageDeflate.extensionName]: [params]
+          });
+          headers.push(`Sec-WebSocket-Extensions: ${value}`);
+          ws._extensions = extensions;
+        }
+        this.emit("headers", headers, req);
+        socket.write(headers.concat("\r\n").join("\r\n"));
+        socket.removeListener("error", socketOnError);
+        ws.setSocket(socket, head, {
+          allowSynchronousEvents: this.options.allowSynchronousEvents,
+          maxBufferedChunks: this.options.maxBufferedChunks,
+          maxFragments: this.options.maxFragments,
+          maxPayload: this.options.maxPayload,
+          skipUTF8Validation: this.options.skipUTF8Validation
+        });
+        if (this.clients) {
+          this.clients.add(ws);
+          ws.on("close", () => {
+            this.clients.delete(ws);
+            if (this._shouldEmitClose && !this.clients.size) {
+              process.nextTick(emitClose, this);
+            }
+          });
+        }
+        cb(ws, req);
+      }
+    };
+    module2.exports = WebSocketServer;
+    function addListeners(server, map) {
+      for (const event of Object.keys(map)) server.on(event, map[event]);
+      return function removeListeners() {
+        for (const event of Object.keys(map)) {
+          server.removeListener(event, map[event]);
+        }
+      };
+    }
+    function emitClose(server) {
+      server._state = CLOSED;
+      server.emit("close");
+    }
+    function socketOnError() {
+      this.destroy();
+    }
+    function abortHandshake(socket, code, message, headers) {
+      message = message || http.STATUS_CODES[code];
+      headers = {
+        Connection: "close",
+        "Content-Type": "text/html",
+        "Content-Length": Buffer.byteLength(message),
+        ...headers
+      };
+      socket.once("finish", socket.destroy);
+      socket.end(
+        `HTTP/1.1 ${code} ${http.STATUS_CODES[code]}\r
+` + Object.keys(headers).map((h) => `${h}: ${headers[h]}`).join("\r\n") + "\r\n\r\n" + message
+      );
+    }
+    function abortHandshakeOrEmitwsClientError(server, req, socket, code, message, headers) {
+      if (server.listenerCount("wsClientError")) {
+        const err = new Error(message);
+        Error.captureStackTrace(err, abortHandshakeOrEmitwsClientError);
+        server.emit("wsClientError", err, socket, req);
+      } else {
+        abortHandshake(socket, code, message, headers);
+      }
+    }
+  }
+});
+
+// node_modules/ws/index.js
+var require_ws = __commonJS({
+  "node_modules/ws/index.js"(exports2, module2) {
+    "use strict";
+    var createWebSocketStream = require_stream();
+    var extension = require_extension();
+    var PerMessageDeflate = require_permessage_deflate();
+    var Receiver = require_receiver();
+    var Sender = require_sender();
+    var subprotocol = require_subprotocol();
+    var WebSocket = require_websocket();
+    var WebSocketServer = require_websocket_server();
+    WebSocket.createWebSocketStream = createWebSocketStream;
+    WebSocket.extension = extension;
+    WebSocket.PerMessageDeflate = PerMessageDeflate;
+    WebSocket.Receiver = Receiver;
+    WebSocket.Sender = Sender;
+    WebSocket.Server = WebSocketServer;
+    WebSocket.subprotocol = subprotocol;
+    WebSocket.WebSocket = WebSocket;
+    WebSocket.WebSocketServer = WebSocketServer;
+    module2.exports = WebSocket;
+  }
+});
+
+// src/azure-words.js
+var require_azure_words = __commonJS({
+  "src/azure-words.js"(exports2, module2) {
+    "use strict";
+    var { randomBytes } = require("crypto");
+    var { MANUAL_RETRY: MANUAL_RETRY2 } = require_reading_wait();
+    var MAX = 20 * 1024 * 1024;
+    var id = () => randomBytes(16).toString("hex");
+    var failure = () => new Error("Azure Speech: word sync failed. Try sentence mode. / Azure 逐词同步失败，可尝试句子模式。");
+    function headers(text) {
+      const fields = /* @__PURE__ */ new Map();
+      for (const line of text.split("\r\n")) {
+        const i = line.indexOf(":");
+        if (i > 0) fields.set(line.slice(0, i).trim().toLowerCase(), line.slice(i + 1).trim());
+      }
+      return fields;
+    }
+    function azureWords(plugin, options, Socket = require_ws()) {
+      const { endpoint, session, verify, waitAttempt, body } = options;
+      if (!/^https:\/\/[a-z0-9]{2,32}\.tts\.speech\.(?:microsoft\.com|azure\.cn)\/cognitiveservices\/v1$/.test(endpoint.href)) throw failure();
+      const wait = session.readingWait;
+      const url = "wss://" + endpoint.hostname + "/tts/cognitiveservices/websocket/v1";
+      const requestId = id();
+      const frame = (name, type, message) => [
+        "Path: " + name,
+        "X-RequestId: " + requestId,
+        "X-Timestamp: " + (/* @__PURE__ */ new Date()).toISOString(),
+        "Content-Type: " + type,
+        "",
+        message
+      ].join("\r\n");
+      return new Promise((resolve, reject) => {
+        const chunks = [];
+        let socket, timer, done = false, sent = false, size = 0, metadata = 0, events = [];
+        const handle = { destroy: () => finish(new Error("Reading stopped.")) };
+        function finish(error) {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (waitAttempt) waitAttempt.cancel = null;
+          plugin.currentRequests.delete(handle);
+          socket?.terminate();
+          if (error) reject(error);
+          else resolve({ audioBytes: Buffer.concat(chunks, size), events });
+        }
+        function current() {
+          verify();
+          if (!plugin.isActive(session)) throw failure();
+        }
+        const abort = () => finish(failure());
+        current();
+        try {
+          socket = new Socket(url, {
+            headers: { "Ocp-Apim-Subscription-Key": options.headers["Ocp-Apim-Subscription-Key"], "X-ConnectionId": id() },
+            agent: false,
+            followRedirects: false,
+            rejectUnauthorized: true,
+            perMessageDeflate: false,
+            maxPayload: MAX,
+            handshakeTimeout: 15e3
+          });
+        } catch {
+          reject(failure());
+          return;
+        }
+        plugin.currentRequests.add(handle);
+        timer = setTimeout(abort, 12e4);
+        if (waitAttempt) waitAttempt.cancel = () => {
+          if (done) return false;
+          const error = new Error("Azure speech interrupted for manual retry.");
+          error[MANUAL_RETRY2] = true;
+          finish(error);
+          return true;
+        };
+        socket.on("unexpected-response", (_req, res) => {
+          res.destroy();
+          const error = failure();
+          if (!sent && Number.isInteger(res.statusCode)) {
+            const { createRemoteHttpError: createRemoteHttpError2 } = require_speech_transport();
+            finish(createRemoteHttpError2("Azure Speech", res.statusCode, options.failureHint, res.headers?.["retry-after"]));
+            return;
+          }
+          finish(error);
+        });
+        socket.on("error", abort);
+        socket.on("close", abort);
+        socket.on("open", () => {
+          if (done) return;
+          try {
+            current();
+            socket.send(frame("speech.config", "application/json", JSON.stringify({ context: { system: { name: "CozyCat", version: "3.3.1" } } })));
+            socket.send(frame("synthesis.context", "application/json", JSON.stringify({ synthesis: { audio: {
+              outputFormat: options.headers["X-Microsoft-OutputFormat"],
+              metadataOptions: { wordBoundaryEnabled: true, sentenceBoundaryEnabled: false, punctuationBoundaryEnabled: false }
+            } } })));
+            current();
+            sent = true;
+            socket.send(frame("ssml", "application/ssml+xml", body));
+          } catch {
+            abort();
+          }
+        });
+        socket.on("message", (data, binary) => {
+          if (done) return;
+          try {
+            current();
+            const bytes = Buffer.from(data);
+            const length = binary ? bytes.readUInt16BE(0) : bytes.indexOf("\r\n\r\n");
+            const start = binary ? 2 : 0;
+            if (!sent || length <= 0 || length > 8192 || start + length > bytes.length) throw failure();
+            const fields = headers(bytes.toString("utf8", start, start + length));
+            const ref = fields.get("x-requestid");
+            if (ref && ref.toLowerCase() !== requestId) return;
+            const path2 = fields.get("path")?.toLowerCase();
+            if (binary && path2 === "audio") {
+              const audio = bytes.subarray(2 + length);
+              if (!audio.length) return;
+              size += audio.length;
+              if (size > MAX || chunks.length > 16384) throw failure();
+              chunks.push(audio);
+              wait?.mark(waitAttempt, "receiving");
+              wait?.noteData(waitAttempt, audio.length);
+            } else if (!binary && path2 === "audio.metadata" && events) {
+              metadata += bytes.length;
+              if (metadata > 1024 * 1024) {
+                events = null;
+                return;
+              }
+              try {
+                for (const item of JSON.parse(bytes.toString("utf8", length + 4)).Metadata) {
+                  if (item.Type !== "WordBoundary") continue;
+                  const { Offset, Duration, text } = item.Data;
+                  if (events.length >= 4096 || !Number.isFinite(Offset) || !Number.isFinite(Duration)) throw failure();
+                  events.push({ text: text.Text, start: Offset / 1e7, end: (Offset + Duration) / 1e7 });
+                }
+              } catch {
+                events = null;
+              }
+            } else if (!binary && path2 === "turn.end") {
+              wait?.mark(waitAttempt, "finishing");
+              finish(size ? null : failure());
+            } else if (path2 === "error" || path2 === "turn.error") abort();
+          } catch {
+            abort();
+          }
+        });
+      });
+    }
+    module2.exports = { azureWords };
+  }
+});
+
 // src/speech-transport.js
 var require_speech_transport = __commonJS({
   "src/speech-transport.js"(exports2, module2) {
@@ -9853,7 +14362,8 @@ var require_speech_transport = __commonJS({
         if (trace && attempt > 1 && !manualError) wait.timings.count("httpAutomaticRetry");
         try {
           options.verify?.();
-          const result = await this.requestRemoteAudioOnce(trace ? { ...options, waitAttempt: trace } : options);
+          const request = trace ? { ...options, waitAttempt: trace } : options;
+          const result = options.azureWords ? await require_azure_words().azureWords(this, request) : await this.requestRemoteAudioOnce(request);
           options.verify?.();
           return result;
         } catch (error) {
@@ -9888,7 +14398,8 @@ var require_speech_transport = __commonJS({
         }
       }
     }
-    async function requestRemoteAudioOnce({ endpoint, headers, body, outputPath, session, serviceLabel, expectedContentType, failureHint, decodeAudio, waitAttempt, loopback, verify, publicHost }) {
+    async function requestRemoteAudioOnce({ endpoint, headers, body, outputPath, session, serviceLabel, expectedContentType, failureHint, decodeAudio, waitAttempt, loopback, verify, publicHost, allowPlainMp3 }) {
+      if (allowPlainMp3 && (expectedContentType !== "application/json" || outputPath)) throw Error("Invalid audio response settings.");
       verify?.();
       if (loopback) {
         const profile = getByokProfile2(session.synthesisSettings || this.settings);
@@ -9964,7 +14475,8 @@ var require_speech_transport = __commonJS({
           }
           const responseHeaders = response.headers || {};
           const contentType = String(responseHeaders["content-type"] || "").split(";")[0].trim().toLowerCase();
-          if (expectedContentType && contentType !== expectedContentType) {
+          const audioOnly = allowPlainMp3 && contentType === "audio/mpeg";
+          if (expectedContentType && !audioOnly && contentType !== expectedContentType) {
             response.resume();
             finish(reject, new Error(`${serviceLabel} returned unexpected content type ${contentType || "(missing)"}.`));
             return;
@@ -10019,7 +14531,7 @@ var require_speech_transport = __commonJS({
             try {
               const responseBytes = Buffer.concat(chunks);
               verify?.();
-              const audioBytes = decodeAudio ? decodeAudio(responseBytes) : responseBytes;
+              const audioBytes = decodeAudio && !audioOnly ? decodeAudio(responseBytes) : responseBytes;
               if (outputPath) await fs2.promises.writeFile(outputPath, audioBytes, { mode: 384 });
               finish(resolve, outputPath ? void 0 : audioBytes);
             } catch (error) {
@@ -10159,13 +14671,22 @@ var require_segment_audio = __commonJS({
         arrayBuffer: bufferToArrayBuffer2(bytes),
         mimeType: extension === "wav" ? "audio/wav" : "audio/mpeg",
         sentenceCues: prepared.sentenceCues,
+        wordCues: prepared.wordCues,
         audioId: prepared.audioId
       }, token);
     }
     function restoreSegment2(cached, extension) {
       const bytes = Buffer.from(cached.arrayBuffer);
       if (!validatedAudio(bytes, extension)) return null;
-      return { audioBytes: bytes, byteLength: bytes.length, extension, sentenceCues: cached.sentenceCues || [], audioId: cached.audioId, fromDeviceCache: true };
+      return {
+        audioBytes: bytes,
+        byteLength: bytes.length,
+        extension,
+        sentenceCues: cached.sentenceCues || [],
+        wordCues: require_speech_timing().numericCues(cached.wordCues),
+        audioId: cached.audioId,
+        fromDeviceCache: true
+      };
     }
     module2.exports = { readSpeechInput: readSpeechInput2, storeSegment: storeSegment2, restoreSegment: restoreSegment2 };
   }
@@ -13390,218 +17911,6 @@ var require_academic_preview = __commonJS({
       ];
     }
     module2.exports = { academicPreviewSamples };
-  }
-});
-
-// node_modules/@laginae/note-reader-core/src/semantic-chunker.js
-var require_semantic_chunker = __commonJS({
-  "node_modules/@laginae/note-reader-core/src/semantic-chunker.js"(exports2, module2) {
-    "use strict";
-    var DEFAULT_CHUNK_LIMITS2 = [40, 80, 120, 160, 280, 320];
-    var segmenter;
-    function sentenceRanges(input) {
-      const text = String(input || "");
-      if (!text.trim()) return [];
-      const parts = typeof Intl !== "undefined" && typeof Intl.Segmenter === "function" ? (segmenter || (segmenter = new Intl.Segmenter(void 0, { granularity: "sentence" }))).segment(text) : Array.from(
-        text.matchAll(/[\s\S]+?(?:[。！？!?]+["'\u2019\u201d\u300d\u300f\uff09]*\s*|\.(?!\d)["'\u2019\u201d]*(?=\s|$)\s*|\n+|$)/g),
-        (m) => ({ index: m.index, segment: m[0] })
-      );
-      const result = [];
-      let start = 0;
-      for (const part of parts) {
-        const end = part.index + part.segment.length;
-        const last = text.slice(Math.max(start, end - 80), end).trim();
-        const next = text.slice(end, end + 64).trimStart();
-        if (next && (!last || /\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|e\.g|i\.e)\.$/i.test(last) || /\b(?:Fig|Figs|Eq|Eqs|Sec|Vol|No|Tab|Ref|Refs)\.$/i.test(last) && /^[(\[]?\d/.test(next) || /^(?:[A-Z]\.\s*){1,4}$/.test(last) && /^(?:[A-Z]\.|[A-Z][a-z]+\b)/.test(next) || /\b(?:[A-Za-z]\.){2,}$/.test(last) && /^[a-z]/.test(next))) continue;
-        if (text.slice(start, end).trim()) result.push({ start, end });
-        start = end;
-      }
-      return result;
-    }
-    function openingSentenceCut(text, threshold) {
-      for (const range of sentenceRanges(text)) {
-        const sentence = text.slice(range.start, range.end).trimEnd();
-        const end = range.start + sentence.length;
-        if (/[。！？!?.]["'\u2019\u201d\u3009-\u3011\u3015\uff09]*$/.test(sentence) && Array.from(text.slice(0, end).replace(/\s/g, "")).length >= threshold) return end;
-      }
-      return text.length;
-    }
-    function splitOpeningAudioParts(text, rapid = false) {
-      let remaining = normalizeChunkText(text);
-      const parts = [];
-      const firstEnd = rapid ? openingSentenceCut(remaining, 1) : 0;
-      const firstSentence = remaining.slice(0, firstEnd).trim();
-      const firstLength = Array.from(firstSentence.replace(/\s/g, "")).length;
-      const hasWords = /\p{L}/u.test(firstSentence) && !/^[IVXLCDM]+[.)]$/i.test(firstSentence);
-      const firstThreshold = rapid && hasWords && firstLength >= 5 && firstLength < 20 ? firstLength : 20;
-      for (const threshold of [firstThreshold, 40]) {
-        if (!remaining) break;
-        const cut = openingSentenceCut(remaining, threshold);
-        parts.push(remaining.slice(0, cut).trim());
-        remaining = remaining.slice(cut).trim();
-      }
-      if (remaining) parts.push(remaining);
-      return parts;
-    }
-    function parseChunkLimits2(value, fallback = DEFAULT_CHUNK_LIMITS2) {
-      const list = Array.isArray(value) ? value : String(value || "").split(",").map((item) => item.trim());
-      const limits = list.map((item) => Math.floor(Number(item))).filter((item) => Number.isFinite(item) && item > 0);
-      const fallbackLimits = Array.isArray(fallback) ? fallback.filter((item) => Number.isFinite(item) && item > 0) : [];
-      return limits.length ? limits : fallbackLimits.length ? fallbackLimits.slice() : DEFAULT_CHUNK_LIMITS2.slice();
-    }
-    function normalizeChunkText(text) {
-      return String(text || "").replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-    }
-    function findLastBoundary(search, pattern, limit) {
-      let match;
-      let best = -1;
-      pattern.lastIndex = 0;
-      while ((match = pattern.exec(search)) !== null) {
-        const end = match.index + match[0].length;
-        if (end > 0 && end <= limit) {
-          best = end;
-        }
-        if (match[0].length === 0) {
-          pattern.lastIndex += 1;
-        }
-      }
-      return best;
-    }
-    function chooseChunkCut(text, limit) {
-      const safeLimit = Math.max(1, Math.floor(Number(limit) || 1));
-      const search = String(text || "").slice(0, safeLimit + 1);
-      const minUsefulCut = Math.max(1, Math.floor(safeLimit * 0.35));
-      const boundaries = [
-        /\n{2,}/g,
-        /\n/g,
-        /[。！？!?](?:["'\u2019\u201d\u3009-\u3011\u3015\uff09])?\s*/g,
-        /\.(?!\d)(?:["'\u2019\u201d])?\s+/g,
-        /[，,；;：:]\s*/g,
-        /\s+/g
-      ];
-      for (const pattern of boundaries) {
-        const cut = findLastBoundary(search, pattern, safeLimit);
-        if (cut >= minUsefulCut) {
-          return cut;
-        }
-      }
-      if (/[\uD800-\uDBFF]/.test(search[safeLimit - 1]) && /[\uDC00-\uDFFF]/.test(search[safeLimit]))
-        return safeLimit === 1 ? 2 : safeLimit - 1;
-      return safeLimit;
-    }
-    function splitTextForSpeechChunks2(text, maxLengths = DEFAULT_CHUNK_LIMITS2) {
-      const limits = parseChunkLimits2(maxLengths);
-      let remaining = normalizeChunkText(text);
-      const chunks = [];
-      while (remaining) {
-        const limit = limits[Math.min(chunks.length, limits.length - 1)];
-        if (remaining.length <= limit) {
-          chunks.push(remaining);
-          break;
-        }
-        const cut = chooseChunkCut(remaining, limit);
-        const chunk = remaining.slice(0, cut).trim();
-        remaining = remaining.slice(cut).trim();
-        if (chunk) {
-          chunks.push(chunk);
-        }
-      }
-      return chunks;
-    }
-    function createIncrementalSpeechChunker2(maxLengths = DEFAULT_CHUNK_LIMITS2, options = {}) {
-      const limits = parseChunkLimits2(maxLengths);
-      const detailed = options && options.detailed === true;
-      let buffer = "";
-      let chunkCount = 0;
-      let spans = [];
-      const appendSpan = (length, metadata) => {
-        if (length <= 0) {
-          return;
-        }
-        const previous = spans[spans.length - 1];
-        if (previous && previous.metadata === metadata) {
-          previous.length += length;
-        } else {
-          spans.push({ length, metadata });
-        }
-      };
-      const consumeSpans = (count) => {
-        let remaining = count;
-        while (remaining > 0 && spans.length) {
-          if (remaining >= spans[0].length) {
-            remaining -= spans[0].length;
-            spans.shift();
-          } else {
-            spans[0].length -= remaining;
-            remaining = 0;
-          }
-        }
-      };
-      const consumeBuffer = (count) => {
-        let next = buffer.slice(count);
-        const leadingWhitespace = /^\s*/.exec(next)[0].length;
-        consumeSpans(count + leadingWhitespace);
-        buffer = next.slice(leadingWhitespace);
-      };
-      const firstMetadata = () => {
-        const span = spans.find((entry) => entry.metadata !== null && typeof entry.metadata !== "undefined");
-        return span ? span.metadata : null;
-      };
-      const formatChunk = (text) => detailed ? { metadata: firstMetadata(), text } : text;
-      const takeReadyChunks = (flush) => {
-        const chunks = [];
-        while (buffer) {
-          const limit = limits[Math.min(chunkCount, limits.length - 1)];
-          if (buffer.length <= limit) {
-            if (flush) {
-              const chunk2 = buffer.trim();
-              if (chunk2) {
-                chunks.push(formatChunk(chunk2));
-                chunkCount += 1;
-              }
-              buffer = "";
-              spans = [];
-            }
-            break;
-          }
-          const cut = chooseChunkCut(buffer, limit);
-          const chunk = buffer.slice(0, cut).trim();
-          if (chunk) {
-            chunks.push(formatChunk(chunk));
-            chunkCount += 1;
-          }
-          consumeBuffer(cut);
-        }
-        return chunks;
-      };
-      return {
-        push(text, metadata = null) {
-          const normalized = normalizeChunkText(text);
-          if (normalized) {
-            if (buffer) {
-              buffer += "\n\n";
-              appendSpan(2, null);
-            }
-            buffer += normalized;
-            appendSpan(normalized.length, metadata);
-          }
-          return takeReadyChunks(false);
-        },
-        finish() {
-          return takeReadyChunks(true);
-        }
-      };
-    }
-    module2.exports = {
-      DEFAULT_CHUNK_LIMITS: DEFAULT_CHUNK_LIMITS2,
-      sentenceRanges,
-      chooseChunkCut,
-      createIncrementalSpeechChunker: createIncrementalSpeechChunker2,
-      normalizeChunkText,
-      parseChunkLimits: parseChunkLimits2,
-      splitTextForSpeechChunks: splitTextForSpeechChunks2,
-      splitOpeningAudioParts
-    };
   }
 });
 
@@ -17780,9 +22089,10 @@ var require_reading_highlights = __commonJS({
   "src/reading-highlights.js"(exports2, module2) {
     "use strict";
     function normalizeReadingHighlight2(value) {
-      return ["off", "segment", "sentence"].includes(value) ? value : "sentence";
+      return ["off", "segment", "sentence", "word", "dual"].includes(value) ? value : "sentence";
     }
     var { sentenceRanges } = require_semantic_chunker2();
+    var { speechOffsets } = require_word_sync();
     function buildSentenceCues2(text, words, duration) {
       if (!Array.isArray(words) || !words.length || !(duration > 0)) return [];
       const ranges = sentenceRanges(text);
@@ -17805,14 +22115,8 @@ var require_reading_highlights = __commonJS({
     }
     function pacedSentenceCues2(source, spoken, words, duration) {
       if (!Array.isArray(words) || !words.length) return [];
-      const offsets = [0];
-      let at = 0;
-      for (let i = 0; i < spoken.length; i++) {
-        if (spoken[i] === source[at]) at++;
-        else if (!/[.;。；\n]/.test(spoken[i])) return [];
-        offsets.push(at);
-      }
-      if (at !== source.length) return [];
+      const offsets = speechOffsets(source, spoken);
+      if (!offsets) return [];
       const mapped = [];
       for (const word of words) {
         if (!Number.isInteger(word.start) || !Number.isInteger(word.length) || word.length < 1 || word.start < 0 || word.start + word.length > spoken.length) return [];
@@ -17832,6 +22136,98 @@ var require_reading_highlights = __commonJS({
       return null;
     }
     module2.exports = { normalizeReadingHighlight: normalizeReadingHighlight2, sentenceRanges, buildSentenceCues: buildSentenceCues2, pacedSentenceCues: pacedSentenceCues2, sentenceAtTime: sentenceAtTime2, speechPartOffset: speechPartOffset2 };
+  }
+});
+
+// node_modules/@laginae/note-reader-core/src/word-paint.js
+var require_word_paint = __commonJS({
+  "node_modules/@laginae/note-reader-core/src/word-paint.js"(exports2, module2) {
+    "use strict";
+    var { compactSpan } = require_word_sync();
+    var WordPaint = class {
+      clear() {
+        this.removeWord?.();
+        this.removeSentence?.();
+        this.removeWord = this.removeSentence = this.track = null;
+      }
+      add(range, kind) {
+        const { win } = this.track;
+        const name = "cozycat-" + kind, registry = win.CSS.highlights;
+        let layer = registry.get(name);
+        if (!layer) {
+          layer = new win.Highlight();
+          layer.priority = kind === "word" ? 2 : 1;
+          registry.set(name, layer);
+        }
+        layer.add(range);
+        return () => {
+          layer.delete(range);
+          if (!layer.size && registry.get(name) === layer) registry.delete(name);
+        };
+      }
+      // Accept only one literal sentence in an already verified block.
+      bind(root, text, sentence, mode, knownStart) {
+        const old = this.track;
+        const win = root?.ownerDocument?.defaultView;
+        if (!sentence || !win?.CSS?.highlights || !win.Highlight || !root.isConnected || root.closest("table,pre") || root.querySelector("table,pre,.math,.math-block,.math-inline")) {
+          this.clear();
+          return false;
+        }
+        if (old && old.win === win && old.root === root && old.mode === mode && old.start === sentence.start && old.end === sentence.end && text === old.text && old.knownStart === knownStart && old.content === root.textContent && old.points[0][0].isConnected && old.points[old.points.length - 1][0].isConnected) return true;
+        this.clear();
+        const needle = text.slice(sentence.start, sentence.end).replace(/\s/g, "");
+        const content = root.textContent;
+        if (!needle || content.length > 65536 || needle.length > 8192) return false;
+        const haystack = content.replace(/\s/g, "");
+        const at = knownStart ?? haystack.indexOf(needle);
+        if (at < 0 || !haystack.startsWith(needle, at) || knownStart == null && haystack.indexOf(needle, at + 1) >= 0) return false;
+        const walker = root.ownerDocument.createTreeWalker(root, 4);
+        const points = [];
+        let pos = 0, node;
+        while (points.length < needle.length && (node = walker.nextNode())) {
+          for (let i = 0; i < node.length && points.length < needle.length; i++) {
+            if (!/\s/.test(node.data[i]) && pos++ >= at) points.push([node, i]);
+          }
+        }
+        if (points.length !== needle.length) return false;
+        this.track = { root, win, points, text, content, knownStart, mode, start: sentence.start, end: sentence.end };
+        this.update(null);
+        return true;
+      }
+      range(from, to) {
+        const { root, points } = this.track;
+        const range = root.ownerDocument.createRange();
+        range.setStart(...points[from]);
+        const [last, i] = points[to - 1];
+        range.setEnd(last, i + 1);
+        return range;
+      }
+      update(word) {
+        const t = this.track;
+        if (!t) return;
+        if (!t.root.isConnected || !t.points[0][0].isConnected) {
+          this.clear();
+          return;
+        }
+        const valid = word && word.start >= t.start && word.end <= t.end;
+        const start = valid ? word.start : null;
+        if (t.active === start) return;
+        this.removeWord?.();
+        this.removeWord = null;
+        t.active = start;
+        if (valid) {
+          const span = compactSpan(t.text.slice(t.start, t.end), { start: start - t.start, end: word.end - t.start });
+          if (span && span.end > span.start) this.removeWord = this.add(this.range(span.start, span.end), "word");
+        }
+        if (t.mode !== "word" || !this.removeWord) {
+          this.removeSentence || (this.removeSentence = this.add(this.range(0, t.points.length), "sentence"));
+        } else {
+          this.removeSentence?.();
+          this.removeSentence = null;
+        }
+      }
+    };
+    module2.exports = { WordPaint };
   }
 });
 
@@ -17868,7 +22264,7 @@ var require_markdown_source = __commonJS({
       if (typeof chunk !== "string") return highlight;
       const parts = session.audioParts?.[highlight.index] || [chunk], part = session.currentPartIndex || 0;
       const offset = part < parts.length ? speechPartOffset2(chunk, parts, part) : null;
-      const cue = settings.readingHighlight === "sentence" && highlight.sentence;
+      const cue = ["sentence", "word", "dual"].includes(settings.readingHighlight) && highlight.sentence;
       const validCue = cue && Number.isInteger(cue.start) && Number.isInteger(cue.end) && cue.start >= 0 && cue.end > cue.start && cue.end <= chunk.length;
       const start = validCue ? cue.start : offset, end = validCue ? cue.end : offset === null ? null : offset + parts[part].length;
       if (start === null) return { index: highlight.index };
@@ -18074,6 +22470,15 @@ var require_accessible_reader = __commonJS({
     var os2 = require("os");
     var { startSystemNarrator } = require_system_tts();
     var { normalizeReadingHighlight: normalizeReadingHighlight2, sentenceRanges } = require_reading_highlights();
+    var { wantsWords: wantsWords2, compactSpan } = require_word_sync();
+    var { WordPaint } = require_word_paint();
+    var highlightChoices = [
+      ["off", "Off", "关闭"],
+      ["segment", "Segment", "当前段"],
+      ["sentence", "Sentence if available", "句子（如支持）"],
+      ["word", "Current word", "当前词语"],
+      ["dual", "Sentence + current word", "句子＋当前词语"]
+    ];
     var { compact: compact2, readingMarkdown } = require_markdown_source();
     var { readerRange: readerRange2, extractReaderSelection } = require_reader_selection();
     var DOCUMENT_VIEW_TYPE2 = "note-reader-accessible-document";
@@ -18137,6 +22542,7 @@ var require_accessible_reader = __commonJS({
         this.plugin.registerDocumentView(this);
       }
       async onClose() {
+        this.wordPaint?.clear();
         clearTimeout(this.renderTimer);
         this.closed = true;
         if (this.layoutRef) this.plugin.app.workspace.offref(this.layoutRef);
@@ -18212,7 +22618,7 @@ var require_accessible_reader = __commonJS({
         const highlightLabel = this.highlightLabel = element(toolbar, "label", "note-reader-document-option", this.t("Highlight ", "标记 "));
         this.highlightSelect = element(highlightLabel, "select");
         this.highlightSelect.setAttribute("aria-label", this.t("Reading highlight", "朗读标记"));
-        for (const [value, en, zh] of [["off", "Off", "关闭"], ["segment", "Segment", "当前段"], ["sentence", "Sentence if available", "句子（如支持）"]]) {
+        for (const [value, en, zh] of highlightChoices) {
           const option = element(this.highlightSelect, "option", "", this.t(en, zh));
           option.value = value;
         }
@@ -18220,7 +22626,8 @@ var require_accessible_reader = __commonJS({
           this.plugin.settings.readingHighlight = this.highlightSelect.value;
           void this.plugin.runUserAction("Highlight", async () => {
             await this.plugin.saveSettings();
-            this.render();
+            if (this.plugin.renderDocumentViews) this.plugin.renderDocumentViews();
+            else this.render();
           });
         });
         const followLabel = element(toolbar, "label", "note-reader-document-option");
@@ -18329,6 +22736,11 @@ var require_accessible_reader = __commonJS({
           this.renderedBlocks.push({ paragraph, start, end: cursor });
         }
       }
+      updateWord(h) {
+        if (this.closed || this.model?.speechSessionId !== this.plugin.activeSession?.id) return;
+        if (h?.sentence !== this.activeSentence) this.render();
+        else this.wordPaint?.update(h?.word);
+      }
       indexMarkdownNodes() {
         const source = this.model?.markdownSource;
         this.nodes = (this.model?.chunks || []).map((_chunk, index) => {
@@ -18374,8 +22786,8 @@ var require_accessible_reader = __commonJS({
         this.highlightLabel.firstChild.nodeValue = this.t("Highlight ", "标记 ");
         this.followLabel.textContent = this.t("Follow", "跟随");
         this.highlightSelect.setAttribute("aria-label", this.t("Reading highlight", "朗读标记"));
-        [["Off", "关闭"], ["Segment", "当前段"], ["Sentence if available", "句子（如支持）"]].forEach((pair, index) => {
-          this.highlightSelect.options[index].textContent = this.t(...pair);
+        highlightChoices.forEach(([, en, zh], index) => {
+          this.highlightSelect.options[index].textContent = this.t(en, zh);
         });
         this.body.setAttribute("aria-label", this.t("Focus reading", "专注朗读"));
         const model = this.plugin.documentModel;
@@ -18448,9 +22860,24 @@ var require_accessible_reader = __commonJS({
         this.markedSpans = [];
         let marked = null;
         const node = mode !== "off" && highlight ? this.nodes[highlight.index] : null;
+        this.activeSentence = highlight?.sentence;
+        let precise = false;
+        if (node && wantsWords2(mode) && highlight.sentence) {
+          const text = chunks[highlight.index], span = compactSpan(text, highlight.sentence);
+          const base = nativeMarkdown ? model.markdownSource.ranges[highlight.index]?.start : 0;
+          const block = nativeMarkdown && span && this.renderedBlocks?.find((b) => b.start <= base + span.start && b.end >= base + span.end && node.paragraphs?.includes(b.paragraph));
+          const target = nativeMarkdown ? block?.paragraph : node.paragraph;
+          this.wordPaint || (this.wordPaint = new WordPaint());
+          if (target && span && this.wordPaint.bind(target, text, highlight.sentence, mode, base + span.start - (block?.start || 0))) {
+            this.wordPaint.update(highlight.word);
+            precise = true;
+            marked = target;
+          }
+        }
+        if (!precise) this.wordPaint?.clear();
         if (node) {
-          const sentence = mode === "sentence" && highlight.sentence;
-          if (sentence) {
+          const sentence = mode !== "segment" && highlight.sentence;
+          if (!precise && sentence) {
             for (const range of node.spans) {
               if (range.start < sentence.end && range.end > sentence.start) {
                 range.span.classList.add("is-current-sentence");
@@ -18468,10 +22895,10 @@ var require_accessible_reader = __commonJS({
           }
         }
         this.status.textContent = model?.error || (model?.loading ? this.t("Loading text…", "正在载入正文…") : model?.partial ? model.speechSessionId === this.plugin.activeSession?.id ? this.t("Parsing remaining pages…", "正在解析后续页面…") : this.t("Text is incomplete. Reload to load the full document.", "正文尚未完整解析，请刷新以载入全文。") : layingOut ? this.t("Preparing reading text…", "正在排版正文…") : highlight && mode !== "off" ? `${this.t("Segment", "当前段")} ${highlight.index + 1} / ${chunks.length} · ${this.t(
-          mode === "sentence" && highlight.sentence && !nativeMarkdown ? "Sentence sync" : "Segment sync",
-          mode === "sentence" && highlight.sentence && !nativeMarkdown ? "句子同步" : "段落同步"
+          precise && highlight.word ? "Word sync" : precise || this.markedSpans.length ? "Sentence sync" : "Segment sync",
+          precise && highlight.word ? "词语同步" : precise || this.markedSpans.length ? "句子同步" : "段落同步"
         )}` : this.t("Focus reading", "专注朗读"));
-        const key = marked ? `${highlight.index}:${mode === "sentence" ? highlight.sentence?.start ?? "" : ""}` : "";
+        const key = marked ? `${highlight.index}:${mode !== "segment" ? highlight.sentence?.start ?? "" : ""}` : "";
         if (marked && key !== this.lastHighlight && this.followInput.checked) {
           const bounds = marked.getBoundingClientRect(), visible = this.scroller.getBoundingClientRect();
           if (bounds.top < visible.top || bounds.bottom > visible.bottom) marked.scrollIntoView({ block: "center", behavior: "auto" });
@@ -18480,6 +22907,49 @@ var require_accessible_reader = __commonJS({
       }
     };
     module2.exports = { AccessibleReaderView: AccessibleReaderView2, DOCUMENT_VIEW_TYPE: DOCUMENT_VIEW_TYPE2, NarratorStartModal };
+  }
+});
+
+// src/word-clock.js
+var require_word_clock = __commonJS({
+  "src/word-clock.js"(exports2, module2) {
+    "use strict";
+    var { wordIndex, wantsWords: wantsWords2 } = require_word_sync();
+    function currentWord2(audio, sentence, practice) {
+      const cues = audio?.noteReaderWords;
+      if (!sentence || !cues?.length || audio.seeking || audio.ended || audio.noteReaderFinished || practice?.binding?.holding || practice?.waiting) return null;
+      const cue = cues[wordIndex(cues, audio.currentTime)];
+      return cue && cue.start >= sentence.start && cue.end <= sentence.end && audio.currentTime < cue.until ? cue : null;
+    }
+    function wordClock2(plugin, audio, session) {
+      let timer;
+      const stop = () => {
+        clearTimeout(timer);
+        timer = null;
+      };
+      const enabled = () => wantsWords2(plugin.settings.readingHighlight) && audio === plugin.currentAudio && session === plugin.activeSession && !session.stopped && !session.seekTarget && !Number.isInteger(session.requestedChunkIndex) && !audio.noteReaderFinished && !audio.paused && !audio.ended && !audio.seeking && !session.practice?.binding?.holding && !plugin.pauseRequested && (session.markdownSource || session.sourceKind === "pdf" || plugin.documentViews?.size);
+      function schedule() {
+        stop();
+        if (!enabled()) return;
+        const cues = audio.noteReaderWords, now = audio.currentTime;
+        const index = wordIndex(cues, now);
+        const target = cues[index]?.until > now ? cues[index].until : cues[index + 1]?.time;
+        if (!Number.isFinite(target)) return;
+        const delay = Math.ceil((target - now) * 1e3 / (audio.playbackRate || 1));
+        timer = setTimeout(() => {
+          timer = null;
+          if (!enabled() || audio.currentTime === now) return;
+          const h = plugin.getCurrentReadingHighlight();
+          if (!h) return;
+          if (session.sourceKind === "pdf") plugin.pdfHighlights?.updateWord?.(h);
+          else plugin.noteHighlights?.updateWord?.(h);
+          for (const view of plugin.documentViews || []) view.updateWord?.(h);
+          schedule();
+        }, Math.max(16, delay));
+      }
+      return { schedule, stop };
+    }
+    module2.exports = { currentWord: currentWord2, wordClock: wordClock2 };
   }
 });
 
@@ -18629,6 +23099,85 @@ var require_reading_pane = __commonJS({
   }
 });
 
+// src/markdown-cues.js
+var require_markdown_cues = __commonJS({
+  "src/markdown-cues.js"(exports2, module2) {
+    "use strict";
+    var { alignSentence, compactSpan } = require_word_sync();
+    var mappedBlocks = /* @__PURE__ */ new WeakMap();
+    function presentationMap(block) {
+      const { text, speech } = block;
+      if (!text || !speech || text.length > 65536 || /%%|<!--|\x60|\$|\||\[\[|\]\(/.test(text)) return null;
+      const from = [], to = [], shown = [], generated = /* @__PURE__ */ new Set();
+      let visible = "";
+      const prefix = text.match(/^\s*(?:#{1,6}|[-+*]|\d+[.)])\s+/)?.[0].length || 0;
+      for (let i = prefix; i < text.length; i++) {
+        const c = text[i], j = from.length;
+        if (/\s/.test(c) || /[*_~=]/.test(c) && speech[j] !== c) continue;
+        if (c === "[" && speech.startsWith("文献", j)) {
+          const ref = /^\[([1-9]\d{0,2})\]/.exec(text.slice(i, i + 5));
+          if (!ref || !speech.startsWith("文献" + ref[1], j)) return null;
+          const end = i + ref[0].length;
+          for (let k = 0; k < 2 + ref[1].length; k++) {
+            generated.add(from.length);
+            from.push(i);
+            to.push(end);
+            shown.push(visible.length);
+          }
+          visible += ref[0];
+          i = end - 1;
+          continue;
+        }
+        if (c !== speech[j]) {
+          if (/[“”‘’「」『』《》〈〉"]/.test(c)) {
+            visible += c;
+            continue;
+          }
+          if (!/[()（）【】〔〕［］\[\]]/.test(c)) return null;
+          if (speech[j] !== "，" && speech[j] !== ",") {
+            visible += c;
+            continue;
+          }
+        }
+        from.push(i);
+        to.push(i + 1);
+        shown.push(visible.length);
+        visible += c;
+      }
+      if (from.length !== speech.length) return null;
+      return { from, to, shown, visible, generated };
+    }
+    function alignMarkdownSentence(text, sentence, block, relativeStart) {
+      const literal = alignSentence(text, sentence, block, relativeStart);
+      if (literal) return literal;
+      const span = compactSpan(text, sentence);
+      if (!span || span.start < relativeStart || span.end > relativeStart + block.speech.length) return null;
+      if (!mappedBlocks.has(block)) mappedBlocks.set(block, presentationMap(block));
+      const map = mappedBlocks.get(block);
+      if (!map) return null;
+      const first = span.start - relativeStart, last = span.end - relativeStart - 1;
+      if (last < first) return null;
+      const range = { from: block.from + map.from[first], to: block.from + map.to[last] };
+      function locate(word, preview) {
+        if (!word || word.start < sentence.start || word.end > sentence.end) return null;
+        const part = compactSpan(text, word);
+        if (!part || part.start >= part.end) return null;
+        const a = part.start - relativeStart, b = part.end - relativeStart - 1;
+        for (let i = a; i <= b; i++) if (map.generated.has(i)) return null;
+        return preview ? { start: map.shown[a], end: map.shown[b] + 1 } : { from: block.from + map.from[a], to: block.from + map.to[b] };
+      }
+      return {
+        range,
+        text: map.visible,
+        sentence: { start: map.shown[first], end: map.shown[last] + map.to[last] - map.from[last] },
+        wordRange: (word) => locate(word, false),
+        previewWord: (word) => locate(word, true)
+      };
+    }
+    module2.exports = { alignMarkdownSentence };
+  }
+});
+
 // src/note-highlights.js
 var require_note_highlights = __commonJS({
   "src/note-highlights.js"(exports2, module2) {
@@ -18639,11 +23188,15 @@ var require_note_highlights = __commonJS({
     var { manualScrollIntent } = require_follow_input();
     var { visibleReadingArea, scrollDecision, followElements } = require_follow_viewport();
     var { readingLeaf, ownsReadingPane } = require_reading_pane();
+    var { WordPaint } = require_word_paint();
+    var { wantsWords: wantsWords2 } = require_word_sync();
+    var { alignMarkdownSentence } = require_markdown_cues();
     function installNoteHighlights2(plugin) {
       const { editorInfoField, MarkdownRenderChild, Notice: Notice2 } = require("obsidian");
       const { StateEffect, EditorSelection } = require("@codemirror/state");
       const { Decoration, EditorView, ViewPlugin } = require("@codemirror/view");
       const refresh = StateEffect.define(), editors = /* @__PURE__ */ new Set(), previews = /* @__PURE__ */ new Set();
+      const wordPreviews = /* @__PURE__ */ new Set();
       let disposed = false;
       let cachedSource, cachedSession, cachedKey, cachedData;
       const warnedSessions = /* @__PURE__ */ new WeakSet();
@@ -18724,6 +23277,17 @@ var require_note_highlights = __commonJS({
           const scroller = watchPreview(view);
           if (scroller && following(plugin, "markdown")) followPreview(view, scroller, current());
         },
+        updateWord(h) {
+          if (!h || !plugin.activeSession?.markdownSource || disposed) return;
+          if (cachedData?.sentence !== h.sentence || cachedSession !== plugin.activeSession) {
+            this.update();
+            return;
+          }
+          if (!cachedData?.aligned) return;
+          const view = sourceView();
+          for (const editor of editors) editor.refresh(view);
+          for (const preview of wordPreviews) preview.updateWord(h.word);
+        },
         resetFollowing() {
           for (const editor of editors) editor.followKey = null;
           followedPreviews = /* @__PURE__ */ new WeakMap();
@@ -18747,13 +23311,37 @@ var require_note_highlights = __commonJS({
           cachedData = cachedSource = cachedSession = null;
           return null;
         }
+        const mode = plugin.settings.readingHighlight;
+        if (cachedData?.aligned && cachedSession === session && cachedSource === source && cachedData.mode === mode && cachedData.sentence === highlight.sentence && cachedData.index === highlight.index) {
+          cachedData.word = highlight.word;
+          return cachedData;
+        }
         const selected = markdownReadingHighlight(session, highlight, plugin.settings);
-        const key = JSON.stringify(selected);
-        if (cachedData && cachedSource === source && cachedSession === session && cachedKey === key) return cachedData;
+        const key = mode + JSON.stringify(selected);
+        if (cachedData && cachedSource === source && cachedSession === session && cachedKey === key) {
+          cachedData.sentence = highlight.sentence;
+          cachedData.word = highlight.word;
+          return cachedData;
+        }
         cachedSource = source;
         cachedSession = session;
         cachedKey = key;
-        return cachedData = { source, ranges: currentSourceRanges(source, selected) };
+        let aligned;
+        const chunk = source.ranges[highlight.index];
+        if (wantsWords2(mode) && selected.sentence && chunk && (source.mappingValid || source.partialMapping)) {
+          const at = chunk.start + selected.speechRange.start;
+          const block = source.blocks.find((b) => (source.mappingValid || b.verified) && b.start <= at && b.end > at);
+          if (block) aligned = alignMarkdownSentence(session.chunks[highlight.index], highlight.sentence, block, block.start - chunk.start);
+        }
+        return cachedData = {
+          source,
+          mode,
+          aligned,
+          index: highlight.index,
+          sentence: highlight.sentence,
+          word: highlight.word,
+          ranges: aligned ? [{ ...aligned.range, sentence: true }] : currentSourceRanges(source, selected)
+        };
       }
       const extension = ViewPlugin.fromClass(class {
         constructor(view) {
@@ -18778,15 +23366,16 @@ var require_note_highlights = __commonJS({
           }
           const ranges = info?.file?.path === data?.source.filePath && this.text === data?.source.text ? data.ranges : [];
           changed(data, info?.file?.path, this.text);
-          const key = JSON.stringify([ranges.length ? plugin.activeSession.id : null, ranges]);
+          const followKey = JSON.stringify([ranges.length ? plugin.activeSession.id : null, ranges]);
+          const key = followKey + ":" + (ranges.length && data.aligned ? data.mode + ":" + data.word?.start : "");
           const canFollow = ranges.length && following(plugin, "markdown") && pane?.getMode?.() !== "preview" && ownsReadingPane(pane, this.view.scrollDOM);
           if (!canFollow) this.followKey = null;
-          if (this.key === key && (!canFollow || this.followKey === key)) return;
+          if (this.key === key && (!canFollow || this.followKey === followKey)) return;
           const effects = this.key === key ? [] : [refresh.of(ranges)];
           this.key = key;
-          const visible = canFollow && visibleReadingArea(this.view.scrollDOM);
+          const visible = canFollow && this.followKey !== followKey && visibleReadingArea(this.view.scrollDOM);
           if (visible && visible.bottom > visible.top) {
-            this.followKey = key;
+            this.followKey = followKey;
             const from = Math.min(...ranges.map((range) => range.from)), to = Math.max(...ranges.map((range) => range.to));
             const first = this.view.coordsAtPos?.(from), last = this.view.coordsAtPos?.(Math.max(from, to - 1));
             const decision = !first || !last && Math.abs(first.top - visible.top) > 2 ? { tall: true } : scrollDecision({ top: first.top, bottom: last?.bottom ?? first.bottom }, visible);
@@ -18810,6 +23399,12 @@ var require_note_highlights = __commonJS({
           changed(data, info?.file?.path, this.text);
           const ranges = matches ? data.ranges : [];
           const marks = [], lines = /* @__PURE__ */ new Set();
+          const word = matches && data.aligned?.wordRange(data.word);
+          if (word) marks.push(Decoration.mark({ class: "note-reader-current-word" }).range(word.from, word.to));
+          if (word && data.mode === "word") {
+            this.decorations = Decoration.set(marks, true);
+            return;
+          }
           for (const range of ranges.filter((range2) => range2.to > range2.from)) {
             marks.push(Decoration.mark({ class: range.sentence ? "note-reader-note-sentence" : "note-reader-note-segment" }).range(range.from, range.to));
             if (range.sentence || range.partial) continue;
@@ -18850,8 +23445,14 @@ var require_note_highlights = __commonJS({
             }
           }
           clear() {
+            wordPreviews.delete(this);
+            this.previewWord = null;
+            this.paint?.clear();
             for (const node of this.marked) node.classList.remove("note-reader-note-segment", "note-reader-note-sentence");
             this.marked.clear();
+          }
+          updateWord(word) {
+            this.paint.update(this.previewWord ? this.previewWord(word) : word);
           }
           refresh() {
             const data = current(), section = context.getSectionInfo(element);
@@ -18886,8 +23487,20 @@ var require_note_highlights = __commonJS({
               }
             }
             for (const node of this.marked) if (!nodes.has(node)) node.classList.remove("note-reader-note-segment");
+            let precise = false;
+            this.previewWord = null;
+            if (nodes.size === 1 && data?.aligned) {
+              this.paint || (this.paint = new WordPaint());
+              precise = this.paint.bind([...nodes][0], data.aligned.text, data.aligned.sentence, data.mode);
+              if (precise) {
+                this.previewWord = data.aligned.previewWord;
+                this.updateWord(data.word);
+              }
+            } else this.paint?.clear();
+            if (precise) wordPreviews.add(this);
+            else wordPreviews.delete(this);
             for (const node of nodes) {
-              if (!node.classList.contains("note-reader-note-segment")) node.classList.add("note-reader-note-segment");
+              node.classList.toggle("note-reader-note-segment", !precise);
             }
             this.marked = nodes;
           }
@@ -20975,6 +25588,116 @@ var require_playback_level = __commonJS({
   }
 });
 
+// node_modules/@laginae/note-reader-core/src/pdf-words.js
+var require_pdf_words = __commonJS({
+  "node_modules/@laginae/note-reader-core/src/pdf-words.js"(exports2, module2) {
+    "use strict";
+    var { compactSpan } = require_word_sync();
+    var compact2 = (s) => s.replace(/\s/g, "");
+    function pdfRun(node, page, start, expected, selection, row, extent) {
+      const text = node.firstChild;
+      if (!page || !expected || !Number.isInteger(start) || text?.nodeType !== 3 || node.childNodes.length !== 1) return null;
+      const raw = text.data, first = selection?.selectionStart ?? 0, limit = selection?.selectionEnd ?? raw.length;
+      if (first < 0 || limit > raw.length || first >= limit) return null;
+      const positions = [];
+      for (let i = first; i < limit; i++) if (!/\s/.test(raw[i])) positions.push(i);
+      const value = compact2(raw.slice(first, limit));
+      if (value !== expected && value !== expected + "-") return null;
+      return { text, raw, page, start, end: start + expected.length, positions, row, extent };
+    }
+    var metrics = /* @__PURE__ */ new WeakMap();
+    function fitPdfWidth(rect, node, extent, range) {
+      if (!extent || !extent.width) return rect;
+      const bounds = node.getBoundingClientRect();
+      const scale = extent.width / bounds.width;
+      if (!(scale >= 0.85 && scale <= 1.15) || Math.abs(bounds.width - extent.width) < 1) return rect;
+      let left = bounds.left + (rect.left - bounds.left) * scale, width = rect.width * scale;
+      if (range && node.style?.fontFamily === "sans-serif" && node.textContent.length <= 512 && /^[\x20-\x7e]+$/.test(node.textContent) && node.ownerDocument.defaultView?.CanvasRenderingContext2D) {
+        const doc = node.ownerDocument;
+        if (!metrics.has(doc)) metrics.set(doc, doc.createElement("canvas").getContext("2d"));
+        const ctx = metrics.get(doc), raw = node.textContent;
+        if (ctx) {
+          ctx.font = doc.defaultView.getComputedStyle(node).fontSize + " Arial";
+          const full = ctx.measureText(raw).width;
+          if (full > 0 && Math.abs(full - extent.width) <= Math.max(0.5, extent.width * 5e-3)) {
+            const at = (i) => ctx.measureText(raw.slice(0, i)).width * extent.width / full;
+            const x = at(range.startOffset), end = at(range.endOffset);
+            if (end > x) {
+              left = bounds.left + x;
+              width = end - x;
+            }
+          }
+        }
+      }
+      return { left, right: left + width, top: rect.top, bottom: rect.top + rect.height, width, height: rect.height };
+    }
+    function pdfRects(runs, chunk, cue) {
+      const span = compactSpan(chunk, cue);
+      if (!span || span.end <= span.start) return [];
+      const wanted = compact2(chunk.slice(cue.start, cue.end));
+      const results = [];
+      let cursor = span.start, found = "";
+      for (const run of runs) {
+        if (run.start >= span.end || run.end <= span.start) continue;
+        const from = Math.max(span.start, run.start), to = Math.min(span.end, run.end);
+        const { text, raw, page, positions, row } = run;
+        if (from !== cursor || !page.isConnected || text.data !== raw || !page.contains(text)) return [];
+        const range = page.ownerDocument.createRange();
+        if (!range.getClientRects) return [];
+        range.setStart(text, positions[from - run.start]);
+        range.setEnd(text, positions[to - run.start - 1] + 1);
+        found += compact2(range.toString());
+        const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+        if (!rects.length) return [];
+        for (const rect of rects) results.push({ page, row, rect: fitPdfWidth(rect, text.parentElement, run.extent, range) });
+        cursor = to;
+      }
+      return cursor === span.end && wanted === found ? results : [];
+    }
+    var PdfInk = class {
+      constructor(kind) {
+        this.kind = kind;
+        this.marks = [];
+      }
+      clear() {
+        for (const mark of this.marks) mark.remove();
+        this.marks.length = 0;
+      }
+      draw(rects) {
+        if (!rects.length) {
+          this.clear();
+          return false;
+        }
+        const boxes = /* @__PURE__ */ new Map(), layout = [];
+        for (const { page, rect } of rects) {
+          if (!boxes.has(page)) boxes.set(page, page.getBoundingClientRect());
+          const b = boxes.get(page);
+          const x = rect.left - b.left, y = rect.top - b.top;
+          if (!(b.width > 0 && b.height > 0 && x >= -2 && y >= -2 && x + rect.width <= b.width + 2 && y + rect.height <= b.height + 2)) {
+            this.clear();
+            return false;
+          }
+          layout.push({ page, left: x / b.width * 100, top: y / b.height * 100, width: rect.width / b.width * 100, height: rect.height / b.height * 100 });
+        }
+        layout.forEach(({ page, left, top, width, height }, i) => {
+          let mark = this.marks[i];
+          if (!mark || mark.parentNode !== page) {
+            mark?.remove();
+            this.marks[i] = mark = page.ownerDocument.createElement("div");
+            mark.className = "cozycat-pdf-ink cozycat-pdf-" + this.kind;
+            mark.setAttribute("aria-hidden", "true");
+            page.appendChild(mark);
+          }
+          Object.assign(mark.style, { left: left + "%", top: top + "%", width: width + "%", height: height + "%" });
+        });
+        while (this.marks.length > layout.length) this.marks.pop().remove();
+        return true;
+      }
+    };
+    module2.exports = { pdfRun, pdfRects, PdfInk, fitPdfWidth };
+  }
+});
+
 // src/pdf-highlights.js
 var require_pdf_highlights = __commonJS({
   "src/pdf-highlights.js"(exports2, module2) {
@@ -20987,6 +25710,8 @@ var require_pdf_highlights = __commonJS({
     var { applyPdfMathChanges: applyPdfMathChanges2 } = require_pdf_math2();
     var { normalizePdfSpeechText: normalizePdfSpeechText2 } = require_pdf_selection();
     var { readingLeaf } = require_reading_pane();
+    var { wantsWords: wantsWords2 } = require_word_sync();
+    var { pdfRun, pdfRects, PdfInk, fitPdfWidth } = require_pdf_words();
     function projectLine(line, viewport, bounds, height) {
       if (!(viewport.width > 0 && viewport.height > 0 && height > 0)) return null;
       const [a, b, c, d, e, f] = viewport.transform || [1, 0, 0, -1, 0, viewport.height];
@@ -21082,12 +25807,17 @@ var require_pdf_highlights = __commonJS({
       const layout = extractPdfTextLayout2(items, { singleColumn: exact && source.singleColumn, viewport: exact ? source.viewport : { width: bounds.width, height: bounds.height } });
       const tolerance = Math.max(2, medianHeight * 0.5);
       const lineNodes = layout.lines.map(() => []);
+      const extents = /* @__PURE__ */ new Map();
       const omitted = source?.mathChanges?.flatMap((change) => change.omitted) || [];
       positioned.forEach(({ span, rect, sourceIndex }, i) => {
         const item = items[exact ? sourceIndex : i], x = exact ? item.transform[4] : rect.left - bounds.left;
         const y = exact ? item.transform[5] : bounds.top - rect.top;
         if (exact && omitted.some((token) => token.str === item.str && token.x === x && token.y === y)) return;
         const width = exact ? Math.abs(item.width) : rect.width;
+        if (exact && !source.selectedOnly && source.viewport?.width > 0 && !source.viewport.transform?.[1] && !item.transform[1] && item.transform[0] > 0 && item.dir !== "rtl") {
+          const pdfWidth = source.viewport.viewBox ? source.viewport.viewBox[2] - source.viewport.viewBox[0] : source.viewport.width;
+          if (pdfWidth > 0) extents.set(span, { width: width * bounds.width / pdfWidth });
+        }
         let nearest = -1, distance = Infinity;
         layout.lines.forEach((line, index) => {
           const delta = Math.abs(y - line.y);
@@ -21098,14 +25828,14 @@ var require_pdf_highlights = __commonJS({
         });
         if (nearest >= 0) lineNodes[nearest].push(span);
       });
-      return finishPageLines(layout, lineNodes, clean, source, footnote, exact, selected);
+      return finishPageLines(layout, lineNodes, clean, source, footnote, exact, selected, extents);
     }
     function pdfSourceLines(source, clean, footnote = false) {
       if (!source?.items?.length || !source.viewport) return null;
       const layout = extractPdfTextLayout2(source.items, { viewport: source.viewport, singleColumn: source.singleColumn });
       return finishPageLines(layout, layout.lines.map(() => []), clean, source, footnote, true);
     }
-    function finishPageLines(layout, lineNodes, clean, source, footnote, exact, selected = /* @__PURE__ */ new Map()) {
+    function finishPageLines(layout, lineNodes, clean, source, footnote, exact, selected = /* @__PURE__ */ new Map(), extents = /* @__PURE__ */ new Map()) {
       const sanitize = clean;
       clean = (text2) => sanitize(normalizePdfSpeechText2(text2));
       const ancillaryFilter = source?.omittedRegions?.length || source?.contentScope === "glossary";
@@ -21164,6 +25894,7 @@ var require_pdf_highlights = __commonJS({
             start: start + found,
             end: start + cursor,
             selection,
+            extent: extents.get(node),
             literal: token === literal || token + "-" === literal
           };
         });
@@ -21217,7 +25948,11 @@ var require_pdf_highlights = __commonJS({
             if (run.literal && selections) {
               const chars = [];
               for (let i = run.selection?.selectionStart ?? 0; i < (run.selection?.selectionEnd ?? run.node.textContent.length); i++) if (!/\s/.test(run.node.textContent[i])) chars.push(i);
-              selections.set(run.node, { start: chars[from - offset - run.start], end: chars[to - offset - run.start - 1] + 1 });
+              selections.set(run.node, {
+                start: chars[from - offset - run.start],
+                end: chars[to - offset - run.start - 1] + 1,
+                ...run.extent ? { extent: run.extent } : {}
+              });
             } else if (run.selection && selections) {
               selections.set(run.node, { start: run.selection.selectionStart, end: run.selection.selectionEnd });
             }
@@ -21269,7 +26004,7 @@ var require_pdf_highlights = __commonJS({
         const range = node.ownerDocument.createRange();
         range.setStart(text, selection.start);
         range.setEnd(text, selection.end);
-        if (typeof range.getClientRects === "function") rects = [...range.getClientRects()];
+        if (typeof range.getClientRects === "function") rects = [...range.getClientRects()].map((r) => fitPdfWidth(r, node, selection.extent, range));
       }
       return rects.filter((rect) => rect.width > 0 && rect.height > 0);
     }
@@ -21311,6 +26046,32 @@ var require_pdf_highlights = __commonJS({
         previous = line;
       }
       return bounds;
+    }
+    function wordRuns(cache, chunk) {
+      const match = pdfChunkRange(cache.pages, chunk);
+      if (!match) return [];
+      let offset = -match.start;
+      const result = [], matched = new Set(cache.matchedLines);
+      for (const page of cache.pages) {
+        for (const line of page.lines) {
+          if (!matched.has(line) || !line.runs || line.unverified) continue;
+          for (const run of line.runs) {
+            if (!run.literal) continue;
+            const mapped = pdfRun(
+              run.node,
+              run.node.closest("[data-page-number]"),
+              offset + run.start,
+              line.text.slice(run.start - line.start, run.end - line.start),
+              run.selection,
+              line,
+              run.extent
+            );
+            if (mapped) result.push(mapped);
+          }
+        }
+        offset += page.text.length;
+      }
+      return result;
     }
     var PdfReadingHighlights2 = class {
       constructor(plugin) {
@@ -21417,6 +26178,7 @@ var require_pdf_highlights = __commonJS({
         state.page = key;
       }
       discardCache(view) {
+        this.cached.get(view)?.ink?.clear();
         for (const observer of this.cached.get(view)?.observers || []) observer.disconnect();
         this.cached.delete(view);
       }
@@ -21424,6 +26186,7 @@ var require_pdf_highlights = __commonJS({
         for (const view of this.cached.keys()) this.discardCache(view);
       }
       clear() {
+        for (const cache of this.cached.values()) cache.ink?.clear();
         for (const node of this.marked) node.classList.remove("note-reader-pdf-current");
         this.marked.clear();
         for (const { element } of this.overlays.values()) element.remove();
@@ -21473,6 +26236,56 @@ var require_pdf_highlights = __commonJS({
           }));
           overlay.signature = signature;
           overlay.count = rects.length;
+        }
+      }
+      updateWord(highlight) {
+        const plugin = this.plugin, session = plugin.activeSession;
+        if (session?.sourceKind !== "pdf" || session.stopped || !highlight) return;
+        for (const [view, cache] of this.cached) {
+          if (cache.observers.some((o) => o.takeRecords().length)) cache.dirty = true;
+          if (cache.dirty || cache.nodes.some((n) => !n.isConnected) || cache.session !== session || cache.index !== highlight.index || view.file?.path !== session.filePath || session.fileMtime && view.file.stat?.mtime !== session.fileMtime || cache.sentence !== highlight.sentence || cache.mode !== plugin.settings.readingHighlight) {
+            cache.dirty = cache.dirty || cache.session !== session || cache.nodes.some((n) => !n.isConnected);
+            this.update();
+            return;
+          }
+          this.paintWord(cache, highlight);
+        }
+      }
+      paintWord(cache, highlight) {
+        const { mode, session, ink } = cache;
+        if (!ink) {
+          for (const page of [cache.page, cache.following]) this.overlays.get(page)?.element.classList.remove("cozycat-pdf-muted");
+          return;
+        }
+        const word = wantsWords2(mode) && highlight.word;
+        const key = word ? word.start + ":" + word.end : "";
+        if (key === cache.wordKey && ink.marks.every((el) => el.isConnected)) return;
+        cache.wordKey = key;
+        let visible = false;
+        try {
+          const rects = word ? pdfRects(cache.wordRuns, session.chunks[highlight.index], word) : [];
+          visible = ink.draw(rects);
+          const first = rects[0], state = cache.followState;
+          if (visible && first && first.row !== cache.wordRow && state?.scroller && following(this.plugin, "pdf")) {
+            const scroller = state.scroller, viewport = scroller.getBoundingClientRect();
+            const area = visibleReadingArea(scroller, state.root.ownerDocument.querySelectorAll(".status-bar"));
+            const rect = first.rect;
+            if (area && area.bottom > area.top && (rect.top < area.top || rect.top + rect.height > area.bottom)) {
+              const action = scrollDecision({ top: rect.top, bottom: rect.top + rect.height }, area);
+              if (action) scroller.scrollTop += action.delta;
+            }
+            if (viewport.width > 0 && (rect.left < viewport.left || rect.left + rect.width > viewport.right)) {
+              const action = scrollDecision({ top: rect.left, bottom: rect.left + rect.width }, { top: viewport.left, bottom: viewport.right });
+              if (action) scroller.scrollLeft += action.delta;
+            }
+            cache.wordRow = first.row;
+          }
+        } catch {
+          ink.clear();
+          visible = false;
+        }
+        for (const page of [cache.page, cache.following]) {
+          this.overlays.get(page)?.element.classList.toggle("cozycat-pdf-muted", visible && mode === "word");
         }
       }
       update() {
@@ -21567,12 +26380,22 @@ var require_pdf_highlights = __commonJS({
             }
             this.cached.set(view, cache);
           }
-          const targetKey = `${highlight.index}:${target.speechRange?.start}:${target.speechRange?.end}`;
+          const mode = plugin.settings.readingHighlight;
+          const targetKey = `${highlight.index}:${target.speechRange?.start}:${target.speechRange?.end}:${mode}`;
+          cache.sentence = highlight.sentence;
+          cache.followState = leaf === chosen ? state : null;
           if (cache.targetKey !== targetKey) {
             cache.selections = /* @__PURE__ */ new Map();
             cache.matchedLines = [];
             cache.nodes = matchPdfChunk(cache.pages, session.chunks[highlight.index], target.speechRange, cache.selections, cache.matchedLines);
             cache.projections = cache.matchedLines.map((line) => line.projection).filter(Boolean);
+            cache.ink?.clear();
+            cache.session = session;
+            cache.index = highlight.index;
+            cache.mode = mode;
+            cache.wordRow = cache.wordKey = null;
+            cache.wordRuns = wantsWords2(mode) && highlight.sentence ? wordRuns(cache, session.chunks[highlight.index]) : [];
+            if (wantsWords2(mode)) cache.ink || (cache.ink = new PdfInk("word"));
             cache.targetKey = targetKey;
             geometryChanged = true;
           }
@@ -21596,7 +26419,10 @@ var require_pdf_highlights = __commonJS({
         for (const node of next) node.classList.add("note-reader-pdf-current");
         const changed = next.size !== this.marked.size || [...next].some((node) => !this.marked.has(node));
         this.marked = next;
-        if (geometryChanged || changed || [...this.overlays.values()].some((overlay) => !overlay.element.isConnected || overlay.element.children.length !== overlay.count)) this.renderOverlays(next, groups, selections, projections);
+        const repair = [...this.overlays.values()].some((overlay) => !overlay.element.isConnected || overlay.element.children.length !== overlay.count);
+        if (geometryChanged || changed || repair) this.renderOverlays(next, groups, selections, projections);
+        if (repair) for (const cache of this.cached.values()) cache.wordKey = null;
+        for (const cache of this.cached.values()) this.paintWord(cache, highlight);
       }
       destroy() {
         this.clear();
@@ -21963,7 +26789,7 @@ var require_html_highlights = __commonJS({
     var { readingLeaf } = require_reading_pane();
     function htmlReadingTarget(session, highlight, settings) {
       const chunk = session.chunks[highlight.index];
-      const sentence = settings.readingHighlight === "sentence" && highlight.sentence;
+      const sentence = ["sentence", "word", "dual"].includes(settings.readingHighlight) && highlight.sentence;
       const part = Number.isInteger(session.currentPartIndex) ? session.currentPartIndex : 0;
       const valid = sentence && Number.isInteger(sentence.start) && Number.isInteger(sentence.end) && sentence.start >= 0 && sentence.end > sentence.start && sentence.end <= chunk.length;
       return {
@@ -30811,7 +35637,7 @@ var require_inflate = __commonJS({
 });
 
 // node_modules/pako/lib/zlib/constants.js
-var require_constants = __commonJS({
+var require_constants2 = __commonJS({
   "node_modules/pako/lib/zlib/constants.js"(exports2, module2) {
     "use strict";
     module2.exports = {
@@ -30884,7 +35710,7 @@ var require_inflate2 = __commonJS({
     var zlib_inflate = require_inflate();
     var utils = require_common2();
     var strings = require_strings2();
-    var c = require_constants();
+    var c = require_constants2();
     var msg = require_messages();
     var ZStream = require_zstream();
     var GZheader = require_gzheader();
@@ -31058,7 +35884,7 @@ var require_pako = __commonJS({
     var assign = require_common2().assign;
     var deflate = require_deflate2();
     var inflate = require_inflate2();
-    var constants = require_constants();
+    var constants = require_constants2();
     var pako = {};
     assign(pako, deflate, inflate, constants);
     module2.exports = pako;
@@ -48444,6 +53270,7 @@ var require_mimo_tts = __commonJS({
     var MIMO_MAX_CHUNK_CHARS2 = 200;
     var MIMO_DEFAULTS2 = {
       mimoConsent: false,
+      mimoLocalAlignment: false,
       mimoChunkLimit: 200,
       mimoCredentialSource: "obsidian-secret",
       mimoSecretName: "",
@@ -48463,6 +53290,7 @@ var require_mimo_tts = __commonJS({
     function normalizeMimoSettings2(settings) {
       settings.mimoChunkLimit = Math.max(50, Math.min(2e3, Math.floor(Number(settings.mimoChunkLimit) || MIMO_MAX_CHUNK_CHARS2)));
       settings.mimoConsent = settings.mimoConsent === true;
+      settings.mimoLocalAlignment = settings.mimoLocalAlignment === true;
       settings.mimoCredentialSource = settings.mimoCredentialSource === "key-file" ? "key-file" : "obsidian-secret";
       settings.mimoSecretName = String(settings.mimoSecretName || "").trim();
       settings.mimoKeyPath = String(settings.mimoKeyPath || "").trim();
@@ -49216,6 +54044,368 @@ var require_pdf_page_preview = __commonJS({
   }
 });
 
+// src/mimo-words.js
+var require_mimo_words = __commonJS({
+  "src/mimo-words.js"(exports2, module2) {
+    "use strict";
+    var letters = "诶 比 西 迪 伊 艾弗 吉 艾尺 爱 杰 开 艾勒 艾姆 恩 欧 批 丘 阿尔 艾斯 提 优 维 达不溜 艾克斯 歪 贼".split(" ");
+    var digits = "零一二三四五六七八九";
+    var han = /[\u3400-\u9fff]/u;
+    function numberSounds(value) {
+      if (value.length === 1 || value.startsWith("0") || value.length === 4)
+        return Array.from(value, (d) => digits[d]).join("");
+      const n = Number(value), hundreds = Math.floor(n / 100), tens = Math.floor(n / 10) % 10, ones = n % 10;
+      let result = hundreds ? digits[hundreds] + "百" : "";
+      if (tens) result += (tens === 1 && !hundreds ? "" : digits[tens]) + "十";
+      else if (hundreds && ones) result += "零";
+      return result + (ones ? digits[ones] : "");
+    }
+    function alignmentWords(text) {
+      if (typeof text !== "string" || text.length > 1e3 || /公式|\bformula\b/i.test(text)) return null;
+      if (!han.test(text)) {
+        if (/\b[A-Z]{2,}\b|[a-z]{1,2}\.[a-z]|[^a-zA-Z'’.,!?;:\s“”"()\-]/.test(text)) return null;
+        const units2 = text.toLowerCase().replace(/’/g, "'").match(/[a-z]+(?:'[a-z]+)*/g);
+        return units2 && { lang: 1, units: units2 };
+      }
+      if (/[^\u3400-\u9fffA-Za-z0-9，。！？；：、…“”‘’（）《》〈〉「」『』【】〔〕—,.!?;:'"()\[\]\s]/u.test(text) || /\d[.:,：]\d|[a-zA-Z]\d|\d[a-zA-Z]/.test(text)) return null;
+      const units = [], groups = [];
+      let foreign = 0, chinese = 0;
+      for (const match of text.matchAll(/[\u3400-\u9fff]|[a-zA-Z]+|[0-9]+/gu)) {
+        const token = match[0];
+        let sounds = token;
+        if (han.test(token)) chinese++;
+        else {
+          foreign += token.length;
+          if (foreign > 16) return null;
+          if (/^\d/.test(token)) {
+            if (token.length > 3 && !(token.length === 4 && text[match.index + 4] === "年")) return null;
+            sounds = numberSounds(token);
+          } else {
+            if (!/^(?:[a-z]|[A-Z]{1,5})$/.test(token)) return null;
+            sounds = Array.from(token.toUpperCase(), (c) => letters[c.charCodeAt(0) - 65]).join("");
+          }
+        }
+        const start = units.length;
+        units.push(...sounds);
+        groups.push({ text: token, start, end: units.length });
+      }
+      if (foreign && (chinese < 6 || foreign * 3 > chinese)) return null;
+      return { lang: 2, units, groups: foreign ? groups : void 0 };
+    }
+    function wordEvents(events, groups) {
+      if (!groups) return events;
+      return groups.map((g) => ({ text: g.text, start: events[g.start].start, end: events[g.end - 1].end }));
+    }
+    module2.exports = { alignmentWords, wordEvents };
+  }
+});
+
+// src/mimo-align-worker.js
+var require_mimo_align_worker = __commonJS({
+  "src/mimo-align-worker.js"(exports2, module2) {
+    "use strict";
+    var fs2 = require("fs");
+    var path2 = require("path");
+    var os2 = require("os");
+    var { createHash } = require("crypto");
+    var { spawn: spawn2 } = require("child_process");
+    var { localPath, isInsideDirectory: isInsideDirectory2 } = require_local_process();
+    var { parseWaveBuffer } = require_audio_export();
+    var { timedSpeech: timedSpeech2 } = require_speech_timing();
+    var { alignmentWords, wordEvents } = require_mimo_words();
+    var PIN = "925e04aae3435a23dd9959fce4dc7b228ef0695effbd2acdfc425626f1cfb220";
+    var hash = (data) => createHash("sha256").update(data).digest("hex");
+    function helperRoot() {
+      const base = require("process").env.LOCALAPPDATA;
+      if (os2.platform() !== "win32" || os2.arch() !== "x64" || !localPath(base)) return null;
+      return path2.join(base, "CozyCat", "MiMoAlign", PIN.slice(0, 16));
+    }
+    async function verifyHelper(root, vault, signal) {
+      if (!root || !vault || !localPath(root)) throw Error("unavailable");
+      const dir = await fs2.promises.realpath(root);
+      const base = await fs2.promises.realpath(vault);
+      if (path2.relative(dir, root) || !localPath(dir) || isInsideDirectory2(dir, base)) throw Error("unsafe");
+      const file = path2.join(dir, "package.json");
+      const stat = await fs2.promises.lstat(file);
+      if (!stat.isFile() || stat.size > 8192) throw Error("manifest");
+      const manifest = await fs2.promises.readFile(file, { signal });
+      if (hash(manifest) !== PIN) throw Error("manifest");
+      const files = JSON.parse(manifest).files;
+      const wanted = /* @__PURE__ */ new Set(["package.json", ...Object.keys(files)]);
+      const entries = await fs2.promises.readdir(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.isDirectory() && ["en", "zh"].includes(entry.name)) continue;
+        if (!entry.isFile() || !wanted.has(entry.name)) throw Error("unexpected");
+      }
+      for (const [name, digest] of Object.entries(files)) {
+        const full = path2.join(dir, name);
+        if (signal?.aborted || path2.relative(full, await fs2.promises.realpath(full))) throw Error("unsafe");
+        const info = await fs2.promises.lstat(full);
+        if (!info.isFile() || info.size > 64 * 1024 * 1024) throw Error("unsafe");
+        const check = createHash("sha256");
+        for await (const bytes of fs2.createReadStream(full, { signal, highWaterMark: 1024 * 1024 })) check.update(bytes);
+        if (check.digest("hex") !== digest) throw Error("integrity");
+      }
+      return path2.join(dir, "CozyAlign.exe");
+    }
+    function alignmentInput(text, bytes) {
+      if (!Buffer.isBuffer(bytes) || bytes.length > 9 * 1024 * 1024) return null;
+      const plan = alignmentWords(text);
+      if (!plan) return null;
+      const { units } = plan, zh = plan.lang === 2;
+      if (!units || units.length < 2 || units.length > 512 || units.some((t) => t.length > 40)) return null;
+      let wav;
+      try {
+        wav = parseWaveBuffer(bytes);
+      } catch {
+        return null;
+      }
+      const { sampleRate, channels, bitsPerSample, dataBytes, blockAlign, byteRate, dataChunks } = wav;
+      const duration = dataBytes / byteRate;
+      if (sampleRate < 8e3 || sampleRate > 48e3 || channels > 2 || bitsPerSample !== 16 || blockAlign !== channels * 2 || byteRate !== sampleRate * blockAlign || dataBytes > 8388608 || dataChunks.length > 128 || duration < 0.25 || duration > 90 || units.length / duration > (zh ? 12 : 8) || units.length / duration < (zh ? 1.2 : 0.6)) return null;
+      return { ...plan, wav, duration };
+    }
+    function sendFrame(stream, id, input) {
+      const { units, lang, wav } = input;
+      const text = Buffer.from(units.join(lang === 1 ? " " : ""));
+      const header = Buffer.alloc(28);
+      [826360643, id, lang, wav.sampleRate, wav.channels, text.length, wav.dataBytes].forEach((value, i) => header.writeUInt32LE(value, i * 4));
+      stream.write(header);
+      stream.write(text);
+      for (const block of wav.dataChunks) stream.write(block);
+    }
+    function readTiming(reply, input, source, spoken) {
+      const events = input.units.map((text, i) => ({
+        text,
+        start: reply.readUInt32LE(8 + i * 8) / 1e3,
+        end: reply.readUInt32LE(12 + i * 8) / 1e3
+      }));
+      if (events.some((e, i) => e.end <= e.start || e.end > input.duration + 1e-3 || i > 0 && e.start < events[i - 1].end)) return null;
+      const marks = timedSpeech2(source, spoken, wordEvents(events, input.groups), input.duration);
+      if (marks && input.groups) {
+        marks.wordCues = marks.wordCues.filter((c) => !/[\da-z]/i.test(source.slice(c.start, c.end)));
+        if (!marks.wordCues.length) return null;
+      }
+      return marks;
+    }
+    var MimoAlignWorker = class {
+      constructor(vault, { root = helperRoot(), verify = verifyHelper, launch = spawn2, idleMs = 45e3, timeoutMs = 15e3 } = {}) {
+        this.vault = vault;
+        this.root = root;
+        this.verify = verify;
+        this.launch = launch;
+        this.idleMs = idleMs;
+        this.timeoutMs = timeoutMs;
+        this.sequence = 0;
+        this.results = /* @__PURE__ */ new WeakMap();
+      }
+      // Verify and start the process while the first clip is being prepared.
+      // No transcript or audio is sent until a real alignment job is ready.
+      warm(current) {
+        if (this.closed || this.child || this.active || this.pending || !current()) return;
+        this.pending = { warm: true, current, resolve() {
+        } };
+        void this.pump();
+      }
+      request(clip, source, spoken, current, foreground = true) {
+        if (this.closed || this.failed || !current()) return Promise.resolve(null);
+        if (this.results.has(clip)) return Promise.resolve(this.results.get(clip));
+        const duplicate = [this.active, this.pending].find((job2) => job2?.clip === clip);
+        if (duplicate) {
+          if (foreground) {
+            duplicate.foreground = true;
+            duplicate.current = current;
+          }
+          return duplicate.promise;
+        }
+        if (this.pending && !foreground) return Promise.resolve(null);
+        const input = alignmentInput(spoken, clip.audioBytes);
+        if (!input) {
+          this.results.set(clip, null);
+          return Promise.resolve(null);
+        }
+        let resolve;
+        const promise = new Promise((done) => {
+          resolve = done;
+        });
+        const job = { id: ++this.sequence, clip, source, spoken, input, current, foreground, resolve, promise };
+        this.pending?.resolve(null);
+        this.pending = job;
+        this.pump();
+        return promise;
+      }
+      async pump() {
+        if (this.active || !this.pending || this.closed || this.failed) return;
+        clearTimeout(this.idle);
+        const job = this.active = this.pending;
+        this.pending = null;
+        try {
+          if (!job.current()) {
+            this.finish(null, false);
+            return;
+          }
+          this.timer = setTimeout(() => this.fail(), this.timeoutMs);
+          if (!this.child) {
+            this.abort = new AbortController();
+            const executable = await this.verify(this.root, this.vault, this.abort.signal);
+            if (this.closed || this.failed || this.active !== job) return;
+            if (!job.current()) {
+              this.finish(null, false);
+              return;
+            }
+            const env = require("process").env;
+            const child = this.child = this.launch(executable, ["--stdio-v1"], {
+              cwd: path2.dirname(executable),
+              shell: false,
+              windowsHide: true,
+              stdio: ["pipe", "pipe", "ignore"],
+              env: { SystemRoot: env.SystemRoot, WINDIR: env.WINDIR, PATH: path2.join(env.SystemRoot || "C:\\Windows", "System32") }
+            });
+            const lost = () => {
+              if (child === this.child) this.fail();
+            };
+            child.on("error", lost);
+            child.on("close", lost);
+            child.stdin.on("error", lost);
+            child.stdout.on("error", lost);
+            child.stdout.on("data", (part) => {
+              if (child === this.child) this.receive(part);
+            });
+          }
+          if (job.warm || !job.current()) {
+            this.finish(null, false);
+            return;
+          }
+          this.reply = Buffer.alloc(0);
+          sendFrame(this.child.stdin, job.id, job.input);
+        } catch {
+          this.fail();
+        }
+      }
+      receive(bytes) {
+        const job = this.active;
+        if (!job || !this.reply || this.reply.length + bytes.length > 8 + job.input.units.length * 8) {
+          this.fail();
+          return;
+        }
+        this.reply = Buffer.concat([this.reply, bytes]);
+        if (this.reply.length < 8) return;
+        const count = this.reply.readUInt32LE(4);
+        if (this.reply.readUInt32LE(0) !== job.id || count && count !== job.input.units.length || this.reply.length > 8 + count * 8) {
+          this.fail();
+          return;
+        }
+        if (this.reply.length < 8 + count * 8) return;
+        try {
+          if (!job.current()) {
+            this.finish(null, false);
+            return;
+          }
+          this.finish(count ? readTiming(this.reply, job.input, job.source, job.spoken) : null, true);
+        } catch {
+          this.fail();
+        }
+      }
+      finish(result, cache) {
+        const job = this.active;
+        this.active = null;
+        this.reply = null;
+        clearTimeout(this.timer);
+        if (cache) this.results.set(job.clip, result);
+        job.resolve(result);
+        if (this.pending) void this.pump();
+        else {
+          this.idle = setTimeout(() => this.retire(), this.idleMs);
+          this.idle.unref?.();
+        }
+      }
+      retire() {
+        this.abort?.abort();
+        const child = this.child;
+        this.child = null;
+        if (child) {
+          child.stdin.destroy();
+          child.kill();
+        }
+      }
+      fail() {
+        this.failed = true;
+        this.dispose();
+      }
+      dispose() {
+        this.closed = true;
+        clearTimeout(this.timer);
+        clearTimeout(this.idle);
+        this.active?.resolve(null);
+        this.pending?.resolve(null);
+        this.active = this.pending = this.reply = null;
+        this.results = /* @__PURE__ */ new WeakMap();
+        this.retire();
+      }
+    };
+    module2.exports = { MimoAlignWorker, helperRoot, verifyHelper, alignmentInput };
+  }
+});
+
+// src/mimo-alignment.js
+var require_mimo_alignment = __commonJS({
+  "src/mimo-alignment.js"(exports2, module2) {
+    "use strict";
+    var { wantsWords: wantsWords2, speechOffsets } = require_word_sync();
+    var { wordClock: wordClock2 } = require_word_clock();
+    var { MimoAlignWorker } = require_mimo_align_worker();
+    var { alignmentWords } = require_mimo_words();
+    var { applyTerms: applyTerms2 } = require_speech_options2();
+    function enabled(plugin, session) {
+      return session?.speechEngine === "mimo-tts" && !session.stopped && !session.accessRevoked && !session.settingsPreview && !["audio-export", "voice-preview"].includes(session.kind) && session.synthesisSettings?.mimoConsent === true && plugin.settings.mimoConsent === true && plugin.settings.mimoLocalAlignment === true && wantsWords2(plugin.settings.readingHighlight) && (session.markdownSource || session.sourceKind === "pdf" || plugin.documentViews?.size > 0) && !plugin.systemSpeechUnloaded && plugin.isActive(session);
+    }
+    function warmAlignment(plugin, session, index, part) {
+      const current = () => enabled(plugin, session);
+      if (!current() || plugin.pauseRequested || session.mimoAligner) return;
+      const spoken = session.audioSpeechParts?.[index]?.[part] ?? session.audioParts?.[index]?.[part];
+      const plan = alignmentWords(spoken);
+      if (!plan || plan.units.length < 2 || plan.units.length > 512) return;
+      session.mimoAligner = new MimoAlignWorker(plugin.vaultBasePath);
+      session.mimoAligner.warm(current);
+    }
+    function closeAlignment(session, audio) {
+      if (!session) return;
+      session.mimoAligner?.dispose();
+      session.mimoAligner = null;
+      if (audio?.noteReaderSessionId === session.id && audio.localSentences) {
+        audio.wordClock?.stop();
+        audio.localSentences = audio.noteReaderWords = audio.wordClock = null;
+      }
+    }
+    async function alignClip(plugin, session, clip, index, part, audio, offset, unavailable) {
+      const current = () => enabled(plugin, session) && !Number.isInteger(session.requestedChunkIndex) && (!audio || plugin.currentAudio === audio && !audio.noteReaderFinished && !audio.ended && session.currentChunkIndex === index && (session.currentPartIndex || 0) === part);
+      if (!current() || !clip?.audioBytes || clip.wordCues?.length || !audio && !session.mimoAligner) return;
+      if (audio && (!Number.isInteger(offset) || offset < 0 || audio.localStarted)) return;
+      const source = session.audioParts?.[index]?.[part];
+      const spoken = session.audioSpeechParts?.[index]?.[part] ?? source;
+      if (!source || source.length > 1e3 || !spoken || spoken.length > 1e3 || source !== spoken && (applyTerms2(source, session.synthesisSettings) !== source || !speechOffsets(source, spoken))) return;
+      if (audio) audio.localStarted = true;
+      const worker = session.mimoAligner || (session.mimoAligner = new MimoAlignWorker(plugin.vaultBasePath));
+      const marks = await worker.request(clip, source, spoken, current, !!audio);
+      if (!audio || session.mimoAligner !== worker || !current()) return;
+      if (!marks) {
+        if (worker.failed && !session.alignNotice) {
+          session.alignNotice = true;
+          unavailable?.();
+        }
+        return;
+      }
+      if (Number.isFinite(audio.duration) && audio.duration > 0 && Math.abs(audio.duration - marks.sentenceCues.at(-1).until) > 0.2) return;
+      const shift = (cue) => ({ ...cue, start: cue.start + offset, end: cue.end + offset });
+      audio.localSentences = marks.sentenceCues.map(shift);
+      audio.noteReaderWords = marks.wordCues.map(shift);
+      audio.wordClock = wordClock2(plugin, audio, session);
+      plugin.renderDocumentViews();
+    }
+    module2.exports = { alignClip, closeAlignment, enabled, warmAlignment };
+  }
+});
+
 // src/pdf-highlight-pages.js
 var require_pdf_highlight_pages = __commonJS({
   "src/pdf-highlight-pages.js"(exports2, module2) {
@@ -49295,6 +54485,128 @@ var require_pdf_highlight_pages = __commonJS({
       }
     };
     module2.exports = { PdfHighlightPageStore };
+  }
+});
+
+// src/edge-words.js
+var require_edge_words = __commonJS({
+  "src/edge-words.js"(exports2, module2) {
+    "use strict";
+    var path2 = require("path");
+    var fs2 = require("fs");
+    var { spawn: spawn2 } = require("child_process");
+    var { edgeProgram: edgeProgram2, externalProgram: externalProgram2, speechEnvironment: speechEnvironment2 } = require_local_process();
+    var { edgeTtsError: edgeTtsError2 } = require_edge_errors();
+    var { assertSpeechPermission: assertSpeechPermission2 } = require_speech_providers();
+    async function edgeInterpreter(file, vault) {
+      if (!vault) return null;
+      try {
+        const program = await externalProgram2(await edgeProgram2(file), vault);
+        if (!program || (await fs2.promises.stat(program)).size > 512 * 1024) return null;
+        const dir = path2.dirname(program);
+        const bytes = await fs2.promises.readFile(program);
+        const names = process.platform === "win32" ? ["python.exe"] : ["python", "python3"];
+        for (const name of names) {
+          const runtime = path2.join(dir, name);
+          const header = Buffer.from("#!" + runtime + "\n");
+          const quoted = Buffer.from('#!"' + runtime + '"\n');
+          if (!(process.platform === "win32" ? bytes.includes(header) || bytes.includes(quoted) : bytes.subarray(0, header.length).equals(header))) continue;
+          if (!await externalProgram2(runtime, vault)) continue;
+          return runtime;
+        }
+      } catch {
+      }
+      return null;
+    }
+    var SCRIPT = `import asyncio,inspect,json,sys
+import edge_tts
+async def run():
+    request = json.load(sys.stdin.buffer)
+    options = dict(voice=request["voice"],rate=request["rate"])
+    if "boundary" in inspect.signature(edge_tts.Communicate).parameters:
+        options["boundary"] = "WordBoundary"
+    events = []
+    async for chunk in edge_tts.Communicate(request["text"], **options).stream():
+        if chunk["type"] == "audio":
+            sys.stdout.buffer.write(chunk["data"])
+        elif chunk["type"] == "WordBoundary" and len(events) < 4096:
+            events.append(dict(text=chunk["text"],start=chunk["offset"]/1e7,end=(chunk["offset"]+chunk["duration"])/1e7))
+    sys.stderr.write("\\nCOZY_WORDS:"+json.dumps(events,ensure_ascii=True)+"\\n")
+asyncio.run(run())`;
+    function edgeWords(plugin, session, runtime, request, launch = spawn2) {
+      return new Promise((resolve, reject) => {
+        const check = () => {
+          assertSpeechPermission2(session, plugin.settings, "edge-tts");
+          if (!plugin.isActive(session)) throw new Error("Reading stopped.");
+        };
+        check();
+        const failure = (detail = "", kind) => new Error(edgeTtsError2(detail, plugin.settings.settingsLanguage, kind));
+        let child;
+        try {
+          child = launch(runtime, ["-I", "-B", "-c", SCRIPT], {
+            shell: false,
+            windowsHide: true,
+            env: speechEnvironment2(),
+            stdio: ["pipe", "pipe", "pipe"],
+            cwd: path2.dirname(runtime)
+          });
+        } catch {
+          reject(failure("", "command"));
+          return;
+        }
+        plugin.currentProcess = child;
+        const chunks = [];
+        let size = 0, metadata = "", done = false;
+        const timer = setTimeout(() => finish(failure("", "timeout")), 12e4);
+        function finish(error) {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (plugin.currentProcess === child) plugin.currentProcess = null;
+          if (error) {
+            child.kill();
+            reject(error);
+            return;
+          }
+          let events;
+          try {
+            events = JSON.parse(metadata.split("\nCOZY_WORDS:").at(-1).split("\n")[0]);
+          } catch {
+          }
+          resolve({ audioBytes: Buffer.concat(chunks, size), events });
+        }
+        child.on("error", () => finish(failure("", "command")));
+        child.stdin.on("error", () => finish(failure()));
+        child.stderr.on("error", () => finish(failure()));
+        child.stdout.on("error", () => finish(failure()));
+        child.stderr.on("data", (b) => {
+          if (!done) metadata = (metadata + b.toString()).slice(-512 * 1024);
+        });
+        child.stdout.on("data", (b) => {
+          if (done) return;
+          size += b.length;
+          if (size > 20 * 1024 * 1024 || chunks.length >= 16384) finish(failure());
+          else chunks.push(b);
+        });
+        child.on("close", (code) => {
+          if (done) return;
+          try {
+            check();
+          } catch (error) {
+            finish(error);
+            return;
+          }
+          finish(code === 0 && size ? null : failure(metadata));
+        });
+        try {
+          check();
+          child.stdin.end(JSON.stringify(request));
+        } catch (error) {
+          finish(error);
+        }
+      });
+    }
+    module2.exports = { edgeInterpreter, edgeWords };
   }
 });
 
@@ -49896,6 +55208,12 @@ var { createSystemSpeechWorker, getSystemVoiceKey, listSystemVoices, normalizeSy
 var { edgeTtsError } = require_edge_errors();
 var { AccessibleReaderView, DOCUMENT_VIEW_TYPE } = require_accessible_reader();
 var { normalizeReadingHighlight, buildSentenceCues, pacedSentenceCues, sentenceAtTime, speechPartOffset } = require_reading_highlights();
+var { buildWordCues, wantsWords } = require_word_sync();
+var { currentWord, wordClock } = require_word_clock();
+var { routerGranularity, readTimedEnvelope, timedSpeech } = require_speech_timing();
+function requestWordTiming(session, live) {
+  return wantsWords(live.readingHighlight) && !session.settingsPreview && !["audio-export", "voice-preview"].includes(session.kind);
+}
 var { buildMarkdownSource, compact } = require_markdown_source();
 var { installNoteHighlights } = require_note_highlights();
 var { NativeToolbarManager, visiblePlaybackStatus } = require_native_toolbar();
@@ -52137,6 +57455,7 @@ var CosyVoiceReaderPlugin = class extends Plugin {
     });
   }
   async onunload() {
+    this.activeSession?.mimoAligner?.dispose();
     this.sleepTimer?.cancel();
     this.mediaControls?.dispose();
     this.hidePlaybackRateNotice();
@@ -52178,7 +57497,7 @@ var CosyVoiceReaderPlugin = class extends Plugin {
       (key) => !Object.prototype.hasOwnProperty.call(defaults, key)
     );
     const missingKnownSettings = Object.keys(defaults).some(
-      (key) => key !== "readingProfile" && !["volumeLeveling", "floatingButtonStyle", "proseBrackets", "strictSpeechRoutes", "catSize", "catMotion", "catSleep", "catDrag"].includes(key) && !Object.prototype.hasOwnProperty.call(source, key)
+      (key) => key !== "readingProfile" && !["mimoLocalAlignment", "volumeLeveling", "floatingButtonStyle", "proseBrackets", "strictSpeechRoutes", "catSize", "catMotion", "catSleep", "catDrag"].includes(key) && !Object.prototype.hasOwnProperty.call(source, key)
     );
     this.settings = normalizePreferences(source, defaults, true);
     if (!this.firstInstallation && (removedObsoleteSettings || missingKnownSettings || this.settings.readingHistoryMode !== "persistent" && Object.keys(source.readingPositions || {}).length)) {
@@ -52187,6 +57506,10 @@ var CosyVoiceReaderPlugin = class extends Plugin {
   }
   async saveSettings() {
     const active = this.activeSession;
+    if (active?.mimoAligner && !require_mimo_alignment().enabled(this, active)) {
+      require_mimo_alignment().closeAlignment(active, this.currentAudio);
+      this.renderDocumentViews();
+    }
     if (active?.speechEngine && !active.stopped && !active.accessRevoked && active.synthesisSettings) {
       try {
         assertSpeechPermission(active, this.settings);
@@ -52559,6 +57882,7 @@ var CosyVoiceReaderPlugin = class extends Plugin {
     }
   }
   renderDocumentViews() {
+    this.currentAudio?.wordClock?.schedule();
     applyAppearance(this);
     this.noteHighlights?.update();
     this.pdfHighlights?.update();
@@ -52592,11 +57916,17 @@ var CosyVoiceReaderPlugin = class extends Plugin {
     if (!session || session.kind === "audio-export" || session.seekTarget || Number.isInteger(session.requestedChunkIndex) || !["playing", "paused"].includes(this.readerState.phase)) return null;
     const index = session.currentChunkIndex;
     if (!Number.isInteger(index)) return null;
-    const sentence = audio?.noteReaderSessionId === session.id && audio.noteReaderChunkIndex === index ? session.practice?.binding?.heldCue || sentenceAtTime(audio.noteReaderSentenceCues, audio.currentTime) : null;
-    return { index, sentence };
+    const active = audio?.noteReaderSessionId === session.id && audio.noteReaderChunkIndex === index && (audio.noteReaderPartIndex ?? 0) === (session.currentPartIndex ?? 0);
+    const binding = session.practice?.binding;
+    const marks = active && audio.localSentences && this.settings.mimoLocalAlignment && wantsWords(this.settings.readingHighlight) ? audio.localSentences : audio?.noteReaderSentenceCues;
+    const held = binding?.heldCue || (binding?.holding && marks?.length === 1 ? marks[0] : null);
+    const sentence = active ? held || sentenceAtTime(marks, audio.currentTime) : null;
+    const word = wantsWords(this.settings.readingHighlight) && currentWord(audio, sentence, session.practice);
+    return word ? { index, sentence, word } : { index, sentence };
   }
   getCurrentSentenceStart() {
     const audio = this.currentAudio, session = this.activeSession;
+    if (audio?.localSentences) return null;
     if (!audio || audio.ended || audio.noteReaderFinished || !this.readerState?.canSeek || !this.isActive(session) || audio.noteReaderPartIndex !== (session.currentPartIndex || 0)) return null;
     const time = this.getCurrentReadingHighlight()?.sentence?.time;
     return Number.isFinite(audio.duration) && Number.isFinite(time) && time >= 0 && time < audio.duration ? time : null;
@@ -55235,6 +60565,9 @@ ${embed}
     const getPreparedChunk = (index, part = 0, foreground = false, restored = null) => {
       planSpeechParts(session, index, foreground && !session.seekTarget);
       const key = `${index}:${part}`;
+      if (foreground && session.speechEngine === "mimo-tts" && this.settings.mimoLocalAlignment && !session.mimoAligner) {
+        require_mimo_alignment().warmAlignment(this, session, index, part);
+      }
       if (foreground) pool.select(key);
       if (session.practice?.cacheOnly && pool.state(key) !== "ready") {
         throw new Error(missingSelection(this.settings.settingsLanguage === "chinese"));
@@ -55247,6 +60580,10 @@ ${embed}
           session.preparationLatencies.push(elapsed);
           if (session.preparationLatencies.length > 16) session.preparationLatencies.shift();
           recordPreparation(session.preparationCosts, elapsed, session.audioSpeechParts?.[index]?.[part]?.length);
+        }
+        if (!foreground && session.mimoAligner && this.currentAudio?.noteReaderSessionId === session.id && !this.pauseRequested) {
+          void require_mimo_alignment().alignClip(this, session, prepared, index, part).catch(() => {
+          });
         }
         return prepared;
       }, {
@@ -55460,6 +60797,7 @@ ${embed}
       }
     } finally {
       wait?.dispose();
+      session.mimoAligner?.dispose();
       session.practice?.interrupt();
       session.prepareAvailableChunks = null;
       this.bufferingHint?.stop(session);
@@ -55570,7 +60908,8 @@ ${embed}
     const engineLabel = session.engineLabel || getSpeechEngineLabel(this.settings);
     const outputExtension = getAudioExportExtension(speechEngine, session.synthesisSettings || this.settings);
     const speechText2 = session.audioSpeechParts?.[index]?.[part] ?? applyTerms(chunkText, session.synthesisSettings || this.settings);
-    const memory = speechProvider(speechEngine, synthesis).memory;
+    const edgeRuntime = speechEngine === "edge-tts" && requestWordTiming(session, this.settings) ? await require_edge_words().edgeInterpreter(normalizeEdgeTtsExecutable(synthesis.edgeTtsExecutable), this.vaultBasePath) : null;
+    const memory = edgeRuntime || speechProvider(speechEngine, synthesis).memory;
     const basename = `${temporaryPrefix(session)}-${index}-${part}`;
     const inputPath = memory ? { text: speechText2 } : path.join(this.cacheDir, `${basename}.txt`);
     const outputPath = memory && session.kind !== "audio-export" ? null : path.join(this.cacheDir, `${basename}.${outputExtension}`);
@@ -55605,7 +60944,11 @@ ${embed}
     }
     let alignment;
     try {
-      alignment = await this.runSpeechEngine(inputPath, outputPath, session, speechEngine, context, index + ":" + part, synthesis);
+      alignment = edgeRuntime ? await require_edge_words().edgeWords(this, session, edgeRuntime, {
+        voice: normalizeEdgeTtsVoice(synthesis.edgeTtsVoice),
+        rate: formatEdgeTtsRate(synthesis.speed),
+        text: speechText2
+      }) : await this.runSpeechEngine(inputPath, outputPath, session, speechEngine, context, index + ":" + part, synthesis);
     } catch (error) {
       if (speechEngine === "system-tts" && this.settings.cleanupCache) await this.removeTempFile(outputPath);
       throw error;
@@ -55615,8 +60958,16 @@ ${embed}
     if (!outputPath) {
       assertSpeechPermission(session, this.settings);
       if (!this.isActive(session)) throw new Error("Reading stopped.");
-      if (!alignment?.byteLength || alignment.byteLength <= 44) throw new Error("Invalid speech audio.");
-      return { audioBytes: alignment, extension: outputExtension, byteLength: alignment.byteLength, sentenceCues: [] };
+      const audioBytes = alignment?.audioBytes ?? alignment;
+      if (!audioBytes?.byteLength || audioBytes.byteLength <= 44) throw new Error("Invalid speech audio.");
+      let timing;
+      if (alignment?.audioBytes && outputExtension === "mp3") {
+        const duration = require_audio_export().mp3Seconds(audioBytes);
+        if (speechText2 === chunkText || synthesis.naturalPauses && applyTerms(chunkText, synthesis) === chunkText) {
+          timing = timedSpeech(chunkText, speechText2, alignment.events, duration);
+        }
+      }
+      return { audioBytes, extension: outputExtension, byteLength: audioBytes.byteLength, sentenceCues: [], ...timing };
     }
     const outputStat = await fs.promises.lstat(outputPath);
     if (!outputStat.isFile() || outputStat.size <= 44) {
@@ -55640,11 +60991,12 @@ ${embed}
     } else if (alignment && session.synthesisSettings?.naturalPauses && applyTerms(chunkText, session.synthesisSettings) === chunkText) {
       sentenceCues = pacedSentenceCues(chunkText, speechText2, alignment.boundaries, alignment.duration);
     }
+    const wordCues = sentenceCues.length && !isAudioExport ? buildWordCues(chunkText, speechText2, alignment.boundaries, alignment.duration) : [];
     if (alignment?.audioBytes && !isAudioExport && this.settings.cleanupCache) {
       await this.removeTempFile(outputPath);
-      return { audioBytes: alignment.audioBytes, extension: outputExtension, byteLength: outputStat.size, sentenceCues };
+      return { audioBytes: alignment.audioBytes, extension: outputExtension, byteLength: outputStat.size, sentenceCues, wordCues };
     }
-    return { outputPath, url, sentenceCues, byteLength: outputStat.size };
+    return { outputPath, url, sentenceCues, wordCues, byteLength: outputStat.size };
   }
   queuePrepareChunk(chunkText, index, session, part = 0) {
     const promise = this.prepareChunk(chunkText, index, session, part);
@@ -55895,6 +61247,7 @@ ${embed}
     const body = buildAzureSpeechSsml(text, settings);
     return this.requestRemoteAudio({
       verify: () => assertSpeechPermission(session, this.settings, "azure-speech"),
+      azureWords: !outputPath && requestWordTiming(session, this.settings),
       retryTemporaryFailures: true,
       rejectedOnly: true,
       endpoint: new URL(buildAzureSpeechEndpoint(settings)),
@@ -55904,7 +61257,7 @@ ${embed}
         "Content-Length": Buffer.byteLength(body, "utf8"),
         "Content-Type": "application/ssml+xml",
         "Ocp-Apim-Subscription-Key": subscriptionKey,
-        "User-Agent": "note-reader-cosyvoice/3.0.0",
+        "User-Agent": "note-reader-cosyvoice/3.3.1",
         "X-Microsoft-OutputFormat": AZURE_SPEECH_OUTPUT_FORMAT
       },
       body,
@@ -55997,7 +61350,10 @@ ${embed}
       throw new Error("Reading stopped.");
     }
     const useContext = settings.openRouterContext === true && this.settings.openRouterContext === true;
-    const body = buildOpenRouterTtsRequestBody(text, settings, useContext ? context : {});
+    const plain = buildOpenRouterTtsRequestBody(text, settings, useContext ? context : {});
+    const granularity = !outputPath && requestWordTiming(session, this.settings) ? routerGranularity(normalizeOpenRouterModel(settings.openRouterModel), text) : null;
+    const body = granularity ? JSON.stringify({ ...JSON.parse(plain), timestamp_granularities: [granularity] }) : plain;
+    const contentType = granularity ? "application/json" : "audio/mpeg";
     return this.requestRemoteAudio({
       verify: () => {
         verify();
@@ -56007,17 +61363,20 @@ ${embed}
       endpoint: new URL(OPENROUTER_TTS_ENDPOINT),
       partKey,
       headers: {
-        Accept: "audio/mpeg",
+        Accept: contentType,
         Authorization: `Bearer ${apiKey}`,
         "Content-Length": Buffer.byteLength(body, "utf8"),
         "Content-Type": "application/json",
-        "User-Agent": "note-reader-cosyvoice/3.0.0"
+        "User-Agent": "note-reader-cosyvoice/3.3.1"
       },
       body,
       outputPath,
       session,
       serviceLabel: "OpenRouter TTS",
-      expectedContentType: "audio/mpeg",
+      expectedContentType: contentType,
+      allowPlainMp3: !!granularity,
+      decodeAudio: granularity ? (bytes) => readTimedEnvelope(bytes, granularity, (b64) => Buffer.from(b64, "base64")) : void 0,
+      rejectedOnly: !!granularity,
       failureHint: "Check the selected API credential, model, voice, account balance, and ZDR route availability. Privacy requirements are not relaxed on failure.",
       retryTemporaryFailures: true
     });
@@ -56098,6 +61457,10 @@ ${embed}
         if (seekMetadataTimer) clearTimeout(seekMetadataTimer);
         practiceAudio?.dispose();
         if (audio) {
+          audio.wordClock?.stop();
+          audio.wordClock = null;
+          audio.localSentences = null;
+          audio.noteReaderWords = null;
           audio.onratechange = audio.onseeked = null;
           audio.noteReaderFinished = true;
           audio.noteReaderCancel = null;
@@ -56132,6 +61495,14 @@ ${embed}
           start: cue.start + partOffset,
           end: cue.end + partOffset
         }));
+        if (partOffset !== null && prepared.wordCues?.length) {
+          audio.noteReaderWords = prepared.wordCues.map((cue) => ({
+            ...cue,
+            start: cue.start + partOffset,
+            end: cue.end + partOffset
+          }));
+          audio.wordClock = wordClock(this, audio, session);
+        }
         audio.preload = "auto";
         let measuredPlaying = false;
         const measurePlaying = () => {
@@ -56245,6 +61616,23 @@ ${embed}
           measurePlaying();
           practiceAudio?.tick();
           this.updateStatus("CozyCat Read Aloud playing", { preparationStatus: "", isPaused: false, phase: "playing", status: "running" });
+          if (session.speechEngine === "mimo-tts" && this.settings.mimoLocalAlignment && !audio.localStarted) {
+            void require_mimo_alignment().alignClip(
+              this,
+              session,
+              prepared,
+              index,
+              part,
+              audio,
+              partOffset,
+              () => new Notice(translateInterface(
+                this.settings.settingsLanguage,
+                "Local alignment unavailable. Check the helper installation. Passage highlighting remains active.",
+                "本机对齐助手不可用，已保留分段高亮。请检查助手安装。"
+              ))
+            ).catch(() => {
+            });
+          }
         };
         audio.onwaiting = audio.onstalled = () => {
           if (settled || !this.isActive(session) || this.currentAudio !== audio || this.pauseRequested) return;
@@ -56348,8 +61736,12 @@ ${embed}
             fail: (error) => finish(reject, error),
             update: () => this.renderReaderViews(true)
           });
-          audio.onratechange = audio.onseeked = practiceAudio.tick;
         }
+        audio.onratechange = audio.onseeked = () => {
+          practiceAudio?.tick();
+          if (!settled && audio.wordClock && wantsWords(this.settings.readingHighlight) && this.currentAudio === audio)
+            this.renderDocumentViews();
+        };
         audio.onended = () => {
           if (settled) return;
           if (Number.isInteger(session.requestedChunkIndex) || !this.isActive(session)) {
@@ -56730,6 +62122,7 @@ ${embed}
   }
   async cancelSessionOperations(session, options = {}) {
     if (session) {
+      session.mimoAligner?.dispose();
       session.practice?.interrupt();
       session.cancelGap?.();
       session.stopped = true;
@@ -57696,6 +63089,15 @@ var CosyVoiceReaderSettingTab = class extends PluginSettingTab {
         const url = "https://privacy.mi.com/XiaomiMiMoPlatform/zh_CN/";
         if (!openExternalUrl(url)) new Notice(url, 8e3);
       }));
+      if (os.platform() === "win32" && os.arch?.() === "x64") {
+        new Setting(containerEl).setName(label("Local MiMo word alignment (experimental)", "MiMo 本地逐词对齐（实验性）")).setDesc(label(
+          "Requires CozyAlign and a word highlight mode. Aligns supported Chinese or English clips locally after playback starts. MiMo synthesis remains online. No extra speech requests.",
+          "需安装 CozyAlign，并选择逐词或双层高亮。播放开始后在本机对齐中文或英文片段，不额外合成。MiMo 语音合成本身仍需联网。"
+        )).addToggle((toggle) => toggle.setValue(this.plugin.settings.mimoLocalAlignment === true).onChange(async (value) => {
+          this.plugin.settings.mimoLocalAlignment = value;
+          await this.plugin.saveSettings();
+        }));
+      }
       new Setting(engineAdvanced).setName(label("MiMo completeness protection", "MiMo 完整性保护")).setDesc(label(
         "Abnormal completion stops reading without automatic resynthesis. Normal completion does not prove every word was spoken.",
         "异常结束会停止朗读，不自动重新合成。正常结束标记仍不能证明每个字都已读出。"
@@ -58111,7 +63513,7 @@ var CosyVoiceReaderSettingTab = class extends PluginSettingTab {
       await this.plugin.saveSettings();
       this.plugin.renderDocumentViews();
     }));
-    new Setting(tracking).setName(zhReading ? "正文朗读标记" : "Reading text highlight").setDesc(zhReading ? "在原笔记、专注朗读和 PDF 文字层中淡色标记当前段。Windows 常规音色有可靠时间信息且对应原文时，可在编辑器标记句子。PDF 仅标记能准确匹配的已渲染文字；扫描页、复杂公式或不确定位置不强行标记。不增加 API 请求。" : "Subtle marks in original notes, Focus reading and rendered PDF text layers. Editor sentence marks require verified Windows timing and exact source text. PDF marks require a reliable text match; scanned pages and uncertain formulas/layouts are left unmarked. No extra API requests.").addDropdown((dropdown) => dropdown.addOption("off", zhReading ? "关闭" : "Off").addOption("segment", zhReading ? "当前段" : "Current segment").addOption("sentence", zhReading ? "当前句子（如支持，否则当前段）" : "Sentence if available, otherwise segment").setValue(normalizeReadingHighlight(this.plugin.settings.readingHighlight)).onChange(async (value) => {
+    new Setting(tracking).setName(zhReading ? "正文朗读标记" : "Reading text highlight").setDesc(zhReading ? "逐词模式支持 Windows 系统语音、兼容的 Edge TTS、Azure 和部分 OpenRouter 模型。MiMo 可在引擎设置中开启本地对齐。无法准确定位时按句段标记，不额外合成。" : "Word modes: Windows voices, compatible Edge TTS, Azure and selected OpenRouter models. If timings or text do not match, keep sentence or passage marks. No additional synthesis.").addDropdown((dropdown) => dropdown.addOption("off", zhReading ? "关闭" : "Off").addOption("segment", zhReading ? "当前段" : "Current segment").addOption("sentence", zhReading ? "当前句子（如支持，否则当前段）" : "Sentence if available, otherwise segment").addOption("word", zhReading ? "当前词语" : "Current word").addOption("dual", zhReading ? "句子＋当前词语" : "Sentence + current word").setValue(normalizeReadingHighlight(this.plugin.settings.readingHighlight)).onChange(async (value) => {
       this.plugin.settings.readingHighlight = value;
       await this.plugin.saveSettings();
       this.plugin.renderDocumentViews();
@@ -58681,4 +64083,27 @@ INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
 LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
 OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
+
+ws/LICENSE
+Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>
+Copyright (c) 2013 Arnout Kazemier and contributors
+Copyright (c) 2016 Luigi Pinca and contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 */

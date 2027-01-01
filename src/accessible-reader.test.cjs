@@ -86,6 +86,26 @@ test('moving a reader rebinds selection once, drops old ranges and releases both
   assert.equal(view.selectionDocument, null);
 });
 
+test('focus reading replays a repeated sentence without disturbing DOM, selection or other panes', async () => {
+  const {view,dom,plugin}=fixture(['Go. Go.']);
+  const win=dom.window;
+  win.CSS.highlights = new Map(); win.Highlight = class extends Set {};
+  const el=view.nodes[0].paragraph;
+  plugin.settings.readingHighlight='dual';
+  plugin.highlight={index:0,sentence:{start:4,end:7},word:{start:4,end:6}};
+  view.render();
+  const word=()=>[...(win.CSS.highlights.get('cozycat-word') || [])][0];
+  assert.equal(word().toString(),'Go');
+  assert.equal(word().startContainer.parentElement,view.nodes[0].spans[1].span);
+  assert.equal(win.CSS.highlights.get('cozycat-sentence').size,1);
+  view.updateWord({...plugin.highlight,word:null});
+  assert.equal(word(),undefined);
+  view.updateWord(plugin.highlight);
+  assert.equal(word().toString(),'Go');
+  assert.equal(view.nodes[0].paragraph,el);
+  await view.onClose();assert.equal(win.CSS.highlights.size,0);
+});
+
 test('progress, pause and sentence highlighting preserve paragraph identity, selection and focus', () => {
   const { dom, view, plugin } = fixture();
   const paragraph = view.nodes[0].paragraph;

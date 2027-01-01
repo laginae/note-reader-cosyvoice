@@ -490,6 +490,28 @@ function shadowingFixture(t, chunks, mode, gap=0) {
   return { p, s, requests, plays, end };
 }
 
+test('MiMo starts before alignment, attaches mid-clip, and repeats without waiting for or buying another clip',async t=>{
+  const {p,s,requests,plays,end}=shadowingFixture(t,['Go now.'],'2');
+  Object.assign(p.settings,{speechEngine:'mimo-tts',mimoConsent:true,mimoLocalAlignment:true,readingHighlight:'dual'});
+  s.speechEngine='mimo-tts';s.synthesisSettings={...p.settings};s.sourceKind='pdf';
+  const result=deferred();let count=0;
+  s.mimoAligner={request(){ count++;return result.promise; },dispose(){}};
+  p.queuePrepareChunk=async text=>{requests.push(text);return {url:'public',audioBytes:Buffer.alloc(50)};};
+  p.renderDocumentViews=()=>{};
+  const run=p.runSpeechSession(s);await tick();
+  assert.equal(plays.length,1);assert.equal(count,1);
+  assert.equal(p.currentAudio.localSentences,undefined);
+  p.currentAudio.currentTime=2;
+  result.resolve({sentenceCues:[{start:0,end:7,time:.1,until:4}],
+    wordCues:[{start:0,end:2,time:.1,until:1},{start:3,end:6,time:1.5,until:3}]});
+  await tick();
+  assert.equal(p.getCurrentReadingHighlight().word.start,3);
+  assert.equal(p.getCurrentSentenceStart(),null);
+  await end();assert.equal(plays.length,2);
+  assert.equal(count,1);assert.equal(requests.length,1);
+  await end();await run;
+});
+
 test('shadowing splits before synthesis, reuses audio for all passes, then resets',async t=>{
   const {p,s,requests,plays,end}=shadowingFixture(t,['Try again. Well done!'],'3');
   const run=p.runSpeechSession(s); await tick();

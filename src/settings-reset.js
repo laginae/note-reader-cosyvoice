@@ -3,7 +3,7 @@
 const PAGE_KEYS = {
   engine: ['speechEngine', 'systemVoiceWindows', 'systemVoiceMac', 'edgeTtsConsent', 'edgeTtsVoice',
     'azureSpeechConsent', 'azureSpeechVoice', 'openRouterConsent', 'openRouterModel', 'openRouterVoice',
-    'mimoConsent', 'mimoVoice', 'mimoChunkLimit', 'openRouterContext'],
+    'mimoConsent', 'mimoVoice', 'mimoChunkLimit', 'mimoLocalAlignment', 'openRouterContext'],
   playback: ['miniOutlineMode', 'miniOutlineSide', 'miniOutlineHover', 'miniOutlineDepth', 'miniOutlineTransparent', 'miniOutlineDoubleClick', 'miniOutlineWidth', 'miniOutlineTitleLines', 'miniOutlineStartup', 'readingContextMenu', 'readingFloatingToolbar', 'readingFloatingAction', 'speed', 'playbackSpeed', 'playbackVolume', 'chunkLimits', 'onlineChunkLimits', 'onlinePrefetchChunks',
     'miniOutlinePlaybackDisplay', 'miniOutlineCollapsedStyle', 'floatingPauseButton', 'floatingButtonStyle', 'catSize','catMotion','catSleep','catDrag', 'floatingStopButton', 'floatingSeekButtons', 'floatingSpeedButtons', 'floatingRightClickVolume', 'floatingExtra1', 'floatingExtra2', 'floatingExtra3', 'practicePreset', 'continuousListening', 'bufferingHints', 'smartQuickStart', 'rapidQuickStart', 'highlightColor', 'highlightStrength', 'noteHighlightBorder', 'readerOpenMode', 'readingHighlight', 'readingFollow',
     'webReadingHighlight', 'webReadingFollow', 'pdfReadingFollow', 'copilotChatEnabled', 'copilotChatScope', 'copilotIncludeQuestions',

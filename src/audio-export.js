@@ -394,6 +394,11 @@ function scanMp3Frames(value, collectFrames) {
   return { data: buffer.subarray(start, offset), count, format, frames };
 }
 
+function mp3Seconds(bytes) {
+  const {count,format}=scanMp3Frames(bytes,false);
+  return count * (format.versionBits===3 ? 1152 : 576) / format.sampleRate;
+}
+
 function extractMp3Frames(value) {
   const { data, format, frames } = scanMp3Frames(value, true);
   return { bytes: data.length, format, frames };
@@ -452,6 +457,7 @@ module.exports = {
   buildExportAudioFileName,
   createWaveHeader,
   extractMp3Frames,
+  mp3Seconds,
   mergeAudioFiles,
   mergeMp3Files,
   mergeWaveFiles,

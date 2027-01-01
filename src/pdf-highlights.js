@@ -8,6 +8,8 @@ const { visibleReadingArea, scrollDecision } = require('./follow-viewport');
 const { applyPdfMathChanges } = require('./pdf-math');
 const { normalizePdfSpeechText } = require('./pdf-selection');
 const { readingLeaf } = require('./reading-pane');
+const { wantsWords } = require('@laginae/note-reader-core/word-sync');
+const { pdfRun, pdfRects, PdfInk, fitPdfWidth } = require('@laginae/note-reader-core/pdf-words');
 
 // PDF coordinates refer to the baseline. Use the viewport matrix when present
 // (crop origin and page rotation), then scale to the current CSS page size.
@@ -106,12 +108,19 @@ function pdfPageLines(page, clean, source = null, footnote = false) {
   // Match the layout's baseline tolerance; paired columns can shift its mean baseline.
   const tolerance = Math.max(2, medianHeight * 0.5);
   const lineNodes = layout.lines.map(() => []);
+  const extents = new Map();
   const omitted = source?.mathChanges?.flatMap(change => change.omitted) || [];
   positioned.forEach(({ span, rect, sourceIndex }, i) => {
     const item = items[exact ? sourceIndex : i], x = exact ? item.transform[4] : rect.left - bounds.left;
     const y = exact ? item.transform[5] : bounds.top - rect.top;
     if (exact && omitted.some(token => token.str === item.str && token.x === x && token.y === y)) return;
     const width = exact ? Math.abs(item.width) : rect.width;
+    if (exact && !source.selectedOnly && source.viewport?.width>0 &&
+        !source.viewport.transform?.[1] && !item.transform[1] && item.transform[0]>0 && item.dir!=='rtl') {
+      const pdfWidth = source.viewport.viewBox
+        ? source.viewport.viewBox[2]-source.viewport.viewBox[0] : source.viewport.width;
+      if (pdfWidth>0) extents.set(span,{width:width*bounds.width/pdfWidth});
+    }
     let nearest = -1, distance = Infinity;
     layout.lines.forEach((line, index) => {
       const delta = Math.abs(y - line.y);
@@ -121,7 +130,7 @@ function pdfPageLines(page, clean, source = null, footnote = false) {
     });
     if (nearest >= 0) lineNodes[nearest].push(span);
   });
-  return finishPageLines(layout, lineNodes, clean, source, footnote, exact, selected);
+  return finishPageLines(layout, lineNodes, clean, source, footnote, exact, selected, extents);
 }
 
 function pdfSourceLines(source, clean, footnote = false) {
@@ -130,7 +139,7 @@ function pdfSourceLines(source, clean, footnote = false) {
   return finishPageLines(layout, layout.lines.map(() => []), clean, source, footnote, true);
 }
 
-function finishPageLines(layout, lineNodes, clean, source, footnote, exact, selected = new Map()) {
+function finishPageLines(layout, lineNodes, clean, source, footnote, exact, selected = new Map(), extents = new Map()) {
   const sanitize = clean;
   clean = text => sanitize(normalizePdfSpeechText(text));
   const ancillaryFilter = source?.omittedRegions?.length || source?.contentScope === 'glossary';
@@ -188,7 +197,7 @@ function finishPageLines(layout, lineNodes, clean, source, footnote, exact, sele
       const found = token ? value.indexOf(token, cursor) : -1;
       if (found < 0) return null;
       cursor = found + token.length;
-      return { node, start: start + found, end: start + cursor, selection,
+      return { node, start: start + found, end: start + cursor, selection, extent:extents.get(node),
         literal: token === literal || token + '-' === literal };
     });
     return { start, end, text: value, nodes, selected, projection: line.projection, unverified: line.unverified,
@@ -238,7 +247,8 @@ function matchPdfChunk(pages, chunk, range, selections = null, matchedLines = nu
         if (run.literal && selections) {
           const chars = [];
           for (let i = run.selection?.selectionStart ?? 0; i < (run.selection?.selectionEnd ?? run.node.textContent.length); i++) if (!/\s/.test(run.node.textContent[i])) chars.push(i);
-          selections.set(run.node, { start: chars[from - offset - run.start], end: chars[to - offset - run.start - 1] + 1 });
+          selections.set(run.node, { start: chars[from - offset - run.start], end: chars[to - offset - run.start - 1] + 1,
+            ...(run.extent ? {extent:run.extent} : {}) });
         } else if (run.selection && selections) {
           selections.set(run.node, { start: run.selection.selectionStart, end: run.selection.selectionEnd });
         }
@@ -292,7 +302,7 @@ function highlightRects(node, selections) {
   if (selection && text?.nodeType === 3 && node.childNodes.length === 1) {
     const range = node.ownerDocument.createRange();
     range.setStart(text, selection.start); range.setEnd(text, selection.end);
-    if (typeof range.getClientRects === 'function') rects = [...range.getClientRects()];
+    if (typeof range.getClientRects === 'function') rects = [...range.getClientRects()].map(r=>fitPdfWidth(r,node,selection.extent,range));
   }
   return rects.filter(rect => rect.width > 0 && rect.height > 0);
 }
@@ -328,6 +338,27 @@ function followRangeBounds(cache, visible, viewport) {
     bounds = rectBounds([bounds, line]); previous = line;
   }
   return bounds;
+}
+
+// Reuse the verified sentence and its source order, even across page breaks.
+function wordRuns(cache, chunk) {
+  const match = pdfChunkRange(cache.pages, chunk);
+  if (!match) return [];
+  let offset = -match.start;
+  const result = [], matched = new Set(cache.matchedLines);
+  for (const page of cache.pages) {
+    for (const line of page.lines) {
+      if (!matched.has(line) || !line.runs || line.unverified) continue;
+      for (const run of line.runs) {
+        if (!run.literal) continue;
+        const mapped = pdfRun(run.node, run.node.closest('[data-page-number]'), offset+run.start,
+          line.text.slice(run.start-line.start,run.end-line.start),run.selection,line,run.extent);
+        if (mapped) result.push(mapped);
+      }
+    }
+    offset += page.text.length;
+  }
+  return result;
 }
 
 class PdfReadingHighlights {
@@ -424,11 +455,13 @@ class PdfReadingHighlights {
     state.page = key;
   }
   discardCache(view) {
+    this.cached.get(view)?.ink?.clear();
     for (const observer of this.cached.get(view)?.observers || []) observer.disconnect();
     this.cached.delete(view);
   }
   clearCache() { for (const view of this.cached.keys()) this.discardCache(view); }
   clear() {
+    for (const cache of this.cached.values()) cache.ink?.clear();
     for (const node of this.marked) node.classList.remove('note-reader-pdf-current');
     this.marked.clear();
     for (const { element } of this.overlays.values()) element.remove();
@@ -479,6 +512,57 @@ class PdfReadingHighlights {
       }));
       overlay.signature = signature;
       overlay.count = rects.length;
+    }
+  }
+  updateWord(highlight) {
+    const plugin=this.plugin, session=plugin.activeSession;
+    if (session?.sourceKind!=='pdf' || session.stopped || !highlight) return;
+    for (const [view,cache] of this.cached) {
+      if (cache.observers.some(o=>o.takeRecords().length)) cache.dirty=true;
+      if (cache.dirty || cache.nodes.some(n=>!n.isConnected) ||
+          cache.session!==session || cache.index!==highlight.index || view.file?.path!==session.filePath ||
+          (session.fileMtime && view.file.stat?.mtime!==session.fileMtime) ||
+          cache.sentence!==highlight.sentence || cache.mode!==plugin.settings.readingHighlight) {
+        cache.dirty = cache.dirty || cache.session!==session || cache.nodes.some(n=>!n.isConnected);
+        this.update(); return;
+      }
+      this.paintWord(cache, highlight);
+    }
+  }
+  paintWord(cache, highlight) {
+    const {mode,session,ink}=cache;
+    if (!ink) {
+      for (const page of [cache.page,cache.following]) this.overlays.get(page)?.element.classList.remove('cozycat-pdf-muted');
+      return;
+    }
+    const word = wantsWords(mode) && highlight.word;
+    const key = word ? word.start+':'+word.end : '';
+    if (key===cache.wordKey && ink.marks.every(el=>el.isConnected)) return;
+    cache.wordKey=key;
+    let visible=false;
+    try {
+      const rects=word ? pdfRects(cache.wordRuns,session.chunks[highlight.index],word) : [];
+      visible=ink.draw(rects);
+      // A sentence can start at the bottom of the left column and continue
+      // at the top of the next one. Only reconsider scrolling on a new line.
+      const first=rects[0], state=cache.followState;
+      if (visible && first && first.row!==cache.wordRow && state?.scroller && following(this.plugin,'pdf')) {
+        const scroller=state.scroller, viewport=scroller.getBoundingClientRect();
+        const area=visibleReadingArea(scroller,state.root.ownerDocument.querySelectorAll('.status-bar'));
+        const rect=first.rect;
+        if (area && area.bottom>area.top && (rect.top<area.top || rect.top+rect.height>area.bottom)) {
+          const action=scrollDecision({top:rect.top,bottom:rect.top+rect.height},area);
+          if (action) scroller.scrollTop+=action.delta;
+        }
+        if (viewport.width>0 && (rect.left<viewport.left || rect.left+rect.width>viewport.right)) {
+          const action=scrollDecision({top:rect.left,bottom:rect.left+rect.width},{top:viewport.left,bottom:viewport.right});
+          if (action) scroller.scrollLeft+=action.delta;
+        }
+        cache.wordRow=first.row;
+      }
+    } catch { ink.clear(); visible=false; }
+    for (const page of [cache.page,cache.following]) {
+      this.overlays.get(page)?.element.classList.toggle('cozycat-pdf-muted',visible && mode==='word');
     }
   }
   update() {
@@ -552,12 +636,20 @@ class PdfReadingHighlights {
         }
         this.cached.set(view, cache);
       }
-      const targetKey = `${highlight.index}:${target.speechRange?.start}:${target.speechRange?.end}`;
+      const mode=plugin.settings.readingHighlight;
+      const targetKey = `${highlight.index}:${target.speechRange?.start}:${target.speechRange?.end}:${mode}`;
+      cache.sentence=highlight.sentence;
+      cache.followState=leaf===chosen ? state : null;
       if (cache.targetKey !== targetKey) {
         cache.selections = new Map();
         cache.matchedLines = [];
         cache.nodes = matchPdfChunk(cache.pages, session.chunks[highlight.index], target.speechRange, cache.selections, cache.matchedLines);
         cache.projections = cache.matchedLines.map(line => line.projection).filter(Boolean);
+        cache.ink?.clear();
+        cache.session=session; cache.index=highlight.index; cache.mode=mode;
+        cache.wordRow=cache.wordKey=null;
+        cache.wordRuns=wantsWords(mode) && highlight.sentence ? wordRuns(cache,session.chunks[highlight.index]) : [];
+        if (wantsWords(mode)) cache.ink ||= new PdfInk('word');
         cache.targetKey = targetKey;
         geometryChanged = true;
       }
@@ -574,8 +666,11 @@ class PdfReadingHighlights {
     for (const node of next) node.classList.add('note-reader-pdf-current');
     const changed = next.size !== this.marked.size || [...next].some(node => !this.marked.has(node));
     this.marked = next;
-    if (geometryChanged || changed || [...this.overlays.values()].some(overlay => !overlay.element.isConnected
-      || overlay.element.children.length !== overlay.count)) this.renderOverlays(next, groups, selections, projections);
+    const repair=[...this.overlays.values()].some(overlay => !overlay.element.isConnected
+      || overlay.element.children.length !== overlay.count);
+    if (geometryChanged || changed || repair) this.renderOverlays(next, groups, selections, projections);
+    if (repair) for (const cache of this.cached.values()) cache.wordKey=null;
+    for (const cache of this.cached.values()) this.paintWord(cache,highlight);
   }
   destroy() { this.clear(); this.clearCache(); this.clearFollowing(); }
 }

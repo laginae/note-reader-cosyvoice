@@ -4,6 +4,12 @@ const { ItemView, Modal, Setting, Notice, MarkdownRenderer, Component, setIcon }
 const os = require('os');
 const { startSystemNarrator } = require('./system-tts');
 const { normalizeReadingHighlight, sentenceRanges } = require('./reading-highlights');
+const { wantsWords, compactSpan } = require('@laginae/note-reader-core/word-sync');
+const { WordPaint } = require('@laginae/note-reader-core/word-paint');
+const highlightChoices = [
+  ['off', 'Off', '关闭'], ['segment', 'Segment', '当前段'], ['sentence', 'Sentence if available', '句子（如支持）'],
+  ['word','Current word','当前词语'], ['dual','Sentence + current word','句子＋当前词语'],
+];
 const { compact, readingMarkdown } = require('./markdown-source');
 const { readerRange, extractReaderSelection } = require('./reader-selection');
 
@@ -52,6 +58,7 @@ class AccessibleReaderView extends ItemView {
     this.plugin.registerDocumentView(this);
   }
   async onClose() {
+    this.wordPaint?.clear();
     clearTimeout(this.renderTimer); this.closed = true;
     if (this.layoutRef) this.plugin.app.workspace.offref(this.layoutRef);
     this.layoutRef = null;
@@ -91,12 +98,16 @@ class AccessibleReaderView extends ItemView {
     const highlightLabel = this.highlightLabel = element(toolbar, 'label', 'note-reader-document-option', this.t('Highlight ', '标记 '));
     this.highlightSelect = element(highlightLabel, 'select');
     this.highlightSelect.setAttribute('aria-label', this.t('Reading highlight', '朗读标记'));
-    for (const [value, en, zh] of [['off', 'Off', '关闭'], ['segment', 'Segment', '当前段'], ['sentence', 'Sentence if available', '句子（如支持）']]) {
+    for (const [value, en, zh] of highlightChoices) {
       const option = element(this.highlightSelect, 'option', '', this.t(en, zh)); option.value = value;
     }
     this.highlightSelect.addEventListener('change', () => {
       this.plugin.settings.readingHighlight = this.highlightSelect.value;
-      void this.plugin.runUserAction('Highlight', async () => { await this.plugin.saveSettings(); this.render(); });
+      void this.plugin.runUserAction('Highlight', async () => {
+        await this.plugin.saveSettings();
+        if (this.plugin.renderDocumentViews) this.plugin.renderDocumentViews();
+        else this.render();
+      });
     });
     const followLabel = element(toolbar, 'label', 'note-reader-document-option');
     this.followInput = element(followLabel, 'input'); this.followInput.type = 'checkbox';
@@ -190,6 +201,11 @@ class AccessibleReaderView extends ItemView {
       this.renderedBlocks.push({ paragraph, start, end: cursor });
     }
   }
+  updateWord(h) {
+    if (this.closed || this.model?.speechSessionId !== this.plugin.activeSession?.id) return;
+    if (h?.sentence !== this.activeSentence) this.render();
+    else this.wordPaint?.update(h?.word);
+  }
   indexMarkdownNodes() {
     const source = this.model?.markdownSource;
     this.nodes = (this.model?.chunks || []).map((_chunk, index) => {
@@ -229,8 +245,8 @@ class AccessibleReaderView extends ItemView {
     this.highlightLabel.firstChild.nodeValue = this.t('Highlight ', '标记 ');
     this.followLabel.textContent = this.t('Follow', '跟随');
     this.highlightSelect.setAttribute('aria-label', this.t('Reading highlight', '朗读标记'));
-    [['Off', '关闭'], ['Segment', '当前段'], ['Sentence if available', '句子（如支持）']].forEach((pair, index) => {
-      this.highlightSelect.options[index].textContent = this.t(...pair);
+    highlightChoices.forEach(([,en,zh], index) => {
+      this.highlightSelect.options[index].textContent = this.t(en,zh);
     });
     this.body.setAttribute('aria-label', this.t('Focus reading', '专注朗读'));
     const model = this.plugin.documentModel;
@@ -288,9 +304,25 @@ class AccessibleReaderView extends ItemView {
     this.markedParagraph = null; this.markedParagraphs = []; this.markedSpans = [];
     let marked = null;
     const node = mode !== 'off' && highlight ? this.nodes[highlight.index] : null;
+    this.activeSentence = highlight?.sentence;
+    let precise = false;
+    if (node && wantsWords(mode) && highlight.sentence) {
+      const text = chunks[highlight.index], span = compactSpan(text,highlight.sentence);
+      const base = nativeMarkdown ? model.markdownSource.ranges[highlight.index]?.start : 0;
+      const block = nativeMarkdown && span && this.renderedBlocks?.find(b =>
+        b.start <= base + span.start && b.end >= base + span.end && node.paragraphs?.includes(b.paragraph));
+      const target = nativeMarkdown ? block?.paragraph : node.paragraph;
+      this.wordPaint ||= new WordPaint();
+      if (target && span && this.wordPaint.bind(target,text,highlight.sentence,mode,base + span.start - (block?.start || 0))) {
+        this.wordPaint.update(highlight.word);
+        precise = true;
+        marked = target;
+      }
+    }
+    if (!precise) this.wordPaint?.clear();
     if (node) {
-      const sentence = mode === 'sentence' && highlight.sentence;
-      if (sentence) {
+      const sentence = mode !== 'segment' && highlight.sentence;
+      if (!precise && sentence) {
         for (const range of node.spans) {
           if (range.start < sentence.end && range.end > sentence.start) {
             range.span.classList.add('is-current-sentence');
@@ -311,10 +343,10 @@ class AccessibleReaderView extends ItemView {
         : this.t('Text is incomplete. Reload to load the full document.', '正文尚未完整解析，请刷新以载入全文。')
       : layingOut ? this.t('Preparing reading text…', '正在排版正文…')
       : highlight && mode !== 'off' ? `${this.t('Segment', '当前段')} ${highlight.index + 1} / ${chunks.length} · ${this.t(
-        mode === 'sentence' && highlight.sentence && !nativeMarkdown ? 'Sentence sync' : 'Segment sync',
-        mode === 'sentence' && highlight.sentence && !nativeMarkdown ? '句子同步' : '段落同步')}`
+        precise && highlight.word ? 'Word sync' : (precise || this.markedSpans.length) ? 'Sentence sync' : 'Segment sync',
+        precise && highlight.word ? '词语同步' : (precise || this.markedSpans.length) ? '句子同步' : '段落同步')}`
       : this.t('Focus reading', '专注朗读'));
-    const key = marked ? `${highlight.index}:${mode === 'sentence' ? highlight.sentence?.start ?? '' : ''}` : '';
+    const key = marked ? `${highlight.index}:${mode !== 'segment' ? highlight.sentence?.start ?? '' : ''}` : '';
     if (marked && key !== this.lastHighlight && this.followInput.checked) {
       const bounds = marked.getBoundingClientRect(), visible = this.scroller.getBoundingClientRect();
       if (bounds.top < visible.top || bounds.bottom > visible.bottom) marked.scrollIntoView({ block: 'center', behavior: 'auto' });

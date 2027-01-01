@@ -7,7 +7,7 @@ const fs = require('node:fs');
 
 const root = path.resolve(__dirname, '..');
 const notice = fs.readFileSync(path.join(root, 'docs/licenses/readability.txt'), 'utf8').replace(/\r\n/g, '\n');
-const pdfNotices = ['pdf-lib/LICENSE.md', '@pdf-lib/standard-fonts/LICENSE.md', '@pdf-lib/upng/LICENSE', 'pako/LICENSE', 'tslib/LICENSE.txt']
+const pdfNotices = ['pdf-lib/LICENSE.md', '@pdf-lib/standard-fonts/LICENSE.md', '@pdf-lib/upng/LICENSE', 'pako/LICENSE', 'tslib/LICENSE.txt', 'ws/LICENSE']
   .map(file => `${file}\n${fs.readFileSync(path.join(root, 'node_modules', file), 'utf8')}`).join('\n\n').replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '');
 const guest = buildSync({
   absWorkingDir: root, entryPoints: ['src/web-document.js'], bundle: true,
@@ -18,7 +18,8 @@ const options = {
   absWorkingDir: root, entryPoints: ['src/main.js'], bundle: true,
   external: ['obsidian', '@codemirror/state', '@codemirror/view'], platform: 'node', format: 'cjs', target: 'es2020',
   outfile: 'main.js', logLevel: 'warning', charset: 'utf8',
-  define: { __NOTE_READER_WEB_GUEST__: JSON.stringify(guest) },
+  define: { __NOTE_READER_WEB_GUEST__: JSON.stringify(guest),
+    'process.env.WS_NO_BUFFER_UTIL': 'true', 'process.env.WS_NO_UTF_8_VALIDATE': 'true' },
   footer: { js: `/*!\n${notice}\n${pdfNotices}\n*/` },
 };
 buildSync({ ...options, dropLabels: ['COZY_TEST'] });

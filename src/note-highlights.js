@@ -6,12 +6,16 @@ const { following, pauseFollowing, watchFollowing } = require('./reading-follow'
 const { manualScrollIntent } = require('./follow-input');
 const { visibleReadingArea, scrollDecision, followElements } = require('./follow-viewport');
 const { readingLeaf, ownsReadingPane } = require('./reading-pane');
+const { WordPaint } = require('@laginae/note-reader-core/word-paint');
+const { wantsWords } = require('@laginae/note-reader-core/word-sync');
+const { alignMarkdownSentence } = require('./markdown-cues');
 
 function installNoteHighlights(plugin) {
   const { editorInfoField, MarkdownRenderChild, Notice } = require('obsidian');
   const { StateEffect, EditorSelection } = require('@codemirror/state');
   const { Decoration, EditorView, ViewPlugin } = require('@codemirror/view');
   const refresh = StateEffect.define(), editors = new Set(), previews = new Set();
+  const wordPreviews = new Set();
   let disposed = false;
   let cachedSource, cachedSession, cachedKey, cachedData;
   const warnedSessions = new WeakSet();
@@ -92,6 +96,16 @@ function installNoteHighlights(plugin) {
       const scroller = watchPreview(view);
       if (scroller && following(plugin, 'markdown')) followPreview(view, scroller, current());
     },
+    updateWord(h) {
+      if (!h || !plugin.activeSession?.markdownSource || disposed) return;
+      if (cachedData?.sentence !== h.sentence || cachedSession !== plugin.activeSession) {
+        this.update(); return;
+      }
+      if (!cachedData?.aligned) return;
+      const view = sourceView();
+      for (const editor of editors) editor.refresh(view);
+      for (const preview of wordPreviews) preview.updateWord(h.word);
+    },
     resetFollowing() {
       for (const editor of editors) editor.followKey = null;
       followedPreviews = new WeakMap();
@@ -112,11 +126,29 @@ function installNoteHighlights(plugin) {
     if (disposed || !source || !highlight || plugin.settings.readingHighlight === 'off') {
       cachedData = cachedSource = cachedSession = null; return null;
     }
+    const mode = plugin.settings.readingHighlight;
+    if (cachedData?.aligned && cachedSession === session && cachedSource === source &&
+        cachedData.mode === mode && cachedData.sentence === highlight.sentence && cachedData.index === highlight.index) {
+      cachedData.word = highlight.word;
+      return cachedData;
+    }
     const selected = markdownReadingHighlight(session, highlight, plugin.settings);
-    const key = JSON.stringify(selected);
-    if (cachedData && cachedSource === source && cachedSession === session && cachedKey === key) return cachedData;
+    const key = mode + JSON.stringify(selected);
+    if (cachedData && cachedSource === source && cachedSession === session && cachedKey === key) {
+      cachedData.sentence = highlight.sentence;
+      cachedData.word = highlight.word;
+      return cachedData;
+    }
     cachedSource = source; cachedSession = session; cachedKey = key;
-    return cachedData = { source, ranges: currentSourceRanges(source, selected) };
+    let aligned;
+    const chunk = source.ranges[highlight.index];
+    if (wantsWords(mode) && selected.sentence && chunk && (source.mappingValid || source.partialMapping)) {
+      const at = chunk.start + selected.speechRange.start;
+      const block = source.blocks.find(b => (source.mappingValid || b.verified) && b.start <= at && b.end > at);
+      if (block) aligned = alignMarkdownSentence(session.chunks[highlight.index], highlight.sentence, block, block.start - chunk.start);
+    }
+    return cachedData = { source, mode, aligned, index:highlight.index, sentence:highlight.sentence, word:highlight.word,
+      ranges: aligned ? [{...aligned.range,sentence:true}] : currentSourceRanges(source, selected) };
   }
   const extension = ViewPlugin.fromClass(class {
     constructor(view) {
@@ -133,16 +165,17 @@ function installNoteHighlights(plugin) {
       }
       const ranges = info?.file?.path === data?.source.filePath && this.text === data?.source.text ? data.ranges : [];
       changed(data, info?.file?.path, this.text);
-      const key = JSON.stringify([ranges.length ? plugin.activeSession.id : null, ranges]);
+      const followKey = JSON.stringify([ranges.length ? plugin.activeSession.id : null, ranges]);
+      const key = followKey + ':' + (ranges.length && data.aligned ? data.mode + ':' + data.word?.start : '');
       const canFollow = ranges.length && following(plugin, 'markdown') && pane?.getMode?.() !== 'preview'
         && ownsReadingPane(pane, this.view.scrollDOM);
       if (!canFollow) this.followKey = null;
-      if (this.key === key && (!canFollow || this.followKey === key)) return;
+      if (this.key === key && (!canFollow || this.followKey === followKey)) return;
       const effects = this.key === key ? [] : [refresh.of(ranges)];
       this.key = key;
-      const visible = canFollow && visibleReadingArea(this.view.scrollDOM);
+      const visible = canFollow && this.followKey !== followKey && visibleReadingArea(this.view.scrollDOM);
       if (visible && visible.bottom > visible.top) {
-        this.followKey = key;
+        this.followKey = followKey;
         const from = Math.min(...ranges.map(range => range.from)), to = Math.max(...ranges.map(range => range.to));
         const first = this.view.coordsAtPos?.(from), last = this.view.coordsAtPos?.(Math.max(from, to - 1));
         // CodeMirror returns null outside its rendered viewport. Its position-based
@@ -166,6 +199,11 @@ function installNoteHighlights(plugin) {
       changed(data, info?.file?.path, this.text);
       const ranges = matches ? data.ranges : [];
       const marks = [], lines = new Set();
+      const word = matches && data.aligned?.wordRange(data.word);
+      if (word) marks.push(Decoration.mark({ class:'note-reader-current-word' }).range(word.from,word.to));
+      if (word && data.mode === 'word') {
+        this.decorations = Decoration.set(marks, true); return;
+      }
       for (const range of ranges.filter(range => range.to > range.from)) {
         marks.push(Decoration.mark({ class: range.sentence ? 'note-reader-note-sentence' : 'note-reader-note-segment' }).range(range.from, range.to));
         if (range.sentence || range.partial) continue;
@@ -206,8 +244,14 @@ function installNoteHighlights(plugin) {
         }
       }
       clear() {
+        wordPreviews.delete(this);
+        this.previewWord = null;
+        this.paint?.clear();
         for (const node of this.marked) node.classList.remove('note-reader-note-segment', 'note-reader-note-sentence');
         this.marked.clear();
+      }
+      updateWord(word) {
+        this.paint.update(this.previewWord ? this.previewWord(word) : word);
       }
       refresh() {
         const data = current(), section = context.getSectionInfo(element);
@@ -242,8 +286,20 @@ function installNoteHighlights(plugin) {
           }
         }
         for (const node of this.marked) if (!nodes.has(node)) node.classList.remove('note-reader-note-segment');
+        let precise = false;
+        this.previewWord = null;
+        if (nodes.size === 1 && data?.aligned) {
+          this.paint ||= new WordPaint();
+          precise = this.paint.bind([...nodes][0],data.aligned.text,data.aligned.sentence,data.mode);
+          if (precise) {
+            this.previewWord = data.aligned.previewWord;
+            this.updateWord(data.word);
+          }
+        } else this.paint?.clear();
+        if (precise) wordPreviews.add(this);
+        else wordPreviews.delete(this);
         for (const node of nodes) {
-          if (!node.classList.contains('note-reader-note-segment')) node.classList.add('note-reader-note-segment');
+          node.classList.toggle('note-reader-note-segment', !precise);
         }
         this.marked = nodes;
       }

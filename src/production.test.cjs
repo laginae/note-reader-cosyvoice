@@ -69,11 +69,14 @@ test('shipping bundle: local speech to Blob, no redundant files or network', {
 },async t=>{
   const p=await fixture(t);
   const text=['A short public sample.','A bright morning in the park.','One more sentence for testing.'];
+  p.settings.readingHighlight = 'dual';
   const session = p.activeSession = p.createSpeechSession(text,'Public sample',p.getSpeechConfiguration());
   const elapsed=[];
   for (let index=0; index<text.length; index++) {
     const start=performance.now();
     const audio=await p.prepareChunk(text[index],index,session);
+    assert.deepEqual(audio.wordCues.map(w => text[index].slice(w.start,w.end)),text[index].slice(0,-1).split(' '));
+    assert.ok(audio.wordCues.every(w => w.until > w.time && Object.values(w).every(Number.isFinite)));
     assert.ok(audio.audioBytes.byteLength>44);
     const blob=await p.createPlayableAudioSource(audio,true);
     assert.equal(blob.mimeType,'audio/wav');

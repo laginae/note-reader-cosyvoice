@@ -23,12 +23,14 @@ async function storeSegment(prepared, cache, key, token, extension, current) {
   const bytes = prepared.audioBytes ?? await fs.promises.readFile(prepared.outputPath);
   if (!current() || !validatedAudio(bytes, extension)) return;
   await cache.put(key, { arrayBuffer: bufferToArrayBuffer(bytes), mimeType: extension === 'wav' ? 'audio/wav' : 'audio/mpeg',
-    sentenceCues: prepared.sentenceCues, audioId: prepared.audioId }, token);
+    sentenceCues: prepared.sentenceCues, wordCues:prepared.wordCues, audioId: prepared.audioId }, token);
 }
 
 function restoreSegment(cached, extension) {
   const bytes = Buffer.from(cached.arrayBuffer);
   if (!validatedAudio(bytes, extension)) return null;
-  return { audioBytes: bytes, byteLength: bytes.length, extension, sentenceCues: cached.sentenceCues || [], audioId: cached.audioId, fromDeviceCache:true };
+  return { audioBytes: bytes, byteLength: bytes.length, extension, sentenceCues: cached.sentenceCues || [],
+    wordCues:require('@laginae/note-reader-core/speech-timing').numericCues(cached.wordCues),
+    audioId: cached.audioId, fromDeviceCache:true };
 }
 module.exports = { readSpeechInput, storeSegment, restoreSegment };

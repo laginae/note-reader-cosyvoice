@@ -1,10 +1,10 @@
-# CozyCat Read Aloud: desktop guide (3.0.0)
+# CozyCat Read Aloud: desktop guide (3.3.1)
 
 [Home](../README.md) · [简体中文](guide.zh-CN.md) · [Detailed reference](reference.md) · [Changelog](../CHANGELOG.md)
 
 Jump to [system speech](#system-speech), [MiMo](#xiaomi-mimo), [Edge](#edge-tts), [OpenRouter](#openrouter), [OpenAI](#openai-realtime), [a local server](#local-speech-server) or [other APIs](#other-speech-apis). For installed models, see [local CosyVoice](local-cosyvoice-setup.md).
 
-## Quick start for 3.0.0
+## Quick start for 3.3.1
 
 1. **Test a voice.** On Windows and macOS, start with **System speech**. On Linux, choose and configure an engine under **Speech engine** first. Use **Test voice** to hear the sample. Online services require separate permission.
 2. **Start listening.** Open a note, choose a scope on the reading toolbar and press Play. Choose **0.5× to 3×** in the player’s speed menu. Leave **Synthesis speed** alone if you just want faster playback.
@@ -28,6 +28,12 @@ Open a note, text PDF, local HTML file or a loaded Web viewer page. Open the rea
 Use the player to pause, resume, adjust volume, change segments and seek. Changing playback speed does not resynthesize prepared audio. The player’s speed and volume are not applied to exported files.
 
 **Change the voice.** Choose the speech icon next to playback speed, or open **More** in a narrow pane. Pick a preset for the current engine. Audio already playing or buffered keeps its voice; the next synthesis uses your new choice. For a custom API, open **Voice settings** to review the profile and confirm the new voice.
+
+### Word highlighting
+
+Under **Reading text highlight**, choose **Current word** or **Sentence + current word**. These experimental options work with matched Markdown and selectable PDF text. Missing timing or uncertain positions keep sentence or passage marks. Existing audio is not synthesized again for highlighting.
+
+Windows system voices can supply word boundaries. Compatible Edge TTS installations use the Python environment associated with the launcher. Azure receives timing over a secure WebSocket on the configured regional host, with the key in the request header. If the connection is blocked, switch to sentence mode. Selected OpenRouter models return timing alongside audio without changing privacy settings. MiMo requires a separate [local helper build](#xiaomi-mimo).
 
 ### Shadowing
 
@@ -124,6 +130,12 @@ Choose an offline voice to keep the text on your computer. Windows Narrator's Na
 4. Keep the default **Bing Tang / 冰糖 (Chinese female)** or select another voice, then try a short selection. **Bai Hua / 白桦** remains available for Chinese and English. Existing voice choices are preserved.
 
 MiMo sends text to Xiaomi. Its [privacy policy](https://privacy.mi.com/XiaomiMiMoPlatform/zh_CN/) says supplied text is not used for training without prior consent; this is **not a zero-retention guarantee**.
+
+**Local word alignment (experimental, Windows x64).** This release includes [CozyAlign source and build instructions](../mimo-align/README.md) only. No prebuilt helper or models are included. Developers need to build the helper and a plugin that pins the matching package. Enable **Local MiMo word alignment** and choose **Current word** or **Sentence + current word**. The helper estimates boundaries after playback starts. The first clip or a language change can briefly show a passage before word highlights catch up.
+
+Mandarin passages can contain occasional short initials, simple integers and numeric citations. Local pronunciation hints bridge these positions without changing the original note or speech request. Uncertain words keep sentence marks and the next matching word resumes highlighting. Substantial mixed-language content, complex numbers, formulas and unreliable matches still fall back to passage marks.
+
+Estimates affect visuals, not loop boundaries. File verification can overlap preparation of the first clip. Alignment does not resynthesize, request transcription or save text/audio copies. Your existing audio cache preference still applies. The helper exits after 45 seconds idle or when the session stops.
 
 ### Edge TTS
 

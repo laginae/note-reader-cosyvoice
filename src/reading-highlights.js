@@ -1,10 +1,11 @@
 'use strict';
 
 function normalizeReadingHighlight(value) {
-  return ['off', 'segment', 'sentence'].includes(value) ? value : 'sentence';
+  return ['off', 'segment', 'sentence', 'word', 'dual'].includes(value) ? value : 'sentence';
 }
 
 const { sentenceRanges } = require('./semantic-chunker');
+const { speechOffsets } = require('@laginae/note-reader-core/word-sync');
 
 function buildSentenceCues(text, words, duration) {
   if (!Array.isArray(words) || !words.length || !(duration > 0)) return [];
@@ -34,14 +35,8 @@ function sentenceAtTime(cues, time) {
 // speech timestamps back if every original UTF-16 unit is still accounted for.
 function pacedSentenceCues(source, spoken, words, duration) {
   if (!Array.isArray(words) || !words.length) return [];
-  const offsets = [0];
-  let at = 0;
-  for (let i = 0; i < spoken.length; i++) {
-    if (spoken[i] === source[at]) at++;
-    else if (!/[.;。；\n]/.test(spoken[i])) return [];
-    offsets.push(at);
-  }
-  if (at !== source.length) return [];
+  const offsets = speechOffsets(source, spoken);
+  if (!offsets) return [];
   const mapped = [];
   for (const word of words) {
     if (!Number.isInteger(word.start) || !Number.isInteger(word.length) || word.length < 1
